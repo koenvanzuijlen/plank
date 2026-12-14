@@ -1030,7 +1030,8 @@
   }
 
   /* === Boxes ===
-     Covers, cards, dot lists, fact lists and comma lists. The block that uses a box sets its padding and its layout. */
+     Covers, cards, stat lists, dot lists, fact lists and comma lists. The block that uses a box sets its padding and
+     its layout. */
 
   /* A cover has the aspect ratio of IGDB's t_cover_big image. A game without a cover shows a placeholder icon in the
      middle; the font size sets the size of the icon. */
@@ -1086,6 +1087,31 @@
   /* A large card is a section of a page, such as a settings section or a user on the admin page. */
   .card--large {
     border-radius: var(--radius-large);
+  }
+
+  /* A stat list is a row of stat tiles that wraps. Each tile is at least 12rem wide. */
+  .stat-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+    gap: 1rem;
+  }
+
+  /* A stat is one number with its label below, in a card. */
+  .stat {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 1rem 1.25rem;
+  }
+
+  .stat__value {
+    font-size: 2.5rem;
+    font-weight: 700;
+    line-height: 1.1;
+  }
+
+  .stat__label {
+    font-size: var(--font-size-small);
   }
 
   /* A dot list shows its items in a row that wraps, with a dot between the items. The dot has empty alternative text,

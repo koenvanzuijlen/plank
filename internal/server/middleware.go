@@ -92,7 +92,8 @@ func navigationRequest(r *http.Request) bool {
 // requireUser returns a handler that calls next only for a request with a valid session, and stores the user in the
 // request context. A navigation request without a valid session redirects to the sign-in page, or to the setup page
 // when setup is not done. Another request without a valid session, such as a fetch, gets a 401. A failed session
-// lookup renders the server error page.
+// lookup renders the server error page. It also stores the current year in the time zone of the user, which the menu
+// bar and the year in review read.
 func (server *Server) requireUser(next http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		user, ok, err := server.signedInUser(w, r)
@@ -110,7 +111,9 @@ func (server *Server) requireUser(next http.HandlerFunc) http.Handler {
 			return
 		}
 
-		next.ServeHTTP(w, r.WithContext(withUser(r.Context(), user)))
+		ctx := withUser(r.Context(), user)
+		ctx = withCurrentYear(ctx, server.now().In(userLocation(user)).Year())
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 

@@ -1,0 +1,34 @@
+package server
+
+// yearReviewView renders the year in review: the heading with the year, the pager to the neighbouring years, and the
+// stat tiles, or a message when the year has no data.
+templ yearReviewView(page yearReviewPage) {
+	@layout("") {
+		<h1>{ page.Year } in review</h1>
+		@yearReviewPager(page)
+		if page.Empty {
+			<p>No data for { page.Year }.</p>
+		} else {
+			<ul class="stat-list">
+				for _, number := range page.Numbers {
+					<li class="card stat">
+						<span class="stat__value">{ number.Value }</span>
+						<span class="stat__label text-muted">{ number.Label }</span>
+					</li>
+				}
+			</ul>
+		}
+	}
+}
+
+// yearReviewPager renders the links to the previous and the next year. A link that the page does not have is left out.
+templ yearReviewPager(page yearReviewPage) {
+	<nav class="pager" aria-label="Years">
+		if page.PreviousURL != "" {
+			<a class="button pager__previous" href={ page.PreviousURL } rel="prev">{ page.Year - 1 }</a>
+		}
+		if page.NextURL != "" {
+			<a class="button pager__next" href={ page.NextURL } rel="next">{ page.Year + 1 }</a>
+		}
+	</nav>
+}

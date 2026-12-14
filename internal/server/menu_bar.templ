@@ -1,10 +1,13 @@
 package server
 
 // menuBar is the navigation bar at the top of every page. It always shows the logo. For a signed-in user, it also
-// shows the search box prefilled with query, the links to the library, the wishlist and the lists, and the account
-// menu with the username, "Settings" and "Sign out", and "Admin" for admins.
+// shows the search box prefilled with query, the links to the library, the wishlist, the lists and the year in review
+// of the current year, and the account menu with the username, "Settings" and "Sign out", and "Admin" for admins.
 templ menuBar(query string) {
-	{{ user, signedIn := userFromContext(ctx) }}
+	{{
+		user, signedIn := userFromContext(ctx)
+		year, _ := currentYearFromContext(ctx)
+	}}
 	<nav class="menu-bar">
 		<ul class="menu-bar__list">
 			<li>
@@ -20,6 +23,7 @@ templ menuBar(query string) {
 				<li><a href="/library">Library</a></li>
 				<li><a href="/wishlist">Wishlist</a></li>
 				<li><a href="/lists">Lists</a></li>
+				<li><a href={ yearReviewURL(year) }>Stats</a></li>
 				<li class="menu-bar__account">
 					<button class="menu-bar__account-toggle" type="button" popovertarget="account-menu">
 						@icon("circle-user")

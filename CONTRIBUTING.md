@@ -119,6 +119,8 @@ Use these components before you write a new rule.
 | `badge-toggle`    | `--inactive`                   | A link, a label or a button around a status badge.                                                                      |
 | `cover`           | `--large`, `--small`, `--grid` | A box with the aspect ratio of a game cover. `cover__image` is the image.                                               |
 | `card`            | `--large`                      | A box on the surface color. The block of the card sets its padding and its layout.                                      |
+| `stat-list`       |                                | A row of stat tiles that wraps.                                                                                         |
+| `stat`            |                                | One number with its label below. Mix it with card.                                                                      |
 | `dot-list`        |                                | A row of items with a dot between the items.                                                                            |
 | `fact-list`       | `--small`                      | A definition list with the terms in one column and the values in the other. Add `text-muted` to a term that is a label. |
 | `comma-list`      |                                | A row of items with a comma after each item except the last.                                                            |
