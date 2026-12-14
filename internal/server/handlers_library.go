@@ -4,7 +4,6 @@ import (
 	"errors"
 	"net/http"
 	"slices"
-	"time"
 
 	"github.com/koenvanzuijlen/plank/internal/database"
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
@@ -217,7 +216,7 @@ func (server *Server) handleAddToLibrary(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	now := time.Now().UTC()
+	now := server.now().UTC()
 	if isStandalone {
 		var platform *dbgen.UpsertPlatformParams
 		if platformIGDBID != nil {

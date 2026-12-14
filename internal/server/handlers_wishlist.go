@@ -3,7 +3,6 @@ package server
 import (
 	"errors"
 	"net/http"
-	"time"
 
 	"github.com/koenvanzuijlen/plank/internal/database"
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
@@ -131,7 +130,7 @@ func (server *Server) handleAddToWishlist(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	now := time.Now().UTC()
+	now := server.now().UTC()
 	err = server.store.AddToWishlist(
 		r.Context(),
 		catalogGameFromIGDB(game, now),
