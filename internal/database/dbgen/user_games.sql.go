@@ -11,6 +11,30 @@ import (
 	"time"
 )
 
+const countUserGamesAddedInPeriod = `-- name: CountUserGamesAddedInPeriod :one
+SELECT
+  COUNT(*)
+FROM
+  user_games
+WHERE
+  user_id = ?1
+  AND added_at >= ?2
+  AND added_at < ?3
+`
+
+type CountUserGamesAddedInPeriodParams struct {
+	UserID      int64
+	PeriodStart time.Time
+	PeriodEnd   time.Time
+}
+
+func (q *Queries) CountUserGamesAddedInPeriod(ctx context.Context, arg CountUserGamesAddedInPeriodParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countUserGamesAddedInPeriod, arg.UserID, arg.PeriodStart, arg.PeriodEnd)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createLibraryUserGame = `-- name: CreateLibraryUserGame :exec
 INSERT INTO
   user_games (user_id, game_id, status, wishlisted, added_at)

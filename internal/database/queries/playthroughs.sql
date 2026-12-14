@@ -93,3 +93,36 @@ DELETE FROM playthroughs
 WHERE
   id = ?
   AND user_game_id = ?;
+
+-- name: ListPlaythroughsInPeriod :many
+SELECT
+  sqlc.embed(pt),
+  sqlc.embed(g),
+  ug.rating,
+  p.name AS platform_name
+FROM
+  playthroughs pt
+  JOIN user_games ug ON pt.user_game_id = ug.id
+  JOIN games g ON ug.game_id = g.id
+  LEFT JOIN platforms p ON pt.platform_id = p.id
+WHERE
+  ug.user_id = sqlc.arg(user_id)
+  AND (
+    pt.started_at < sqlc.arg(period_end)
+    OR (
+      pt.started_at IS NULL
+      AND pt.finished_at < sqlc.arg(period_end)
+    )
+  )
+  AND (
+    pt.finished_at >= sqlc.arg(period_start)
+    OR (
+      pt.finished_at IS NULL
+      AND (
+        pt.outcome = 'playing'
+        OR pt.started_at >= sqlc.arg(period_start)
+      )
+    )
+  )
+ORDER BY
+  pt.id;

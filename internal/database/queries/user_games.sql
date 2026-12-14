@@ -199,3 +199,13 @@ WHERE
 DELETE FROM user_games
 WHERE
   user_id = ?;
+
+-- name: CountUserGamesAddedInPeriod :one
+SELECT
+  COUNT(*)
+FROM
+  user_games
+WHERE
+  user_id = sqlc.arg(user_id)
+  AND added_at >= sqlc.arg(period_start)
+  AND added_at < sqlc.arg(period_end);
