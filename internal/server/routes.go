@@ -13,6 +13,7 @@ func (server *Server) routes() {
 	server.mux.Handle("GET /wishlist", server.requireUser(server.handleWishlist))
 	server.mux.Handle("GET /lists", server.requireUser(server.handleGameLists))
 	server.mux.Handle("GET /lists/{listID}", server.requireUser(server.handleGameList))
+	server.mux.Handle("GET /stats/{year}", server.requireUser(server.handleYearReview))
 	server.mux.Handle("GET /games/{igdbID}", server.requireUser(server.handleGame))
 	server.mux.Handle("GET /settings/account", server.requireUser(server.handleSettingsAccount))
 	server.mux.Handle("GET /settings/preferences", server.requireUser(server.handleSettingsPreferences))

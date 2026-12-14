@@ -141,11 +141,11 @@ templ searchView(page searchPage) {
 // searchPager renders the links to the previous and the next page of results, with the page number between them. A
 // link to a page that does not exist is left out.
 templ searchPager(page searchPage) {
-	<nav class="pager" aria-label="Pages of results">
+	<nav class="pager search-pager" aria-label="Pages of results">
 		if page.PreviousURL != "" {
 			<a class="button pager__previous" href={ page.PreviousURL } rel="prev">Previous</a>
 		}
-		<p class="pager__status">Page { page.Page } of { page.PageCount }</p>
+		<p class="pager__status text-muted">Page { page.Page } of { page.PageCount }</p>
 		if page.NextURL != "" {
 			<a class="button pager__next" href={ page.NextURL } rel="next">Next</a>
 		}

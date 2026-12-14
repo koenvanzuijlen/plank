@@ -34,6 +34,11 @@ func gameListURL(listID int64) string {
 	return fmt.Sprintf("/lists/%d", listID)
 }
 
+// yearReviewURL returns the path of the year in review of year.
+func yearReviewURL(year int) string {
+	return fmt.Sprintf("/stats/%d", year)
+}
+
 // gameCountLabel returns the number of games in a list as text: "1 game" or "<n> games".
 func gameCountLabel(count int) string {
 	if count == 1 {

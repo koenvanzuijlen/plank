@@ -47,7 +47,7 @@ CI runs the tests, lint, `templ generate`, `templ fmt`, `sqlc diff`, Prettier an
 
 - Each pull request is one change that is useful on its own. A large feature is split into several pull requests.
 - Pull requests are squash merged. The pull request title becomes the commit message on `main` and the changelog line, so it must be a [Conventional Commit](https://www.conventionalcommits.org/): `feat(library): …`, `fix: …`.
-- Use a feature as the scope (`library`, `wishlist`, `lists`, `game`, `search`, `home`, `dlc`, `account`, `admin`), not a Go package. Leave the scope out when no feature fits.
+- Use a feature as the scope (`library`, `wishlist`, `lists`, `game`, `search`, `home`, `dlc`, `account`, `admin`, `stats`), not a Go package. Leave the scope out when no feature fits.
 - Use a specific type instead of `chore`: `build`, `ci`, `docs`, `refactor`, `style` or `test`. Only `feat`, `fix`, `perf`, `revert` and `deps` appear in the changelog.
 
 ## Migrations
@@ -119,10 +119,13 @@ Use these components before you write a new rule.
 | `badge-toggle`    | `--inactive`                   | A link, a label or a button around a status badge.                                                                      |
 | `cover`           | `--large`, `--small`, `--grid` | A box with the aspect ratio of a game cover. `cover__image` is the image.                                               |
 | `card`            | `--large`                      | A box on the surface color. The block of the card sets its padding and its layout.                                      |
+| `stat-list`       |                                | A row of stat tiles that wraps.                                                                                         |
+| `stat`            |                                | One number with its label below. Mix it with card.                                                                      |
 | `dot-list`        |                                | A row of items with a dot between the items.                                                                            |
 | `fact-list`       | `--small`                      | A definition list with the terms in one column and the values in the other. Add `text-muted` to a term that is a label. |
 | `comma-list`      |                                | A row of items with a comma after each item except the last.                                                            |
 | `select-form`     |                                | The game grid and the sticky bar of select mode.                                                                        |
+| `pager`           |                                | Links to the previous and the next page, with an optional status between them.                                          |
 | `centered-column` | `--wide`                       | A narrow centered column, such as sign-in.                                                                              |
 | `visually-hidden` |                                | Utility: hides text on screen but keeps it for screen readers.                                                          |
 | `text-muted`      |                                | Utility: the muted text color.                                                                                          |

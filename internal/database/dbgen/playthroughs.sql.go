@@ -269,6 +269,96 @@ func (q *Queries) ListPlaythroughsForUserID(ctx context.Context, userID int64) (
 	return items, nil
 }
 
+const listPlaythroughsInPeriod = `-- name: ListPlaythroughsInPeriod :many
+SELECT
+  pt.id, pt.user_game_id, pt.platform_id, pt.name, pt.outcome, pt.started_at, pt.finished_at,
+  g.id, g.igdb_id, g.fetched_at, g.dlcs_fetched_at, g.parent_igdb_id, g.title, g.game_type, g.cover_url, g.released_at, g.summary,
+  ug.rating,
+  p.name AS platform_name
+FROM
+  playthroughs pt
+  JOIN user_games ug ON pt.user_game_id = ug.id
+  JOIN games g ON ug.game_id = g.id
+  LEFT JOIN platforms p ON pt.platform_id = p.id
+WHERE
+  ug.user_id = ?1
+  AND (
+    pt.started_at < ?2
+    OR (
+      pt.started_at IS NULL
+      AND pt.finished_at < ?2
+    )
+  )
+  AND (
+    pt.finished_at >= ?3
+    OR (
+      pt.finished_at IS NULL
+      AND (
+        pt.outcome = 'playing'
+        OR pt.started_at >= ?3
+      )
+    )
+  )
+ORDER BY
+  pt.id
+`
+
+type ListPlaythroughsInPeriodParams struct {
+	UserID      int64
+	PeriodEnd   *time.Time
+	PeriodStart *time.Time
+}
+
+type ListPlaythroughsInPeriodRow struct {
+	Playthrough  Playthrough
+	Game         Game
+	Rating       *int64
+	PlatformName *string
+}
+
+func (q *Queries) ListPlaythroughsInPeriod(ctx context.Context, arg ListPlaythroughsInPeriodParams) ([]ListPlaythroughsInPeriodRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPlaythroughsInPeriod, arg.UserID, arg.PeriodEnd, arg.PeriodStart)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPlaythroughsInPeriodRow
+	for rows.Next() {
+		var i ListPlaythroughsInPeriodRow
+		if err := rows.Scan(
+			&i.Playthrough.ID,
+			&i.Playthrough.UserGameID,
+			&i.Playthrough.PlatformID,
+			&i.Playthrough.Name,
+			&i.Playthrough.Outcome,
+			&i.Playthrough.StartedAt,
+			&i.Playthrough.FinishedAt,
+			&i.Game.ID,
+			&i.Game.IgdbID,
+			&i.Game.FetchedAt,
+			&i.Game.DlcsFetchedAt,
+			&i.Game.ParentIgdbID,
+			&i.Game.Title,
+			&i.Game.GameType,
+			&i.Game.CoverUrl,
+			&i.Game.ReleasedAt,
+			&i.Game.Summary,
+			&i.Rating,
+			&i.PlatformName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updatePlaythroughDetails = `-- name: UpdatePlaythroughDetails :exec
 UPDATE playthroughs
 SET
