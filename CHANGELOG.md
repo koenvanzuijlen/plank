@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.0.1](https://github.com/koenvanzuijlen/plank/compare/v2.0.0...v2.0.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* leave successful health checks out of the request log ([#94](https://github.com/koenvanzuijlen/plank/issues/94)) ([faf15a2](https://github.com/koenvanzuijlen/plank/commit/faf15a2cc05c78df1092582871c1a4fc42c76285))
+
+
+### Dependencies
+
+* update Go to 1.27.5 ([#92](https://github.com/koenvanzuijlen/plank/issues/92)) ([740e48b](https://github.com/koenvanzuijlen/plank/commit/740e48b8fdee452ee6433c4aba4e5e628395fac7))
+
 ## [2.0.0](https://github.com/koenvanzuijlen/plank/compare/v1.2.0...v2.0.0) (2026-12-10)
 
 
