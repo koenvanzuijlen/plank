@@ -42,12 +42,16 @@ func contentSecurityPolicy(next http.Handler) http.Handler {
 	})
 }
 
-// requestLogging middleware logs the details of each HTTP request.
+// requestLogging middleware logs the method, path, status and duration of each HTTP request. It leaves out successful
+// health checks (see successfulHealthCheck).
 func (server *Server) requestLogging(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(rec, r)
+		if successfulHealthCheck(r.URL.Path, rec.status) {
+			return
+		}
 		server.logger.Info("request",
 			"method", r.Method,
 			"path", r.URL.Path,
@@ -55,6 +59,13 @@ func (server *Server) requestLogging(next http.Handler) http.Handler {
 			"duration", time.Since(start),
 		)
 	})
+}
+
+// successfulHealthCheck reports whether a request to path with the response status is a health check that succeeded.
+// The Docker HEALTHCHECK sends one every 30 seconds, so requestLogging leaves these requests out. A failed health
+// check is still logged.
+func successfulHealthCheck(path string, status int) bool {
+	return path == "/health" && status == http.StatusOK
 }
 
 // recoverPanic middleware recovers from panics in HTTP handlers, logs them, and renders the error page with a 500.
