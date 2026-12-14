@@ -1,8 +1,10 @@
 package server
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/base64"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -52,6 +54,55 @@ func TestRecoverPanic(t *testing.T) {
 	}
 	if got := w.Header().Get("Content-Type"); got != "text/html; charset=utf-8" {
 		t.Errorf("recoverPanic() Content-Type = %q, want %q", got, "text/html; charset=utf-8")
+	}
+}
+
+func TestSuccessfulHealthCheck(t *testing.T) {
+	tests := []struct {
+		name   string
+		path   string
+		status int
+		want   bool
+	}{
+		{"health ok", "/health", 200, true},
+		{"health server error", "/health", 500, false},
+		{"health wrong method", "/health", 405, false},
+		{"other path ok", "/library", 200, false},
+		{"health with trailing slash", "/health/", 200, false},
+		{"health prefix", "/healthz", 200, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := successfulHealthCheck(tt.path, tt.status); got != tt.want {
+				t.Errorf("successfulHealthCheck(%q, %d) = %v, want %v", tt.path, tt.status, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestRequestLoggingSkipsSuccessfulHealthCheck(t *testing.T) {
+	tests := []struct {
+		name       string
+		method     string
+		path       string
+		wantLogged bool
+	}{
+		{"health check", http.MethodGet, "/health", false},
+		{"health check with wrong method", http.MethodPost, "/health", true},
+		{"unknown page", http.MethodGet, "/no-such-page", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := newSignedOutTestServer(t)
+			var buf bytes.Buffer
+			server.logger = slog.New(slog.NewTextHandler(&buf, nil))
+
+			server.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(tt.method, tt.path, nil))
+
+			if logged := strings.Contains(buf.String(), "msg=request"); logged != tt.wantLogged {
+				t.Errorf("requestLogging() logged = %v, want %v; log: %q", logged, tt.wantLogged, buf.String())
+			}
+		})
 	}
 }
 
