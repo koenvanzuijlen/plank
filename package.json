@@ -2,7 +2,7 @@
   "name": "plank",
   "private": true,
   "devDependencies": {
-    "lucide-static": "1.88.0",
+    "lucide-static": "1.89.0",
     "prettier": "3.10.2",
     "prettier-plugin-sql": "0.20.0"
   }
