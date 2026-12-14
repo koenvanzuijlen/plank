@@ -47,7 +47,7 @@ CI runs the tests, lint, `templ generate`, `templ fmt`, `sqlc diff`, Prettier an
 
 - Each pull request is one change that is useful on its own. A large feature is split into several pull requests.
 - Pull requests are squash merged. The pull request title becomes the commit message on `main` and the changelog line, so it must be a [Conventional Commit](https://www.conventionalcommits.org/): `feat(library): …`, `fix: …`.
-- Use a feature as the scope (`library`, `wishlist`, `lists`, `game`, `search`, `home`, `dlc`, `account`, `admin`), not a Go package. Leave the scope out when no feature fits.
+- Use a feature as the scope (`library`, `wishlist`, `lists`, `game`, `search`, `home`, `dlc`, `account`, `admin`, `stats`), not a Go package. Leave the scope out when no feature fits.
 - Use a specific type instead of `chore`: `build`, `ci`, `docs`, `refactor`, `style` or `test`. Only `feat`, `fix`, `perf`, `revert` and `deps` appear in the changelog.
 
 ## Migrations
