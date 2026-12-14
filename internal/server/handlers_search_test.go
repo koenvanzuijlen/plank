@@ -79,7 +79,7 @@ func TestHandleSearchSinglePage(t *testing.T) {
 	server.igdbClient = &fakeIGDB{searchResults: searchTestGames(3)}
 	w := getPage(t, server, "/search?q=game")
 	assertBodyContains(t, w, `<p class="search-count">3 games</p>`)
-	assertBodyNotContains(t, w, `class="pager"`)
+	assertBodyNotContains(t, w, `aria-label="Pages of results"`)
 
 	server.igdbClient = &fakeIGDB{searchResults: searchTestGames(1)}
 	w = getPage(t, server, "/search?q=game")

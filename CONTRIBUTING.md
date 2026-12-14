@@ -123,6 +123,7 @@ Use these components before you write a new rule.
 | `fact-list`       | `--small`                      | A definition list with the terms in one column and the values in the other. Add `text-muted` to a term that is a label. |
 | `comma-list`      |                                | A row of items with a comma after each item except the last.                                                            |
 | `select-form`     |                                | The game grid and the sticky bar of select mode.                                                                        |
+| `pager`           |                                | Links to the previous and the next page, with an optional status between them.                                          |
 | `centered-column` | `--wide`                       | A narrow centered column, such as sign-in.                                                                              |
 | `visually-hidden` |                                | Utility: hides text on screen but keeps it for screen readers.                                                          |
 | `text-muted`      |                                | Utility: the muted text color.                                                                                          |
