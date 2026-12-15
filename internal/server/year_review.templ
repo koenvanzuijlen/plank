@@ -1,7 +1,7 @@
 package server
 
 // yearReviewView renders the year in review: the heading with the year, the pager to the neighbouring years, and the
-// stat tiles, or a message when the year has no data.
+// stat tiles and the chart of completions per year, or a message when the year has no data.
 templ yearReviewView(page yearReviewPage) {
 	@layout("") {
 		<h1>{ page.Year } in review</h1>
@@ -14,9 +14,18 @@ templ yearReviewView(page yearReviewPage) {
 					<li class="card stat">
 						<span class="stat__value">{ number.Value }</span>
 						<span class="stat__label text-muted">{ number.Label }</span>
+						if number.Detail != "" {
+							<span class="stat__label text-muted">{ number.Detail }</span>
+						}
 					</li>
 				}
 			</ul>
+			if len(page.CompletionsChart.Bars) > 0 {
+				<section class="page-section">
+					<h2>Playthroughs completed per year</h2>
+					@columnChart(page.CompletionsChart)
+				</section>
+			}
 		}
 	}
 }

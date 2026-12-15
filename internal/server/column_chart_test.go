@@ -94,10 +94,10 @@ func TestNewColumnChartDescription(t *testing.T) {
 	item := columnChartItem{
 		Label:   "2025",
 		Value:   14,
-		Tooltip: []string{"2025", "14 playthroughs completed", "+5 compared with 2024"},
+		Tooltip: []string{"2025", "14 playthroughs completed", "+5 from 2024"},
 	}
 	chart := newColumnChart("Test chart", []columnChartItem{item})
-	want := "2025, 14 playthroughs completed, +5 compared with 2024"
+	want := "2025, 14 playthroughs completed, +5 from 2024"
 	if got := chart.Bars[0].Description; got != want {
 		t.Errorf("newColumnChart() description = %q, want %q", got, want)
 	}

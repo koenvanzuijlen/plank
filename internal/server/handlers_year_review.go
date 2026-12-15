@@ -7,18 +7,20 @@ import (
 
 // yearReviewPage represents the data needed to render the year in review. PreviousURL and NextURL link to the
 // neighbouring years; an empty URL means no link. Empty reports whether the year has no played playthrough and no added
-// game.
+// game. CompletionsChart is the chart of completed playthroughs per year; it has no bars when the user has no
+// completion up to Year.
 type yearReviewPage struct {
-	Year        int
-	PreviousURL string
-	NextURL     string
-	Empty       bool
-	Numbers     []yearReviewNumber
+	Year             int
+	PreviousURL      string
+	NextURL          string
+	Empty            bool
+	Numbers          []yearReviewNumber
+	CompletionsChart columnChartLayout
 }
 
-// handleYearReview renders the year in review of the signed-in user: the key numbers of the year, and links to the
-// previous and the next year. It reads path value year. It answers 400 for a year that parseYear rejects and 404 for a
-// year after the current year. A past year without data shows a message.
+// handleYearReview renders the year in review of the signed-in user: the key numbers of the year, the chart of
+// completions per year, and links to the previous and the next year. It reads path value year. It answers 400 for a
+// year that parseYear rejects and 404 for a year after the current year. A past year without data shows a message.
 func (server *Server) handleYearReview(w http.ResponseWriter, r *http.Request) {
 	year, ok := parseYear(r.PathValue("year"))
 	if !ok {
@@ -48,10 +50,23 @@ func (server *Server) handleYearReview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	dates, err := server.store.ListCompletionDates(r.Context(), user.ID)
+	if err != nil {
+		server.logger.Error("failed to list completion dates", "error", err)
+		server.renderServerError(w, r)
+		return
+	}
+	years := completionsPerYear(dates, year)
+	completedDetail := ""
+	if len(years) >= 2 {
+		completedDetail = completionChange(years[len(years)-1].Count, years[len(years)-2].Count, years[len(years)-2].Year)
+	}
+
 	page := yearReviewPage{
-		Year:    year,
-		Empty:   len(playthroughs) == 0 && added == 0,
-		Numbers: yearReviewNumbers(countCompleted(playthroughs, year), len(playthroughs), added),
+		Year:             year,
+		Empty:            len(playthroughs) == 0 && added == 0,
+		Numbers:          yearReviewNumbers(countCompleted(playthroughs, year), len(playthroughs), added, completedDetail),
+		CompletionsChart: newColumnChart("Playthroughs completed per year", completionChartItems(years, year)),
 	}
 	if year < currentYear(r) {
 		page.NextURL = yearReviewURL(year + 1)

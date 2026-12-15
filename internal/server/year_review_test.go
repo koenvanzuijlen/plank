@@ -1,6 +1,7 @@
 package server
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -57,6 +58,90 @@ func TestCountCompleted(t *testing.T) {
 	}
 	if got := countCompleted(rows, 2026); got != 2 {
 		t.Errorf("countCompleted() = %d, want %d", got, 2)
+	}
+}
+
+// TestCompletionsPerYear checks that completionsPerYear fills the years without completions with 0, leaves out the
+// years after the page year, shows at most completionChartYears years, and returns nil without a completion up to the
+// page year.
+func TestCompletionsPerYear(t *testing.T) {
+	day := func(y int, m time.Month, d int) time.Time {
+		return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+	}
+	tests := []struct {
+		name  string
+		dates []time.Time
+		year  int
+		want  []yearCount
+	}{
+		{
+			"gaps filled",
+			[]time.Time{day(2023, 5, 1), day(2023, 6, 1), day(2025, 1, 1)},
+			2026,
+			[]yearCount{{2023, 2}, {2024, 0}, {2025, 1}, {2026, 0}},
+		},
+		{
+			"later years left out",
+			[]time.Time{day(2024, 1, 1), day(2027, 1, 1)},
+			2025,
+			[]yearCount{{2024, 1}, {2025, 0}},
+		},
+		{
+			"at most 10 years",
+			[]time.Time{day(2010, 1, 1), day(2026, 1, 1)},
+			2026,
+			[]yearCount{
+				{2017, 0}, {2018, 0}, {2019, 0}, {2020, 0}, {2021, 0},
+				{2022, 0}, {2023, 0}, {2024, 0}, {2025, 0}, {2026, 1},
+			},
+		},
+		{"no completions", nil, 2026, nil},
+		{"first completion after the year", []time.Time{day(2027, 1, 1)}, 2026, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := completionsPerYear(tt.dates, tt.year)
+			if !slices.Equal(got, tt.want) || (got == nil) != (tt.want == nil) {
+				t.Errorf("completionsPerYear() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestCompletionChange checks the text of an increase, a decrease with a real minus sign, and no change.
+func TestCompletionChange(t *testing.T) {
+	tests := []struct {
+		count         int
+		previousCount int
+		previousYear  int
+		want          string
+	}{
+		{14, 9, 2024, "+5 from 2024"},
+		{6, 9, 2024, "−3 from 2024"},
+		{4, 4, 2024, "Same as 2024"},
+	}
+	for _, tt := range tests {
+		got := completionChange(tt.count, tt.previousCount, tt.previousYear)
+		if got != tt.want {
+			t.Errorf("completionChange(%d, %d, %d) = %q, want %q",
+				tt.count, tt.previousCount, tt.previousYear, got, tt.want)
+		}
+	}
+}
+
+// TestCompletionChartItems checks the label, value, highlight and tooltip of each item. Only the bars after the first
+// compare with the year before.
+func TestCompletionChartItems(t *testing.T) {
+	got := completionChartItems([]yearCount{{2024, 9}, {2025, 14}}, 2025)
+	want := []columnChartItem{
+		{Label: "2024", Value: 9, Highlight: false, Tooltip: []string{"2024", "9 playthroughs completed"}},
+		{Label: "2025", Value: 14, Highlight: true, Tooltip: []string{"2025", "14 playthroughs completed", "+5 from 2024"}},
+	}
+	equal := func(a, b columnChartItem) bool {
+		return a.Label == b.Label && a.Value == b.Value && a.Highlight == b.Highlight && slices.Equal(a.Tooltip, b.Tooltip)
+	}
+	if !slices.EqualFunc(got, want, equal) {
+		t.Errorf("completionChartItems() = %v, want %v", got, want)
 	}
 }
 
