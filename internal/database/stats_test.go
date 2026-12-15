@@ -46,6 +46,27 @@ func addDatedPlaythrough(
 	}
 }
 
+// addOtherUserGame creates the user "other" and adds the game with igdbID to the library of that user. It returns the
+// ID of the user game. It fails the test if a step fails.
+func addOtherUserGame(t *testing.T, store *Store, igdbID int64) int64 {
+	t.Helper()
+	ctx := t.Context()
+	other, err := store.CreateUser(ctx, "other", "hash", UserRoleUser)
+	if err != nil {
+		t.Fatalf("CreateUser() failed: %v", err)
+	}
+	platform := newPlatformParams(11, "Xbox")
+	game := CatalogGame{Game: newGameParams(igdbID, "Other Game")}
+	if err := store.AddToLibrary(ctx, game, &platform, other.ID, time.Now().UTC()); err != nil {
+		t.Fatalf("AddToLibrary(%d) failed: %v", igdbID, err)
+	}
+	overview, err := store.GetGame(ctx, other.ID, igdbID)
+	if err != nil || overview.UserGame == nil {
+		t.Fatalf("GetGame(%d) = %v, %v, want a user game", igdbID, overview.UserGame, err)
+	}
+	return overview.UserGame.ID
+}
+
 // TestListPlaythroughsInYear checks which playthroughs ListPlaythroughsInYear returns for 2026, for each combination
 // of start date, finish date and outcome, and that it leaves out the playthroughs of another user.
 func TestListPlaythroughsInYear(t *testing.T) {
@@ -84,19 +105,8 @@ func TestListPlaythroughsInYear(t *testing.T) {
 		}
 	}
 
-	other, err := store.CreateUser(ctx, "other", "hash", UserRoleUser)
-	if err != nil {
-		t.Fatalf("CreateUser() failed: %v", err)
-	}
-	platform := newPlatformParams(11, "Xbox")
-	if err := store.AddToLibrary(ctx, CatalogGame{Game: newGameParams(101, "Other Game")}, &platform, other.ID, time.Now().UTC()); err != nil {
-		t.Fatalf("AddToLibrary(101) failed: %v", err)
-	}
-	otherGame, err := store.GetGame(ctx, other.ID, 101)
-	if err != nil || otherGame.UserGame == nil {
-		t.Fatalf("GetGame(101) = %v, %v, want a user game", otherGame.UserGame, err)
-	}
-	addDatedPlaythrough(t, store, otherGame.UserGame.ID, "other user", PlaythroughOutcomeCompleted, date(2026, 3, 1), date(2026, 4, 1))
+	otherUserGameID := addOtherUserGame(t, store, 101)
+	addDatedPlaythrough(t, store, otherUserGameID, "other user", PlaythroughOutcomeCompleted, date(2026, 3, 1), date(2026, 4, 1))
 
 	rows, err := store.ListPlaythroughsInYear(ctx, 1, 2026)
 	if err != nil {
@@ -105,6 +115,41 @@ func TestListPlaythroughsInYear(t *testing.T) {
 	got := itemNames(rows, func(row dbgen.ListPlaythroughsInPeriodRow) string { return *row.Playthrough.Name })
 	if !slices.Equal(got, want) {
 		t.Errorf("ListPlaythroughsInYear() names = %q, want %q", got, want)
+	}
+}
+
+// TestListCompletionDates checks that ListCompletionDates returns only the finish dates of completed playthroughs of
+// the user, earliest first. The later playthrough is added first, so the order comes from the query.
+func TestListCompletionDates(t *testing.T) {
+	store := newTestStore(t)
+	addOwnedGame(t, store, 100)
+	userGameID := getUserGame(t, store, 100).ID
+
+	playthroughs := []struct {
+		name       string
+		outcome    PlaythroughOutcome
+		startedAt  *time.Time
+		finishedAt *time.Time
+	}{
+		{"later", PlaythroughOutcomeCompleted, date(2026, 3, 1), date(2026, 4, 1)},
+		{"earlier", PlaythroughOutcomeCompleted, date(2025, 2, 1), date(2025, 3, 1)},
+		{"no finish", PlaythroughOutcomeCompleted, date(2025, 1, 1), nil},
+		{"retired", PlaythroughOutcomeRetired, date(2025, 1, 1), date(2025, 6, 1)},
+		{"playing", PlaythroughOutcomePlaying, date(2026, 1, 1), nil},
+	}
+	for _, p := range playthroughs {
+		addDatedPlaythrough(t, store, userGameID, p.name, p.outcome, p.startedAt, p.finishedAt)
+	}
+	otherUserGameID := addOtherUserGame(t, store, 101)
+	addDatedPlaythrough(t, store, otherUserGameID, "other user", PlaythroughOutcomeCompleted, date(2026, 1, 1), date(2026, 2, 1))
+
+	got, err := store.ListCompletionDates(t.Context(), 1)
+	if err != nil {
+		t.Fatalf("ListCompletionDates() failed: %v", err)
+	}
+	want := []time.Time{*date(2025, 3, 1), *date(2026, 4, 1)}
+	if !slices.EqualFunc(got, want, time.Time.Equal) {
+		t.Errorf("ListCompletionDates() = %v, want %v", got, want)
 	}
 }
 

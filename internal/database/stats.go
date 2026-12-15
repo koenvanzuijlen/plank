@@ -29,6 +29,23 @@ func (s *Store) ListPlaythroughsInYear(ctx context.Context, userID int64, year i
 	return rows, nil
 }
 
+// ListCompletionDates returns the finish dates of all completed playthroughs of the user, earliest first. A completed
+// playthrough without a finish date is left out.
+func (s *Store) ListCompletionDates(ctx context.Context, userID int64) ([]time.Time, error) {
+	rows, err := s.queries.ListCompletedPlaythroughFinishDates(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list completed playthrough finish dates: %w", err)
+	}
+	dates := make([]time.Time, 0, len(rows))
+	for _, r := range rows {
+		if r == nil {
+			continue
+		}
+		dates = append(dates, *r)
+	}
+	return dates, nil
+}
+
 // CountGamesAdded returns the number of games that the user added to the library or the wishlist from from up to, but
 // not including, to. A game counts at the date it first entered the library or the wishlist. The store converts from
 // and to to UTC, because SQLite compares the stored UTC text.

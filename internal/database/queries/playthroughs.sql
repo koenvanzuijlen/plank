@@ -126,3 +126,16 @@ WHERE
   )
 ORDER BY
   pt.id;
+
+-- name: ListCompletedPlaythroughFinishDates :many
+SELECT
+  pt.finished_at
+FROM
+  playthroughs pt
+  JOIN user_games ug ON pt.user_game_id = ug.id
+WHERE
+  ug.user_id = ?
+  AND pt.outcome = 'completed'
+  AND pt.finished_at IS NOT NULL
+ORDER BY
+  pt.finished_at;

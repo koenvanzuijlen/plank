@@ -119,6 +119,43 @@ func (q *Queries) GetPlaythrough(ctx context.Context, arg GetPlaythroughParams) 
 	return i, err
 }
 
+const listCompletedPlaythroughFinishDates = `-- name: ListCompletedPlaythroughFinishDates :many
+SELECT
+  pt.finished_at
+FROM
+  playthroughs pt
+  JOIN user_games ug ON pt.user_game_id = ug.id
+WHERE
+  ug.user_id = ?
+  AND pt.outcome = 'completed'
+  AND pt.finished_at IS NOT NULL
+ORDER BY
+  pt.finished_at
+`
+
+func (q *Queries) ListCompletedPlaythroughFinishDates(ctx context.Context, userID int64) ([]*time.Time, error) {
+	rows, err := q.db.QueryContext(ctx, listCompletedPlaythroughFinishDates, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []*time.Time
+	for rows.Next() {
+		var finished_at *time.Time
+		if err := rows.Scan(&finished_at); err != nil {
+			return nil, err
+		}
+		items = append(items, finished_at)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPlaythroughDates = `-- name: ListPlaythroughDates :many
 SELECT
   pt.user_game_id,
