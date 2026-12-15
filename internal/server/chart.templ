@@ -1,0 +1,78 @@
+package server
+
+// chartTooltip renders the tooltip of one chart bar as an HTML box in a foreignObject. CSS hides it until its hit group
+// has hover or keyboard focus.
+templ chartTooltip(tooltip chartTooltipLayout) {
+	<foreignObject
+		class={ "chart__tooltip", "chart__tooltip--" + string(tooltip.Align), templ.KV("chart__tooltip--above", tooltip.Above) }
+		x={ svgNumber(tooltip.X) }
+		y={ svgNumber(tooltip.Y) }
+		width={ svgNumber(chartTooltipWidth) }
+		height={ svgNumber(chartTooltipHeight) }
+	>
+		<div class="chart__tooltip-wrap">
+			<div class="chart__tooltip-box">
+				for i, line := range tooltip.Lines {
+					if i == 0 {
+						<strong class="chart__tooltip-title">{ line }</strong>
+					} else {
+						<span>{ line }</span>
+					}
+				}
+			</div>
+		</div>
+	</foreignObject>
+}
+
+// columnChart renders a column chart from its layout: the visible bars with their values and labels, then one hit group
+// per bar with its tooltip. The visible layer is hidden from screen readers, because each hit group has the full
+// description of its bar.
+templ columnChart(chart columnChartLayout) {
+	<div class="chart">
+		<svg
+			class="chart__svg"
+			viewBox={ "0 0 " + svgNumber(chart.Width) + " " + svgNumber(chart.Height) }
+			role="group"
+			aria-label={ chart.Label }
+		>
+			<g aria-hidden="true">
+				<line
+					class="chart__axis"
+					x1="0"
+					x2={ svgNumber(chart.Width) }
+					y1={ svgNumber(chart.Baseline) }
+					y2={ svgNumber(chart.Baseline) }
+				></line>
+				for _, bar := range chart.Bars {
+					<rect
+						class={ "chart__bar", templ.KV("chart__bar--highlight", bar.Item.Highlight) }
+						x={ svgNumber(bar.X) }
+						y={ svgNumber(bar.Y) }
+						width={ svgNumber(bar.Width) }
+						height={ svgNumber(bar.Height) }
+						rx="3"
+					></rect>
+					<text class="chart__value" text-anchor="middle" x={ svgNumber(bar.CenterX) } y={ svgNumber(bar.ValueY) }>
+						{ bar.Item.Value }
+					</text>
+					<text class="chart__label" text-anchor="middle" x={ svgNumber(bar.CenterX) } y={ svgNumber(chart.LabelY) }>
+						{ bar.Item.Label }
+					</text>
+				}
+			</g>
+			for _, bar := range chart.Bars {
+				<g class="chart__hit" tabindex="0" role="img" aria-label={ bar.Description }>
+					<rect
+						class="chart__hit-area"
+						x={ svgNumber(bar.SlotX) }
+						y="0"
+						width={ svgNumber(bar.SlotWidth) }
+						height={ svgNumber(chart.Baseline) }
+						rx="4"
+					></rect>
+					@chartTooltip(bar.Tooltip)
+				</g>
+			}
+		</svg>
+	</div>
+}

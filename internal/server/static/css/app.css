@@ -122,6 +122,9 @@
     /* Rating stars: gold (hue 80), with at least 3:1 contrast against the surface */
     --color-star: light-dark(oklch(0.62 0.13 80), oklch(0.8 0.14 85));
 
+    /* Charts: the light accent of a bar that is not highlighted */
+    --color-chart-bar: light-dark(oklch(0.85 0.05 200), oklch(0.42 0.06 200));
+
     /* Shadows: one color. The dark value is stronger, because a light shadow does not show on a dark background. */
     --shadow-color: light-dark(
       oklch(0.25 0.012 250 / 0.15),
@@ -1155,6 +1158,123 @@
 
   .comma-list > :not(:last-child)::after {
     content: "," / "";
+  }
+
+  /* === Charts ===
+     SVG charts with CSS tooltips. Go computes the coordinates in viewBox units. */
+
+  /* The chart scrolls sideways on a narrow screen, so its labels stay readable. */
+  .chart {
+    overflow-x: auto;
+  }
+
+  /* The bounds keep a 12-unit label of a 600-unit chart between about 10px and 15px. */
+  .chart__svg {
+    display: block;
+    inline-size: 100%;
+    min-inline-size: 32rem;
+    max-inline-size: 48rem;
+    block-size: auto;
+  }
+
+  .chart__axis {
+    stroke: var(--color-border);
+  }
+
+  .chart__bar {
+    fill: var(--color-chart-bar);
+  }
+
+  .chart__bar--highlight {
+    fill: var(--color-accent);
+  }
+
+  /* The font sizes are in viewBox units, so they scale with the chart. */
+  .chart__value {
+    fill: var(--color-text);
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .chart__label {
+    fill: var(--color-text-muted);
+    font-size: 12px;
+  }
+
+  /* The focus ring is on the hit area, because a g element has no box for an outline. */
+  .chart__hit {
+    outline: none;
+  }
+
+  .chart__hit-area {
+    fill: transparent;
+  }
+
+  .chart__hit:hover .chart__hit-area,
+  .chart__hit:focus-visible .chart__hit-area {
+    fill: var(--color-text);
+    fill-opacity: 0.06;
+  }
+
+  .chart__hit:focus-visible .chart__hit-area {
+    stroke: var(--color-focus);
+    stroke-width: 2;
+  }
+
+  /* The tooltip never takes the mouse, so the bar below it keeps its hover. */
+  .chart__tooltip {
+    overflow: visible;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--transition-fast);
+  }
+
+  .chart__hit:hover .chart__tooltip,
+  .chart__hit:focus-visible .chart__tooltip {
+    visibility: visible;
+    opacity: 1;
+  }
+
+  /* The wrap fills the foreignObject. The modifiers move the box to the side that lines up with the bar. Center is
+     the default, so chart__tooltip--center needs no rule. */
+  .chart__tooltip-wrap {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    inline-size: 100%;
+    block-size: 100%;
+  }
+
+  .chart__tooltip--start .chart__tooltip-wrap {
+    justify-content: flex-start;
+  }
+
+  .chart__tooltip--end .chart__tooltip-wrap {
+    justify-content: flex-end;
+  }
+
+  .chart__tooltip--above .chart__tooltip-wrap {
+    align-items: flex-end;
+  }
+
+  .chart__tooltip-box {
+    display: grid;
+    inline-size: max-content;
+    max-inline-size: 100%;
+    padding: 0.3rem 0.55rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.375rem;
+    background: var(--color-surface);
+    box-shadow: var(--shadow-menu);
+    color: var(--color-text-muted);
+    font-size: 11px;
+    line-height: 1.35;
+  }
+
+  .chart__tooltip-title {
+    color: var(--color-text);
+    font-size: 12px;
   }
 
   /* === Game lists ===
