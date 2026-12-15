@@ -89,26 +89,43 @@ func TestNewColumnChartEdgeCases(t *testing.T) {
 	})
 }
 
-// TestNewColumnChartDescription checks that the description of a bar joins its tooltip lines.
+// TestNewColumnChartDescription checks that the description of a bar joins its tooltip lines and the label of its
+// change, that the tooltip gets the change, and that the tooltip lines of the caller stay unchanged. The lines have
+// spare capacity, so an append without a copy would write into the array of the caller.
 func TestNewColumnChartDescription(t *testing.T) {
-	item := columnChartItem{
-		Label:   "2025",
-		Value:   14,
-		Tooltip: []string{"2025", "14 playthroughs completed", "+5 from 2024"},
+	lines := make([]string, 2, 3)
+	lines[0], lines[1] = "2025", "14 playthroughs completed"
+	change := &statChange{Diff: 5, Previous: "2024"}
+	chart := newColumnChart("Test chart", []columnChartItem{{Label: "2025", Value: 14, Tooltip: lines, Change: change}})
+
+	bar := chart.Bars[0]
+	want := "2025, 14 playthroughs completed, Up 5 from 2024"
+	if bar.Description != want {
+		t.Errorf("newColumnChart() description = %q, want %q", bar.Description, want)
 	}
-	chart := newColumnChart("Test chart", []columnChartItem{item})
-	want := "2025, 14 playthroughs completed, +5 from 2024"
-	if got := chart.Bars[0].Description; got != want {
-		t.Errorf("newColumnChart() description = %q, want %q", got, want)
+	if bar.Tooltip.Change != change || len(bar.Tooltip.Lines) != 2 {
+		t.Errorf("newColumnChart() tooltip = %d lines, change %v, want 2 lines, change %v",
+			len(bar.Tooltip.Lines), bar.Tooltip.Change, change)
+	}
+	if spare := lines[:3][2]; spare != "" {
+		t.Errorf("newColumnChart() wrote %q into the tooltip lines of the caller, want them unchanged", spare)
+	}
+
+	plain := newColumnChart("Test chart", []columnChartItem{{Label: "2024", Tooltip: []string{"2024", "9 completed"}}})
+	if got := plain.Bars[0].Description; got != "2024, 9 completed" {
+		t.Errorf("newColumnChart() description without change = %q, want %q", got, "2024, 9 completed")
 	}
 }
 
-// TestColumnChartRenders checks that columnChart renders the accessible name, the highlight, the tooltip classes and
-// the focusable bars, and that a bar without tooltip lines renders without a panic.
+// TestColumnChartRenders checks that columnChart renders the accessible name, the highlight, the tooltip classes, the
+// focusable bars and the change in the tooltip, and that a bar without tooltip lines renders without a panic.
 func TestColumnChartRenders(t *testing.T) {
 	items := []columnChartItem{
 		{Label: "2024", Value: 9, Tooltip: []string{"2024", "9 playthroughs completed"}},
-		{Label: "2025", Value: 14, Highlight: true, Tooltip: []string{"2025", "14 playthroughs completed"}},
+		{
+			Label: "2025", Value: 14, Highlight: true, Tooltip: []string{"2025", "14 playthroughs completed"},
+			Change: &statChange{Diff: 5, Previous: "2024"},
+		},
 		{Label: "2026", Value: 0},
 	}
 	var buf bytes.Buffer
@@ -122,6 +139,7 @@ func TestColumnChartRenders(t *testing.T) {
 		`<foreignObject class="chart__tooltip chart__tooltip--center chart__tooltip--above"`,
 		`<line class="chart__axis" x1="0" x2="600" y1="190" y2="190"></line>`,
 		`tabindex="0"`,
+		`class="stat-change stat-change--up"`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("columnChart() output does not contain %s", want)

@@ -14,8 +14,10 @@ templ yearReviewView(page yearReviewPage) {
 					<li class="card stat">
 						<span class="stat__value">{ number.Value }</span>
 						<span class="stat__label text-muted">{ number.Label }</span>
-						if number.Detail != "" {
-							<span class="stat__label text-muted">{ number.Detail }</span>
+						if number.Change != nil {
+							<span class="stat__label text-muted">
+								@statChangeText(*number.Change)
+							</span>
 						}
 					</li>
 				}

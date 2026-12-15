@@ -125,6 +125,10 @@
     /* Charts: the light accent of a bar that is not highlighted */
     --color-chart-bar: light-dark(oklch(0.85 0.05 200), oklch(0.42 0.06 200));
 
+    /* Changes: green for an increase, red for a decrease, with at least 4.5:1 contrast against the surface */
+    --color-change-up: light-dark(oklch(0.5 0.13 150), oklch(0.78 0.15 150));
+    --color-change-down: light-dark(oklch(0.52 0.19 27), oklch(0.72 0.17 27));
+
     /* Shadows: one color. The dark value is stronger, because a light shadow does not show on a dark background. */
     --shadow-color: light-dark(
       oklch(0.25 0.012 250 / 0.15),
@@ -1115,6 +1119,28 @@
 
   .stat__label {
     font-size: var(--font-size-small);
+  }
+
+  /* A stat change is an icon and a bold number in the color of the change. The icon takes the text color. The items
+     align on their baseline, so the number gives the box its baseline and sits on the line of the text around it. An
+     icon has no text baseline, so it is centered instead. */
+  .stat-change {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.2em;
+    font-weight: 600;
+  }
+
+  .stat-change > .icon {
+    align-self: center;
+  }
+
+  .stat-change--up {
+    color: var(--color-change-up);
+  }
+
+  .stat-change--down {
+    color: var(--color-change-down);
   }
 
   /* A dot list shows its items in a row that wraps, with a dot between the items. The dot has empty alternative text,

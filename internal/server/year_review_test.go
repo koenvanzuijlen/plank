@@ -108,37 +108,42 @@ func TestCompletionsPerYear(t *testing.T) {
 	}
 }
 
-// TestCompletionChange checks the text of an increase, a decrease with a real minus sign, and no change.
+// TestCompletionChange checks the change of an increase, a decrease and no change.
 func TestCompletionChange(t *testing.T) {
 	tests := []struct {
 		count         int
 		previousCount int
 		previousYear  int
-		want          string
+		want          statChange
 	}{
-		{14, 9, 2024, "+5 from 2024"},
-		{6, 9, 2024, "−3 from 2024"},
-		{4, 4, 2024, "Same as 2024"},
+		{14, 9, 2024, statChange{Diff: 5, Previous: "2024"}},
+		{6, 9, 2024, statChange{Diff: -3, Previous: "2024"}},
+		{4, 4, 2024, statChange{Diff: 0, Previous: "2024"}},
 	}
 	for _, tt := range tests {
 		got := completionChange(tt.count, tt.previousCount, tt.previousYear)
 		if got != tt.want {
-			t.Errorf("completionChange(%d, %d, %d) = %q, want %q",
+			t.Errorf("completionChange(%d, %d, %d) = %+v, want %+v",
 				tt.count, tt.previousCount, tt.previousYear, got, tt.want)
 		}
 	}
 }
 
-// TestCompletionChartItems checks the label, value, highlight and tooltip of each item. Only the bars after the first
-// compare with the year before.
+// TestCompletionChartItems checks the label, value, highlight, tooltip and change of each item. Only the bars after the
+// first have a change from the year before.
 func TestCompletionChartItems(t *testing.T) {
 	got := completionChartItems([]yearCount{{2024, 9}, {2025, 14}}, 2025)
 	want := []columnChartItem{
 		{Label: "2024", Value: 9, Highlight: false, Tooltip: []string{"2024", "9 playthroughs completed"}},
-		{Label: "2025", Value: 14, Highlight: true, Tooltip: []string{"2025", "14 playthroughs completed", "+5 from 2024"}},
+		{
+			Label: "2025", Value: 14, Highlight: true, Tooltip: []string{"2025", "14 playthroughs completed"},
+			Change: &statChange{Diff: 5, Previous: "2024"},
+		},
 	}
 	equal := func(a, b columnChartItem) bool {
-		return a.Label == b.Label && a.Value == b.Value && a.Highlight == b.Highlight && slices.Equal(a.Tooltip, b.Tooltip)
+		sameChange := (a.Change == nil) == (b.Change == nil) && (a.Change == nil || *a.Change == *b.Change)
+		return a.Label == b.Label && a.Value == b.Value && a.Highlight == b.Highlight &&
+			slices.Equal(a.Tooltip, b.Tooltip) && sameChange
 	}
 	if !slices.EqualFunc(got, want, equal) {
 		t.Errorf("completionChartItems() = %v, want %v", got, want)

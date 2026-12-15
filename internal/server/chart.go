@@ -31,12 +31,14 @@ const (
 )
 
 // chartTooltipLayout is a tooltip of one chart bar: the top left corner of its box in viewBox units, the side it lines
-// up with, whether it sits above its bar, and its lines of text. The first line is the title.
+// up with, whether it sits above its bar, and its lines of text. The first line is the title. Change is an optional
+// last line; nil means none.
 type chartTooltipLayout struct {
-	X, Y  float64
-	Align chartTooltipAlign
-	Above bool
-	Lines []string
+	X, Y   float64
+	Align  chartTooltipAlign
+	Above  bool
+	Lines  []string
+	Change *statChange
 }
 
 // placeChartTooltip returns the layout of a tooltip above the bar at barX with barWidth and its top at barTop, in a

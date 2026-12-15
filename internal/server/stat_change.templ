@@ -1,0 +1,19 @@
+package server
+
+// statChangeText renders a change as inline content: a colored trend arrow and the amount, then the earlier period,
+// such as "↗5 from 2024". Screen readers read the label instead. No change renders as plain text. The caller puts it in
+// an element that sets the font size and the muted color.
+templ statChangeText(change statChange) {
+	if change.Direction() == "" {
+		{ change.Label() }
+	} else {
+		<span class="visually-hidden">{ change.Label() }</span>
+		<span aria-hidden="true">
+			<span class={ "stat-change", "stat-change--" + change.Direction() }>
+				@icon("trending-" + change.Direction())
+				{ change.Amount() }
+			</span>
+			{ " from " + change.Previous }
+		</span>
+	}
+}

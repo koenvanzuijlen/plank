@@ -89,21 +89,13 @@ func completionsPerYear(dates []time.Time, year int) []yearCount {
 	return result
 }
 
-// completionChange returns the change in completed playthroughs from previousYear as text, such as "+5 from 2024". A
-// decrease has a minus sign (U+2212), and no change is "Same as 2024".
-func completionChange(count, previousCount, previousYear int) string {
-	diff := count - previousCount
-	if diff > 0 {
-		return fmt.Sprintf("+%d from %d", diff, previousYear)
-	}
-	if diff < 0 {
-		return fmt.Sprintf("−%d from %d", -diff, previousYear)
-	}
-	return fmt.Sprintf("Same as %d", previousYear)
+// completionChange returns the change in completed playthroughs from previousYear.
+func completionChange(count, previousCount, previousYear int) statChange {
+	return statChange{Diff: count - previousCount, Previous: strconv.Itoa(previousYear)}
 }
 
 // completionChartItems returns the chart items of the completions per year. The bar of year is highlighted. Each
-// tooltip has the year and the count, and every bar after the first also compares with the year before it.
+// tooltip has the year and the count, and every bar after the first also has the change from the year before it.
 func completionChartItems(years []yearCount, year int) []columnChartItem {
 	items := make([]columnChartItem, 0, len(years))
 	for i, yc := range years {
@@ -111,15 +103,18 @@ func completionChartItems(years []yearCount, year int) []columnChartItem {
 			strconv.Itoa(yc.Year),
 			fmt.Sprintf("%d %s", yc.Count, countNoun(yc.Count, "playthrough completed", "playthroughs completed")),
 		}
-		if i > 0 {
-			tooltip = append(tooltip, completionChange(yc.Count, years[i-1].Count, years[i-1].Year))
-		}
-		items = append(items, columnChartItem{
+
+		item := columnChartItem{
 			Label:     strconv.Itoa(yc.Year),
 			Value:     yc.Count,
 			Highlight: yc.Year == year,
 			Tooltip:   tooltip,
-		})
+		}
+		if i > 0 {
+			item.Change = new(completionChange(yc.Count, years[i-1].Count, years[i-1].Year))
+		}
+
+		items = append(items, item)
 	}
 	return items
 }
@@ -132,23 +127,23 @@ func countNoun(count int, singular, plural string) string {
 	return plural
 }
 
-// yearReviewNumber is one stat tile of the year in review: a number and its label. Detail is an optional third line,
-// such as a comparison; empty means none.
+// yearReviewNumber is one stat tile of the year in review: a number and its label. Change is an optional third line
+// with the change from an earlier period; nil means none.
 type yearReviewNumber struct {
 	Value  int64
 	Label  string
-	Detail string
+	Change *statChange
 }
 
 // yearReviewNumbers returns the key numbers of a year in review: the playthroughs completed, the playthroughs played
 // and the games added to the library or the wishlist, each with a singular or plural label. The completed tile has
-// completedDetail as its detail.
-func yearReviewNumbers(completed, played int, added int64, completedDetail string) []yearReviewNumber {
+// completedChange as its change.
+func yearReviewNumbers(completed, played int, added int64, completedChange *statChange) []yearReviewNumber {
 	return []yearReviewNumber{
 		{
 			Value:  int64(completed),
 			Label:  countNoun(completed, "Playthrough completed", "Playthroughs completed"),
-			Detail: completedDetail,
+			Change: completedChange,
 		},
 		{
 			Value: int64(played),

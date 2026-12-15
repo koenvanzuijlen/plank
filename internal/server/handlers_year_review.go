@@ -57,15 +57,15 @@ func (server *Server) handleYearReview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	years := completionsPerYear(dates, year)
-	completedDetail := ""
+	var completedChange *statChange
 	if len(years) >= 2 {
-		completedDetail = completionChange(years[len(years)-1].Count, years[len(years)-2].Count, years[len(years)-2].Year)
+		completedChange = new(completionChange(years[len(years)-1].Count, years[len(years)-2].Count, years[len(years)-2].Year))
 	}
 
 	page := yearReviewPage{
 		Year:             year,
 		Empty:            len(playthroughs) == 0 && added == 0,
-		Numbers:          yearReviewNumbers(countCompleted(playthroughs, year), len(playthroughs), added, completedDetail),
+		Numbers:          yearReviewNumbers(countCompleted(playthroughs, year), len(playthroughs), added, completedChange),
 		CompletionsChart: newColumnChart("Playthroughs completed per year", completionChartItems(years, year)),
 	}
 	if year < currentYear(r) {

@@ -19,6 +19,11 @@ templ chartTooltip(tooltip chartTooltipLayout) {
 						<span>{ line }</span>
 					}
 				}
+				if tooltip.Change != nil {
+					<span>
+						@statChangeText(*tooltip.Change)
+					</span>
+				}
 			</div>
 		</div>
 	</foreignObject>
