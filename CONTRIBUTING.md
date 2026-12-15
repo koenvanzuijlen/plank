@@ -79,7 +79,7 @@ All styles are in one file, `internal/server/static/css/app.css`. There is no bu
 
 - `reset` removes browser defaults: margins, list markers, the fieldset frame and the summary marker. It also keeps elements with the `hidden` attribute hidden.
 - `base` holds the tokens in `:root`, the themes, the styles of plain elements, the focus ring and the reduced motion rule.
-- `components` holds all components, in sections: page layout, icons, form controls, forms, actions, status and rating, boxes, game lists, game page, search and account pages. Each section starts with a comment `/* === <name> === */`. Put a new rule in the section of its component.
+- `components` holds all components, in sections: page layout, icons, form controls, forms, actions, status and rating, boxes, charts, game lists, game page, search and account pages. Each section starts with a comment `/* === <name> === */`. Put a new rule in the section of its component.
 - `utilities` holds single-purpose classes. They win over every component.
 
 ### Tokens
@@ -121,6 +121,8 @@ Use these components before you write a new rule.
 | `card`            | `--large`                      | A box on the surface color. The block of the card sets its padding and its layout.                                      |
 | `stat-list`       |                                | A row of stat tiles that wraps.                                                                                         |
 | `stat`            |                                | One number with its label below. Mix it with card.                                                                      |
+| `stat-change`     | `--up`, `--down`               | An icon and a number in the color of a change. `statChangeText` renders it.                                             |
+| `chart`           |                                | An SVG chart with CSS tooltips. `columnChart` renders it.                                                               |
 | `dot-list`        |                                | A row of items with a dot between the items.                                                                            |
 | `fact-list`       | `--small`                      | A definition list with the terms in one column and the values in the other. Add `text-muted` to a term that is a label. |
 | `comma-list`      |                                | A row of items with a comma after each item except the last.                                                            |

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -65,6 +66,72 @@ func TestHandleYearReviewNumbers(t *testing.T) {
 	w = getPage(t, server, "/stats/2025")
 	assertBodyContains(t, w, "No data for 2025.")
 	assertBodyNotContains(t, w, `class="stat-list"`)
+}
+
+// TestHandleYearReviewCompletionsChart checks the chart and the tile comparison after one completion in each of 2024,
+// 2025 and 2026. The tile of 2026 compares with 2025, not with the first year. The first bar, 2024, has no comparison,
+// and 2023 has no data and no chart.
+func TestHandleYearReviewCompletionsChart(t *testing.T) {
+	server := newYearReviewTestServer(t)
+	for i, year := range []int{2024, 2025, 2026} {
+		server.now = func() time.Time { return time.Date(year, 6, 1, 12, 0, 0, 0, time.UTC) }
+		if i == 0 {
+			startTestPlaythrough(t, server, "", "")
+		} else if w := postForm(t, server, "/games/1942/playthroughs", "name=&platform="); w.Code != http.StatusSeeOther {
+			t.Fatalf("start playthrough status = %d, want %d", w.Code, http.StatusSeeOther)
+		}
+		completeTestPlaythrough(t, server, playingTestPlaythrough(t, server))
+	}
+	server.now = func() time.Time { return time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC) }
+
+	tests := []struct {
+		path       string
+		contains   []string
+		notContain []string
+	}{
+		{"/stats/2026", []string{`aria-label="2026, 1 playthrough completed, Same as 2025"`}, nil},
+		{"/stats/2024", []string{`aria-label="2024, 1 playthrough completed"`}, []string{"from 2023", "Same as 2023"}},
+		{"/stats/2023", []string{"No data for 2023."}, []string{`class="chart"`}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.path, func(t *testing.T) {
+			w := getPage(t, server, tt.path)
+			for _, want := range tt.contains {
+				assertBodyContains(t, w, want)
+			}
+			for _, unwanted := range tt.notContain {
+				assertBodyNotContains(t, w, unwanted)
+			}
+		})
+	}
+
+	tile := `<span class="stat__label text-muted">Same as 2025</span>`
+	if got := strings.Count(getPage(t, server, "/stats/2026").Body.String(), tile); got != 1 {
+		t.Errorf("GET /stats/2026 has %d tiles with %s, want 1", got, tile)
+	}
+}
+
+// playingTestPlaythrough returns the ID of the playthrough of The Witcher 3 (1942) with the outcome playing. It fails
+// the test if there is none.
+func playingTestPlaythrough(t *testing.T, server *Server) int64 {
+	t.Helper()
+	for _, row := range getTestGame(t, server).Playthroughs {
+		if row.Playthrough.Outcome == "playing" {
+			return row.Playthrough.ID
+		}
+	}
+	t.Fatal("no playthrough with the outcome playing")
+	return 0
+}
+
+// completeTestPlaythrough sets the outcome of the playthrough with playthroughID of The Witcher 3 (1942) to completed.
+// It fails the test if the response is not a redirect.
+func completeTestPlaythrough(t *testing.T, server *Server, playthroughID int64) {
+	t.Helper()
+	path := fmt.Sprintf("/games/1942/playthroughs/%d/outcome", playthroughID)
+	if w := postForm(t, server, path, "outcome=completed"); w.Code != http.StatusSeeOther {
+		t.Fatalf("POST %s status = %d, want %d", path, w.Code, http.StatusSeeOther)
+	}
 }
 
 // TestHandleYearReviewPager checks the links of the pager to the previous and the next year.

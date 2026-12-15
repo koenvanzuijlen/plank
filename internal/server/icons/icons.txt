@@ -20,5 +20,7 @@ square
 square-check-big
 star
 star-half
+trending-down
+trending-up
 trophy
 x
