@@ -8,7 +8,7 @@ import (
 // yearReviewPage represents the data needed to render the year in review. PreviousURL and NextURL link to the
 // neighbouring years; an empty URL means no link. Empty reports whether the year has no played playthrough and no added
 // game. CompletionsChart is the chart of completed playthroughs per year; it has no bars when the user has no
-// completion up to Year.
+// completion up to Year. TopRated holds the highest rated games of the year, best first.
 type yearReviewPage struct {
 	Year             int
 	PreviousURL      string
@@ -16,6 +16,7 @@ type yearReviewPage struct {
 	Empty            bool
 	Numbers          []yearReviewNumber
 	CompletionsChart columnChartLayout
+	TopRated         []topRatedGame
 }
 
 // handleYearReview renders the year in review of the signed-in user: the key numbers of the year, the chart of
@@ -67,6 +68,7 @@ func (server *Server) handleYearReview(w http.ResponseWriter, r *http.Request) {
 		Empty:            len(playthroughs) == 0 && added == 0,
 		Numbers:          yearReviewNumbers(countCompleted(playthroughs, year), len(playthroughs), added, completedChange),
 		CompletionsChart: newColumnChart("Playthroughs completed per year", completionChartItems(years, year)),
+		TopRated:         topRatedGames(playthroughs, year),
 	}
 	if year < currentYear(r) {
 		page.NextURL = yearReviewURL(year + 1)
