@@ -111,6 +111,37 @@ func TestHandleYearReviewCompletionsChart(t *testing.T) {
 	}
 }
 
+// TestHandleYearReviewTopRated checks that the section "Highest rated" shows a rated game with a playthrough in the
+// year, and does not show without a rating.
+func TestHandleYearReviewTopRated(t *testing.T) {
+	tests := []struct {
+		name       string
+		rating     string
+		contains   []string
+		notContain []string
+	}{
+		{"rated", "8", []string{`class="top-rated"`, `href="/games/1942"`, `aria-label="4 out of 5"`}, nil},
+		{"not rated", "", nil, []string{`class="top-rated"`}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := newYearReviewTestServer(t)
+			startTestPlaythrough(t, server, "", "")
+			if w := postForm(t, server, "/games/1942/details", "status=playing&rating="+tt.rating); w.Code != http.StatusSeeOther {
+				t.Fatalf("POST /games/1942/details status = %d, want %d", w.Code, http.StatusSeeOther)
+			}
+
+			w := getPage(t, server, "/stats/2026")
+			for _, want := range tt.contains {
+				assertBodyContains(t, w, want)
+			}
+			for _, unwanted := range tt.notContain {
+				assertBodyNotContains(t, w, unwanted)
+			}
+		})
+	}
+}
+
 // playingTestPlaythrough returns the ID of the playthrough of The Witcher 3 (1942) with the outcome playing. It fails
 // the test if there is none.
 func playingTestPlaythrough(t *testing.T, server *Server) int64 {

@@ -1,7 +1,9 @@
 package server
 
 import (
+	"cmp"
 	"fmt"
+	"slices"
 	"strconv"
 	"time"
 
@@ -154,4 +156,64 @@ func yearReviewNumbers(completed, played int, added int64, completedChange *stat
 			Label: countNoun(int(added), "Game added to your library or wishlist", "Games added to your library or wishlist"),
 		},
 	}
+}
+
+// topRatedLimit is the number of games in the section "Highest rated".
+const topRatedLimit = 3
+
+// topRatedGame is one game of the section "Highest rated": its rank from 1, the game, its rating, and the latest finish
+// date of its playthroughs in the year, or nil if none finished in the year.
+type topRatedGame struct {
+	Rank           int
+	Game           dbgen.Game
+	Rating         int64
+	LastFinishedAt *time.Time
+}
+
+// topRatedGames returns up to topRatedLimit rated games with a playthrough in rows, highest rating first. A game with
+// several playthroughs counts once. Games with the same rating are ordered by their latest finish date in year, latest
+// first, with games without one after them, then by title and IGDB ID. A game without a rating is left out.
+func topRatedGames(rows []dbgen.ListPlaythroughsInPeriodRow, year int) []topRatedGame {
+	mapped := make(map[int64]*topRatedGame)
+
+	for _, row := range rows {
+		if row.Rating == nil {
+			continue
+		}
+
+		entry, exists := mapped[row.Game.ID]
+		if !exists {
+			entry = &topRatedGame{
+				Game:   row.Game,
+				Rating: *row.Rating,
+			}
+			mapped[row.Game.ID] = entry
+		}
+
+		if row.Playthrough.FinishedAt != nil && row.Playthrough.FinishedAt.Year() == year {
+			if entry.LastFinishedAt == nil || entry.LastFinishedAt.Before(*row.Playthrough.FinishedAt) {
+				entry.LastFinishedAt = row.Playthrough.FinishedAt
+			}
+		}
+	}
+
+	var games []topRatedGame
+	for _, g := range mapped {
+		games = append(games, *g)
+	}
+
+	slices.SortFunc(games, func(a, b topRatedGame) int {
+		return cmp.Or(
+			cmp.Compare(b.Rating, a.Rating),
+			compareDatesNilLast(a.LastFinishedAt, b.LastFinishedAt, sortOrderDesc),
+			cmp.Compare(a.Game.Title, b.Game.Title),
+			cmp.Compare(a.Game.IgdbID, b.Game.IgdbID),
+		)
+	})
+
+	top := games[:min(len(games), topRatedLimit)]
+	for i := range top {
+		top[i].Rank = i + 1
+	}
+	return top
 }

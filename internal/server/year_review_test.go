@@ -166,3 +166,104 @@ func TestCountNoun(t *testing.T) {
 		}
 	}
 }
+
+// topRatedRow returns a row of the year query for the game with igdbID and title, with the rating of the user game and
+// the finish date of the playthrough.
+func topRatedRow(igdbID int64, title string, rating *int64, finished *time.Time) dbgen.ListPlaythroughsInPeriodRow {
+	return dbgen.ListPlaythroughsInPeriodRow{
+		Playthrough: dbgen.Playthrough{FinishedAt: finished},
+		Game:        dbgen.Game{ID: igdbID, IgdbID: igdbID, Title: title},
+		Rating:      rating,
+	}
+}
+
+// TestTopRatedGames checks the order, the limit, one entry per game, finish dates after the year, the title as
+// tie-break, and games without a rating.
+func TestTopRatedGames(t *testing.T) {
+	date := func(y int, m time.Month, d int) *time.Time {
+		return new(time.Date(y, m, d, 0, 0, 0, 0, time.UTC))
+	}
+	type rank struct {
+		IgdbID int64
+		Rank   int
+	}
+	tests := []struct {
+		name string
+		rows []dbgen.ListPlaythroughsInPeriodRow
+		want []rank
+	}{
+		{
+			name: "order and limit",
+			rows: []dbgen.ListPlaythroughsInPeriodRow{
+				topRatedRow(1, "A", new(int64(8)), date(2026, 5, 1)),
+				topRatedRow(1, "A", new(int64(8)), date(2026, 9, 1)),
+				topRatedRow(2, "B", new(int64(10)), date(2026, 2, 1)),
+				topRatedRow(3, "C", new(int64(8)), date(2026, 7, 1)),
+				topRatedRow(4, "D", new(int64(8)), nil),
+				topRatedRow(5, "E", nil, date(2026, 3, 1)),
+			},
+			want: []rank{{2, 1}, {1, 2}, {3, 3}},
+		},
+		{
+			name: "finish after the year counts as none",
+			rows: []dbgen.ListPlaythroughsInPeriodRow{
+				topRatedRow(6, "Mario", new(int64(6)), date(2027, 1, 5)),
+				topRatedRow(7, "Astro", new(int64(6)), nil),
+				topRatedRow(8, "Zelda", new(int64(6)), date(2026, 1, 10)),
+			},
+			want: []rank{{8, 1}, {7, 2}, {6, 3}},
+		},
+		{
+			name: "title breaks a tie",
+			rows: []dbgen.ListPlaythroughsInPeriodRow{
+				topRatedRow(9, "Zelda", new(int64(6)), nil),
+				topRatedRow(10, "Astro", new(int64(6)), nil),
+			},
+			want: []rank{{10, 1}, {9, 2}},
+		},
+		{
+			name: "fewer than 3",
+			rows: []dbgen.ListPlaythroughsInPeriodRow{
+				topRatedRow(11, "Solo", new(int64(4)), date(2026, 1, 1)),
+			},
+			want: []rank{{11, 1}},
+		},
+		{
+			name: "no rated games",
+			rows: []dbgen.ListPlaythroughsInPeriodRow{
+				topRatedRow(12, "None", nil, date(2026, 1, 1)),
+			},
+			want: []rank{},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			games := topRatedGames(tt.rows, 2026)
+			got := make([]rank, 0, len(games))
+			for _, g := range games {
+				got = append(got, rank{g.Game.IgdbID, g.Rank})
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("topRatedGames() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestTopRatedGamesLastFinishedAt checks that a game with several playthroughs keeps its latest finish date in the
+// year.
+func TestTopRatedGamesLastFinishedAt(t *testing.T) {
+	rows := []dbgen.ListPlaythroughsInPeriodRow{
+		topRatedRow(1, "A", new(int64(8)), new(time.Date(2026, 5, 1, 0, 0, 0, 0, time.UTC))),
+		topRatedRow(1, "A", new(int64(8)), new(time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC))),
+		topRatedRow(1, "A", new(int64(8)), new(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC))),
+	}
+	games := topRatedGames(rows, 2026)
+	if len(games) != 1 {
+		t.Fatalf("len(topRatedGames()) = %d, want %d", len(games), 1)
+	}
+	want := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
+	if got := games[0].LastFinishedAt; got == nil || !got.Equal(want) {
+		t.Errorf("topRatedGames()[0].LastFinishedAt = %v, want %v", got, want)
+	}
+}

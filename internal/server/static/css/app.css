@@ -1304,7 +1304,7 @@
   }
 
   /* === Game lists ===
-     The grids of game cards, the controls above them, select mode, and the list pages. */
+     The grids of game cards, the controls above them, select mode, the list pages and the highest rated games. */
 
   /* The grid sets the card width. Cards have no outer margin. */
   .game-grid {
@@ -1432,6 +1432,29 @@
     border-color: var(--color-accent);
     outline: 3px solid var(--color-accent);
     outline-offset: -1px;
+  }
+
+  /* The highest rated games of a year: up to 3 cards, wider than in a game grid, but at most 12rem each. */
+  .top-rated {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9rem, 12rem));
+    gap: 1.5rem 1rem;
+  }
+
+  /* The rank sits over the top left corner of the cover, like the status of a game card. */
+  .top-rated__rank {
+    position: absolute;
+    top: 0.5rem;
+    left: 0.5rem;
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: var(--radius-pill);
+    background: var(--color-accent);
+    box-shadow: var(--shadow-menu);
+    color: var(--color-accent-text);
+    font-weight: 700;
   }
 
   /* The filters and the sort form of a game list share a row. The form moves to a new row when the row is too narrow. */
