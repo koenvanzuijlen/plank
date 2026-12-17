@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.1.0](https://github.com/koenvanzuijlen/plank/compare/v2.0.1...v2.1.0) (2026-12-17)
+
+
+### Features
+
+* **stats:** add the year-in-review page with the key numbers ([#95](https://github.com/koenvanzuijlen/plank/issues/95)) ([faa0e62](https://github.com/koenvanzuijlen/plank/commit/faa0e62d239296c9401134c2e25c55e342edc8ba))
+* **stats:** show the highest rated games of the year ([#98](https://github.com/koenvanzuijlen/plank/issues/98)) ([0a6de12](https://github.com/koenvanzuijlen/plank/commit/0a6de12a1a9a29655577d50530242c42fc8785aa))
+* **stats:** show the playthroughs completed per year in the year in review ([#97](https://github.com/koenvanzuijlen/plank/issues/97)) ([8985039](https://github.com/koenvanzuijlen/plank/commit/89850398ba1f2b98d37afd487e893b98948f64ba))
+
 ## [2.0.1](https://github.com/koenvanzuijlen/plank/compare/v2.0.0...v2.0.1) (2026-12-14)
 
 
