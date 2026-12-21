@@ -122,6 +122,22 @@
     /* Rating stars: gold (hue 80), with at least 3:1 contrast against the surface */
     --color-star: light-dark(oklch(0.62 0.13 80), oklch(0.8 0.14 85));
 
+    /* Statuses: the hue and the chroma of each status. The badges and the charts derive their colors from them. */
+    --hue-backlog: 350;
+    --chroma-backlog: 0.12;
+    --hue-playing: 300;
+    --chroma-playing: 0.14;
+    --hue-completed: 150;
+    --chroma-completed: 0.12;
+    --hue-shelved: 60;
+    --chroma-shelved: 0.12;
+    --hue-retired: 255;
+    --chroma-retired: 0.13;
+    --hue-abandoned: 25;
+    --chroma-abandoned: 0.15;
+    --hue-uninterested: 20;
+    --chroma-uninterested: 0.06;
+
     /* Charts: the light accent of a bar that is not highlighted */
     --color-chart-bar: light-dark(oklch(0.85 0.05 200), oklch(0.42 0.06 200));
 
@@ -825,7 +841,7 @@
   /* === Status and rating ===
      The status badges, the toggles around them, the rating stars and the rating input. */
 
-  /* Each status class sets a hue and a chroma. All badge colors derive from these two values. */
+  /* Each status class sets a hue and a chroma from the status tokens. All badge colors derive from these two values. */
   .badge {
     --badge-hue: 250;
     --badge-chroma: 0.02;
@@ -856,38 +872,38 @@
   }
 
   .badge--backlog {
-    --badge-hue: 350;
-    --badge-chroma: 0.12;
+    --badge-hue: var(--hue-backlog);
+    --badge-chroma: var(--chroma-backlog);
   }
 
   .badge--playing {
-    --badge-hue: 300;
-    --badge-chroma: 0.14;
+    --badge-hue: var(--hue-playing);
+    --badge-chroma: var(--chroma-playing);
   }
 
   .badge--completed {
-    --badge-hue: 150;
-    --badge-chroma: 0.12;
+    --badge-hue: var(--hue-completed);
+    --badge-chroma: var(--chroma-completed);
   }
 
   .badge--shelved {
-    --badge-hue: 60;
-    --badge-chroma: 0.12;
+    --badge-hue: var(--hue-shelved);
+    --badge-chroma: var(--chroma-shelved);
   }
 
   .badge--abandoned {
-    --badge-hue: 25;
-    --badge-chroma: 0.15;
+    --badge-hue: var(--hue-abandoned);
+    --badge-chroma: var(--chroma-abandoned);
   }
 
   .badge--retired {
-    --badge-hue: 255;
-    --badge-chroma: 0.13;
+    --badge-hue: var(--hue-retired);
+    --badge-chroma: var(--chroma-retired);
   }
 
   .badge--uninterested {
-    --badge-hue: 20;
-    --badge-chroma: 0.06;
+    --badge-hue: var(--hue-uninterested);
+    --badge-chroma: var(--chroma-uninterested);
   }
 
   /* A badge group is a row of badge toggles that wraps, such as the status filter and the outcomes of a playthrough. */
