@@ -202,3 +202,24 @@ func TestCurrentYearFollowsUserTimeZone(t *testing.T) {
 	w := getPage(t, server, "/stats/2027")
 	assertBodyContains(t, w, `href="/stats/2027"`)
 }
+
+// TestHandleYearReviewTimeline checks that the year in review shows a playthrough in progress in the timeline, with its
+// legend and the line for today, and that a year without data has no timeline.
+func TestHandleYearReviewTimeline(t *testing.T) {
+	server := newYearReviewTestServer(t)
+	startTestPlaythrough(t, server, "", "")
+
+	w := getPage(t, server, "/stats/2026")
+	for _, want := range []string{
+		`Since 14 Dec 2026`,
+		`In progress · 1 day so far`,
+		`outcome-color--playing`,
+		`class="chart__today"`,
+		`aria-hidden="true"></span> In progress</li>`,
+	} {
+		assertBodyContains(t, w, want)
+	}
+
+	w = getPage(t, server, "/stats/2025")
+	assertBodyNotContains(t, w, `class="chart-legend`)
+}

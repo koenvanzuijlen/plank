@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/koenvanzuijlen/plank/internal/database"
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 )
 
@@ -265,5 +266,136 @@ func TestTopRatedGamesLastFinishedAt(t *testing.T) {
 	want := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
 	if got := games[0].LastFinishedAt; got == nil || !got.Equal(want) {
 		t.Errorf("topRatedGames()[0].LastFinishedAt = %v, want %v", got, want)
+	}
+}
+
+// TestPlaythroughLabel checks the label of a playthrough with and without a name.
+func TestPlaythroughLabel(t *testing.T) {
+	tests := []struct {
+		title string
+		name  *string
+		want  string
+	}{
+		{"Hades", nil, "Hades"},
+		{"The Witcher 3", new("Replay"), "The Witcher 3 (Replay)"},
+	}
+	for _, tt := range tests {
+		if got := playthroughLabel(tt.title, tt.name); got != tt.want {
+			t.Errorf("playthroughLabel(%q) = %q, want %q", tt.title, got, tt.want)
+		}
+	}
+}
+
+// TestDaysInclusive checks that the first and the last day both count, also across a leap day.
+func TestDaysInclusive(t *testing.T) {
+	tests := []struct {
+		start, end string
+		want       int
+	}{
+		{"2026-03-01", "2026-03-01", 1},
+		{"2026-03-01", "2026-03-02", 2},
+		{"2025-11-10", "2026-05-12", 184},
+		{"2028-02-28", "2028-03-01", 3},
+	}
+	for _, tt := range tests {
+		got := daysInclusive(timelineDate(t, tt.start), timelineDate(t, tt.end))
+		if got != tt.want {
+			t.Errorf("daysInclusive(%s, %s) = %d, want %d", tt.start, tt.end, got, tt.want)
+		}
+	}
+}
+
+// timelineTestRow returns a row of ListPlaythroughsInPeriod for the timeline tests. An empty date or platform means
+// none.
+func timelineTestRow(
+	t *testing.T, title string, name *string, outcome, started, finished, platform string,
+) dbgen.ListPlaythroughsInPeriodRow {
+	t.Helper()
+	row := dbgen.ListPlaythroughsInPeriodRow{
+		Playthrough: dbgen.Playthrough{Name: name, Outcome: outcome},
+		Game:        dbgen.Game{Title: title},
+	}
+	if started != "" {
+		row.Playthrough.StartedAt = new(timelineDate(t, started))
+	}
+	if finished != "" {
+		row.Playthrough.FinishedAt = new(timelineDate(t, finished))
+	}
+	if platform != "" {
+		row.PlatformName = new(platform)
+	}
+	return row
+}
+
+// TestTimelineItems checks the dates, the diamonds and the tooltips of each kind of playthrough, and their order.
+func TestTimelineItems(t *testing.T) {
+	rows := []dbgen.ListPlaythroughsInPeriodRow{
+		timelineTestRow(t, "Hades II", nil, "playing", "2026-10-20", "", ""),
+		timelineTestRow(t, "Balatro", nil, "retired", "2026-05-01", "", ""),
+		timelineTestRow(t, "Witcher", new("Replay"), "completed", "2025-11-10", "2026-05-12", "PC"),
+		timelineTestRow(t, "Celeste", nil, "completed", "", "2026-02-02", ""),
+		timelineTestRow(t, "Outer Wilds", nil, "playing", "2026-12-20", "", ""),
+	}
+	want := []struct {
+		label   string
+		start   string
+		end     string
+		marker  bool
+		tooltip []string
+	}{
+		{"Witcher (Replay)", "2025-11-10", "2026-05-12", false,
+			[]string{"Witcher (Replay)", "10 Nov 2025 to 12 May 2026", "Completed · 184 days", "PC"}},
+		{"Celeste", "2026-02-02", "", true, []string{"Celeste", "Finished 2 Feb 2026", "Completed"}},
+		{"Balatro", "2026-05-01", "", true, []string{"Balatro", "Started 1 May 2026", "Retired"}},
+		{"Hades II", "2026-10-20", "2026-12-14", false,
+			[]string{"Hades II", "Since 20 Oct 2026", "In progress · 56 days so far"}},
+		{"Outer Wilds", "2026-12-20", "", true, []string{"Outer Wilds", "Started 20 Dec 2026", "In progress"}},
+	}
+
+	items := timelineItems(rows, timelineDate(t, "2026-12-14"))
+	if len(items) != len(want) {
+		t.Fatalf("timelineItems() has %d items, want %d", len(items), len(want))
+	}
+	for i, w := range want {
+		item := items[i]
+		wantEnd := time.Time{}
+		if w.end != "" {
+			wantEnd = timelineDate(t, w.end)
+		}
+		if item.Label != w.label || !item.Start.Equal(timelineDate(t, w.start)) || !item.End.Equal(wantEnd) ||
+			item.Marker != w.marker {
+			t.Errorf("timelineItems() item %d = %q %s %s %v, want %q %s %s %v", i,
+				item.Label, item.Start.Format(time.DateOnly), item.End.Format(time.DateOnly), item.Marker,
+				w.label, w.start, w.end, w.marker)
+		}
+		if !slices.Equal(item.Tooltip, w.tooltip) {
+			t.Errorf("timelineItems() item %d tooltip = %q, want %q", i, item.Tooltip, w.tooltip)
+		}
+	}
+}
+
+// TestTimelineItemsOrder checks that playthroughs with the same start date are ordered by label.
+func TestTimelineItemsOrder(t *testing.T) {
+	rows := []dbgen.ListPlaythroughsInPeriodRow{
+		timelineTestRow(t, "Zelda", nil, "completed", "2026-03-01", "2026-03-05", ""),
+		timelineTestRow(t, "Astro", nil, "completed", "2026-03-01", "2026-03-02", ""),
+	}
+	items := timelineItems(rows, timelineDate(t, "2026-12-14"))
+	got := []string{items[0].Label, items[1].Label}
+	if want := []string{"Astro", "Zelda"}; !slices.Equal(got, want) {
+		t.Errorf("timelineItems() labels = %q, want %q", got, want)
+	}
+}
+
+// TestTimelineOutcomes checks that the legend lists each outcome once, in display order.
+func TestTimelineOutcomes(t *testing.T) {
+	items := []timelineItem{
+		{Outcome: database.PlaythroughOutcomeCompleted},
+		{Outcome: database.PlaythroughOutcomePlaying},
+		{Outcome: database.PlaythroughOutcomeCompleted},
+	}
+	want := []database.PlaythroughOutcome{database.PlaythroughOutcomePlaying, database.PlaythroughOutcomeCompleted}
+	if got := timelineOutcomes(items); !slices.Equal(got, want) {
+		t.Errorf("timelineOutcomes() = %v, want %v", got, want)
 	}
 }

@@ -129,6 +129,26 @@ func countNoun(count int, singular, plural string) string {
 	return plural
 }
 
+// playthroughLabel returns the label of a playthrough: the game title, followed by the playthrough name in brackets when
+// it has one.
+func playthroughLabel(title string, name *string) string {
+	if name == nil {
+		return title
+	}
+	return fmt.Sprintf("%s (%s)", title, *name)
+}
+
+// daysInclusive returns the number of calendar days from start to end, both included, so a playthrough that starts and
+// ends on one day lasts 1 day. start and end are calendar dates at midnight UTC.
+func daysInclusive(start, end time.Time) int {
+	return int(end.Sub(start).Hours()/24) + 1
+}
+
+// shortDate returns a calendar date with a short month, such as "2 Feb 2026".
+func shortDate(t time.Time) string {
+	return t.Format("2 Jan 2006")
+}
+
 // yearReviewNumber is one stat tile of the year in review: a number and its label. Change is an optional third line
 // with the change from an earlier period; nil means none.
 type yearReviewNumber struct {
@@ -216,4 +236,75 @@ func topRatedGames(rows []dbgen.ListPlaythroughsInPeriodRow, year int) []topRate
 		top[i].Rank = i + 1
 	}
 	return top
+}
+
+// timelineItems returns one timeline item per playthrough with a date, earliest start first, then by label, then in the
+// order of rows. A playthrough with a start and a finish date runs from start to finish, and one in progress runs to
+// today. A playthrough with only one date, or in progress with a start after today, is a diamond at its date. Each
+// tooltip has the label, the dates, the outcome with the number of days when both ends are known, and the platform.
+// today is a calendar date at midnight UTC.
+func timelineItems(rows []dbgen.ListPlaythroughsInPeriodRow, today time.Time) []timelineItem {
+	var items []timelineItem
+	for _, row := range rows {
+		pt := row.Playthrough
+		label := playthroughLabel(row.Game.Title, pt.Name)
+		item := timelineItem{Label: label, Outcome: database.PlaythroughOutcome(pt.Outcome)}
+		var datesLine, outcomeLine string
+
+		switch {
+		case pt.StartedAt != nil && pt.FinishedAt != nil:
+			item.Start = *pt.StartedAt
+			item.End = *pt.FinishedAt
+			days := daysInclusive(item.Start, item.End)
+			datesLine = shortDate(item.Start) + " to " + shortDate(item.End)
+			outcomeLine = fmt.Sprintf("%s · %d %s", outcomeLabel(pt.Outcome), days, countNoun(days, "day", "days"))
+		case pt.StartedAt != nil && item.Outcome == database.PlaythroughOutcomePlaying && !pt.StartedAt.After(today):
+			item.Start = *pt.StartedAt
+			item.End = today
+			days := daysInclusive(item.Start, item.End)
+			datesLine = "Since " + shortDate(item.Start)
+			outcomeLine = fmt.Sprintf("%s · %d %s so far", outcomeLabel(pt.Outcome), days, countNoun(days, "day", "days"))
+		case pt.StartedAt != nil:
+			item.Start = *pt.StartedAt
+			item.Marker = true
+			datesLine = "Started " + shortDate(item.Start)
+			outcomeLine = outcomeLabel(pt.Outcome)
+		case pt.FinishedAt != nil:
+			item.Start = *pt.FinishedAt
+			item.Marker = true
+			datesLine = "Finished " + shortDate(item.Start)
+			outcomeLine = outcomeLabel(pt.Outcome)
+		default:
+			continue
+		}
+
+		item.Tooltip = []string{label, datesLine, outcomeLine}
+		if row.PlatformName != nil {
+			item.Tooltip = append(item.Tooltip, *row.PlatformName)
+		}
+
+		items = append(items, item)
+	}
+
+	slices.SortStableFunc(items, func(a, b timelineItem) int {
+		return cmp.Or(a.Start.Compare(b.Start), cmp.Compare(a.Label, b.Label))
+	})
+
+	return items
+}
+
+// timelineOutcomes returns the outcomes that occur in items, in display order, for the legend of the timeline.
+func timelineOutcomes(items []timelineItem) []database.PlaythroughOutcome {
+	seen := map[database.PlaythroughOutcome]bool{}
+	for _, item := range items {
+		seen[item.Outcome] = true
+	}
+
+	var outcomes []database.PlaythroughOutcome
+	for _, outcome := range database.PlaythroughOutcomes {
+		if seen[outcome] {
+			outcomes = append(outcomes, outcome)
+		}
+	}
+	return outcomes
 }
