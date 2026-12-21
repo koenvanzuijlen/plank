@@ -3,6 +3,7 @@ package server
 import (
 	"cmp"
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 	"time"
@@ -236,6 +237,73 @@ func topRatedGames(rows []dbgen.ListPlaythroughsInPeriodRow, year int) []topRate
 		top[i].Rank = i + 1
 	}
 	return top
+}
+
+// finishTime is the time to finish of one completed playthrough: the days from start to finish, both included, the
+// playthrough label, the IGDB ID of its game for the link, and its finish date for ties.
+type finishTime struct {
+	Days       int
+	Label      string
+	IgdbID     int64
+	FinishedAt time.Time
+}
+
+// finishTimes holds the time to finish of the completed playthroughs of a year: the average in whole days, and the
+// longest and the shortest playthrough.
+type finishTimes struct {
+	AverageDays       int
+	Longest, Shortest finishTime
+}
+
+// yearFinishTimes returns the time to finish of the playthroughs completed in year that have a start date. ok is false
+// when there are none. Among playthroughs with the same number of days, the one that finished first is the longest or
+// the shortest, then the one with the first label.
+func yearFinishTimes(rows []dbgen.ListPlaythroughsInPeriodRow, year int) (finishTimes, bool) {
+	var times []finishTime
+	sumDays := 0
+	for _, row := range rows {
+		if row.Playthrough.Outcome == string(database.PlaythroughOutcomeCompleted) &&
+			row.Playthrough.StartedAt != nil &&
+			row.Playthrough.FinishedAt != nil &&
+			row.Playthrough.FinishedAt.Year() == year {
+
+			days := daysInclusive(*row.Playthrough.StartedAt, *row.Playthrough.FinishedAt)
+			sumDays += days
+			times = append(times, finishTime{
+				Days:       days,
+				Label:      playthroughLabel(row.Game.Title, row.Playthrough.Name),
+				IgdbID:     row.Game.IgdbID,
+				FinishedAt: *row.Playthrough.FinishedAt,
+			})
+		}
+	}
+
+	if len(times) == 0 {
+		return finishTimes{}, false
+	}
+
+	averageDays := int(math.Round(float64(sumDays) / float64(len(times))))
+
+	longest := slices.MaxFunc(times, func(a, b finishTime) int {
+		return cmp.Or(
+			cmp.Compare(a.Days, b.Days),
+			b.FinishedAt.Compare(a.FinishedAt),
+			cmp.Compare(b.Label, a.Label),
+		)
+	})
+	shortest := slices.MinFunc(times, func(a, b finishTime) int {
+		return cmp.Or(
+			cmp.Compare(a.Days, b.Days),
+			a.FinishedAt.Compare(b.FinishedAt),
+			cmp.Compare(a.Label, b.Label),
+		)
+	})
+
+	return finishTimes{
+		AverageDays: averageDays,
+		Longest:     longest,
+		Shortest:    shortest,
+	}, true
 }
 
 // timelineItems returns one timeline item per playthrough with a date, earliest start first, then by label, then in the

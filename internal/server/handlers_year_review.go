@@ -12,7 +12,8 @@ import (
 // neighbouring years; an empty URL means no link. Empty reports whether the year has no played playthrough and no added
 // game. CompletionsChart is the chart of completed playthroughs per year; it has no bars when the user has no
 // completion up to Year. TopRated holds the highest rated games of the year, best first. Timeline is the chart of the
-// playthroughs of the year; TimelineOutcomes are the outcomes in its legend.
+// playthroughs of the year; TimelineOutcomes are the outcomes in its legend. FinishTimes holds the time to finish of
+// the year when HasFinishTimes is true.
 type yearReviewPage struct {
 	Year             int
 	PreviousURL      string
@@ -23,12 +24,14 @@ type yearReviewPage struct {
 	TopRated         []topRatedGame
 	Timeline         timelineLayout
 	TimelineOutcomes []database.PlaythroughOutcome
+	FinishTimes      finishTimes
+	HasFinishTimes   bool
 }
 
 // handleYearReview renders the year in review of the signed-in user: the key numbers of the year, the chart of
-// completions per year, the highest rated games, the timeline, and links to the previous and the next year. It reads
-// path value year. It answers 400 for a year that parseYear rejects and 404 for a year after the current year. A past
-// year without data shows a message.
+// completions per year, the highest rated games, the timeline, the time to finish, and links to the previous and the
+// next year. It reads path value year. It answers 400 for a year that parseYear rejects and 404 for a year after the
+// current year. A past year without data shows a message.
 func (server *Server) handleYearReview(w http.ResponseWriter, r *http.Request) {
 	year, ok := parseYear(r.PathValue("year"))
 	if !ok {
@@ -78,6 +81,8 @@ func (server *Server) handleYearReview(w http.ResponseWriter, r *http.Request) {
 		todayLine = &today
 	}
 
+	finish, hasFinish := yearFinishTimes(playthroughs, year)
+
 	page := yearReviewPage{
 		Year:             year,
 		Empty:            len(playthroughs) == 0 && added == 0,
@@ -86,6 +91,8 @@ func (server *Server) handleYearReview(w http.ResponseWriter, r *http.Request) {
 		TopRated:         topRatedGames(playthroughs, year),
 		Timeline:         newTimelineChart("Timeline of playthroughs in "+strconv.Itoa(year), year, items, todayLine),
 		TimelineOutcomes: timelineOutcomes(items),
+		FinishTimes:      finish,
+		HasFinishTimes:   hasFinish,
 	}
 	if year < currentYear(r) {
 		page.NextURL = yearReviewURL(year + 1)
