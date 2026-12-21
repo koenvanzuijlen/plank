@@ -223,3 +223,42 @@ func TestHandleYearReviewTimeline(t *testing.T) {
 	w = getPage(t, server, "/stats/2025")
 	assertBodyNotContains(t, w, `class="chart-legend`)
 }
+
+// TestHandleYearReviewFinishTimes checks that the year in review shows the section "Time to finish in days" with links
+// to the game after a completed playthrough, and does not show the section for a playthrough in progress.
+func TestHandleYearReviewFinishTimes(t *testing.T) {
+	tests := []struct {
+		name       string
+		complete   bool
+		contains   []string
+		notContain []string
+	}{
+		{
+			name:     "completed",
+			complete: true,
+			contains: []string{
+				`<h2>Time to finish in days</h2>`,
+				`Longest: <a href="/games/1942">`,
+				`Shortest: <a href="/games/1942">`,
+			},
+		},
+		{name: "in progress", complete: false, notContain: []string{`Time to finish`}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := newYearReviewTestServer(t)
+			startTestPlaythrough(t, server, "", "")
+			if tt.complete {
+				completeTestPlaythrough(t, server, playingTestPlaythrough(t, server))
+			}
+
+			w := getPage(t, server, "/stats/2026")
+			for _, want := range tt.contains {
+				assertBodyContains(t, w, want)
+			}
+			for _, unwanted := range tt.notContain {
+				assertBodyNotContains(t, w, unwanted)
+			}
+		})
+	}
+}

@@ -269,6 +269,97 @@ func TestTopRatedGamesLastFinishedAt(t *testing.T) {
 	}
 }
 
+// TestYearFinishTimes checks which playthroughs count for the time to finish, the rounding of the average, the ties
+// for the longest and the shortest, and a year without completions.
+func TestYearFinishTimes(t *testing.T) {
+	type side struct {
+		Label string
+		Days  int
+	}
+	witcher := timelineTestRow(t, "Witcher", nil, "completed", "2026-01-01", "2026-04-21", "")
+	celeste := timelineTestRow(t, "Celeste", nil, "completed", "2026-03-05", "2026-03-05", "")
+	hades := timelineTestRow(t, "Hades", nil, "completed", "2025-12-20", "2026-01-10", "")
+	balatro := timelineTestRow(t, "Balatro", nil, "retired", "2026-02-01", "2026-03-01", "")
+	ori := timelineTestRow(t, "Ori", nil, "completed", "", "2026-06-01", "")
+	late := timelineTestRow(t, "Late", nil, "completed", "2026-12-20", "2027-01-05", "")
+
+	tests := []struct {
+		name         string
+		rows         []dbgen.ListPlaythroughsInPeriodRow
+		wantOK       bool
+		wantAverage  int
+		wantLongest  side
+		wantShortest side
+	}{
+		{
+			name:         "mixed",
+			rows:         []dbgen.ListPlaythroughsInPeriodRow{witcher, celeste, hades, balatro, ori, late},
+			wantOK:       true,
+			wantAverage:  45,
+			wantLongest:  side{"Witcher", 111},
+			wantShortest: side{"Celeste", 1},
+		},
+		{
+			name: "tie on days",
+			rows: []dbgen.ListPlaythroughsInPeriodRow{
+				timelineTestRow(t, "Astro", nil, "completed", "2026-02-01", "2026-02-10", ""),
+				timelineTestRow(t, "Zelda", nil, "completed", "2026-01-01", "2026-01-10", ""),
+			},
+			wantOK:       true,
+			wantAverage:  10,
+			wantLongest:  side{"Zelda", 10},
+			wantShortest: side{"Zelda", 10},
+		},
+		{
+			name: "tie on days and finish",
+			rows: []dbgen.ListPlaythroughsInPeriodRow{
+				timelineTestRow(t, "Zelda", nil, "completed", "2026-03-01", "2026-03-04", ""),
+				timelineTestRow(t, "Astro", nil, "completed", "2026-03-01", "2026-03-04", ""),
+			},
+			wantOK:       true,
+			wantAverage:  4,
+			wantLongest:  side{"Astro", 4},
+			wantShortest: side{"Astro", 4},
+		},
+		{
+			name: "average rounds half up",
+			rows: []dbgen.ListPlaythroughsInPeriodRow{
+				timelineTestRow(t, "Two", nil, "completed", "2026-01-01", "2026-01-02", ""),
+				timelineTestRow(t, "Three", nil, "completed", "2026-02-01", "2026-02-03", ""),
+			},
+			wantOK:       true,
+			wantAverage:  3,
+			wantLongest:  side{"Three", 3},
+			wantShortest: side{"Two", 2},
+		},
+		{
+			name:   "none",
+			rows:   []dbgen.ListPlaythroughsInPeriodRow{balatro},
+			wantOK: false,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, ok := yearFinishTimes(tt.rows, 2026)
+			if ok != tt.wantOK {
+				t.Fatalf("yearFinishTimes() ok = %v, want %v", ok, tt.wantOK)
+			}
+			if !ok {
+				return
+			}
+			if got.AverageDays != tt.wantAverage {
+				t.Errorf("yearFinishTimes().AverageDays = %d, want %d", got.AverageDays, tt.wantAverage)
+			}
+			if longest := (side{got.Longest.Label, got.Longest.Days}); longest != tt.wantLongest {
+				t.Errorf("yearFinishTimes().Longest = %v, want %v", longest, tt.wantLongest)
+			}
+			if shortest := (side{got.Shortest.Label, got.Shortest.Days}); shortest != tt.wantShortest {
+				t.Errorf("yearFinishTimes().Shortest = %v, want %v", shortest, tt.wantShortest)
+			}
+		})
+	}
+}
+
 // TestPlaythroughLabel checks the label of a playthrough with and without a name.
 func TestPlaythroughLabel(t *testing.T) {
 	tests := []struct {

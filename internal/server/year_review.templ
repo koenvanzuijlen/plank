@@ -3,8 +3,8 @@ package server
 import "github.com/koenvanzuijlen/plank/internal/database"
 
 // yearReviewView renders the year in review: the heading with the year, the pager to the neighbouring years, and the
-// stat tiles, the chart of completions per year, the highest rated games and the timeline, or a message when the year
-// has no data.
+// stat tiles, the chart of completions per year, the highest rated games, the timeline and the time to finish, or a
+// message when the year has no data.
 templ yearReviewView(page yearReviewPage) {
 	@layout("") {
 		<h1>{ page.Year } in review</h1>
@@ -36,6 +36,9 @@ templ yearReviewView(page yearReviewPage) {
 			}
 			if len(page.Timeline.Rows) > 0 {
 				@yearReviewTimeline(page.Timeline, page.TimelineOutcomes)
+			}
+			if page.HasFinishTimes {
+				@yearReviewFinishTimes(page.FinishTimes)
 			}
 		}
 	}
@@ -83,6 +86,32 @@ templ yearReviewTimeline(chart timelineLayout, outcomes []database.PlaythroughOu
 			}
 		</ul>
 		@timelineChart(chart)
+	</section>
+}
+
+// yearReviewFinishTimes renders the section "Time to finish in days": the average days to finish, and the longest and
+// the shortest completed playthrough of the year with a link to its game.
+templ yearReviewFinishTimes(times finishTimes) {
+	<section class="page-section">
+		<h2>Time to finish in days</h2>
+		<ul class="stat-list">
+			<li class="card stat">
+				<span class="stat__value">{ times.AverageDays }</span>
+				<span class="stat__label text-muted">Average</span>
+			</li>
+			<li class="card stat">
+				<span class="stat__value">{ times.Longest.Days }</span>
+				<span class="stat__label text-muted">
+					Longest: <a href={ gameURL(times.Longest.IgdbID) }>{ times.Longest.Label }</a>
+				</span>
+			</li>
+			<li class="card stat">
+				<span class="stat__value">{ times.Shortest.Days }</span>
+				<span class="stat__label text-muted">
+					Shortest: <a href={ gameURL(times.Shortest.IgdbID) }>{ times.Shortest.Label }</a>
+				</span>
+			</li>
+		</ul>
 	</section>
 }
 
