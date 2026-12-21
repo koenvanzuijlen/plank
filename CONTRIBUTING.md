@@ -122,7 +122,9 @@ Use these components before you write a new rule.
 | `stat-list`       |                                | A row of stat tiles that wraps.                                                                                         |
 | `stat`            |                                | One number with its label below. Mix it with card.                                                                      |
 | `stat-change`     | `--up`, `--down`               | An icon and a number in the color of a change. `statChangeText` renders it.                                             |
-| `chart`           |                                | An SVG chart with CSS tooltips. `columnChart` renders it.                                                               |
+| `chart`           |                                | An SVG chart with CSS tooltips. `columnChart` and `timelineChart` render it.                                            |
+| `outcome-color`   | `--<outcome>`                  | Sets `--outcome-color` from the status color of an outcome, for chart bars and legend swatches.                         |
+| `chart-legend`    |                                | A row of color swatches with their names.                                                                               |
 | `dot-list`        |                                | A row of items with a dot between the items.                                                                            |
 | `fact-list`       | `--small`                      | A definition list with the terms in one column and the values in the other. Add `text-muted` to a term that is a label. |
 | `comma-list`      |                                | A row of items with a comma after each item except the last.                                                            |

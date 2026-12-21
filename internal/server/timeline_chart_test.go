@@ -1,0 +1,237 @@
+package server
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/koenvanzuijlen/plank/internal/database"
+)
+
+// timelineDate returns the calendar date s, in the form 2006-01-02, at midnight UTC.
+func timelineDate(t *testing.T, s string) time.Time {
+	t.Helper()
+	d, err := time.Parse(time.DateOnly, s)
+	if err != nil {
+		t.Fatalf("time.Parse(%q) failed: %v", s, err)
+	}
+	return d
+}
+
+// timelineBar returns a completed timeline item from start to end, both in the form 2006-01-02.
+func timelineBar(t *testing.T, label, start, end string) timelineItem {
+	t.Helper()
+	return timelineItem{
+		Label:   label,
+		Start:   timelineDate(t, start),
+		End:     timelineDate(t, end),
+		Outcome: database.PlaythroughOutcomeCompleted,
+		Tooltip: []string{label},
+	}
+}
+
+// TestNewTimelineChart checks the placement of a bar clipped at the start, a bar clipped at the end, a diamond and a
+// one-day bar, with their tooltips, the months and the line for today, in 2026.
+func TestNewTimelineChart(t *testing.T) {
+	diamond := timelineItem{
+		Label:   "C",
+		Start:   timelineDate(t, "2026-07-02"),
+		Marker:  true,
+		Outcome: database.PlaythroughOutcomeCompleted,
+		Tooltip: []string{"C"},
+	}
+	items := []timelineItem{
+		timelineBar(t, "A", "2025-11-10", "2026-05-12"),
+		timelineBar(t, "B", "2026-12-20", "2027-01-05"),
+		diamond,
+		timelineBar(t, "D", "2026-03-01", "2026-03-01"),
+	}
+	today := timelineDate(t, "2026-12-14")
+
+	chart := newTimelineChart("Timeline", 2026, items, &today)
+	if len(chart.Rows) != len(items) {
+		t.Fatalf("newTimelineChart() has %d rows, want %d", len(chart.Rows), len(items))
+	}
+	if len(chart.Months) != 12 {
+		t.Fatalf("newTimelineChart() has %d months, want 12", len(chart.Months))
+	}
+
+	a, b, c, d := chart.Rows[0], chart.Rows[1], chart.Rows[2], chart.Rows[3]
+	jan, feb, dec := chart.Months[0], chart.Months[1], chart.Months[11]
+	tests := []struct {
+		name string
+		got  string
+		want string
+	}{
+		{"Height", svgNumber(chart.Height), "152"},
+		{"AxisY", svgNumber(chart.AxisY), "128"},
+		{"A X", svgNumber(a.X), "230"},
+		{"A Width", svgNumber(a.Width), "202.5"},
+		{"A StartArrow", a.StartArrow, "230,14 224,23 230,32"},
+		{"A EndArrow", a.EndArrow, ""},
+		{"A RowY", svgNumber(a.RowY), "8"},
+		{"A tooltip X", svgNumber(a.Tooltip.X), "230"},
+		{"A tooltip Y", svgNumber(a.Tooltip.Y), "38"},
+		{"A tooltip Align", string(a.Tooltip.Align), "start"},
+		{"A tooltip Above", boolString(a.Tooltip.Above), "false"},
+		{"A Item", a.Item.Label, "A"},
+		{"B X", svgNumber(b.X), "771.6"},
+		{"B Width", svgNumber(b.Width), "18.4"},
+		{"B StartArrow", b.StartArrow, ""},
+		{"B EndArrow", b.EndArrow, "790,44 796,53 790,62"},
+		{"B tooltip X", svgNumber(b.Tooltip.X), "590"},
+		{"B tooltip Y", svgNumber(b.Tooltip.Y), "0"},
+		{"B tooltip Align", string(b.Tooltip.Align), "end"},
+		{"B tooltip Above", boolString(b.Tooltip.Above), "true"},
+		{"C MarkerPoints", c.MarkerPoints, "510,76 517,83 510,90 503,83"},
+		{"C RowY", svgNumber(c.RowY), "68"},
+		{"C Item Marker", boolString(c.Item.Marker), "true"},
+		{"D X", svgNumber(d.X), "320.5"},
+		{"D Width", svgNumber(d.Width), "4"},
+		{"D tooltip Y", svgNumber(d.Tooltip.Y), "26"},
+		{"D tooltip Above", boolString(d.Tooltip.Above), "true"},
+		{"Months[0] X", svgNumber(jan.X), "230"},
+		{"Months[0] LabelX", svgNumber(jan.LabelX), "253.8"},
+		{"Months[0] Name", jan.Name, "Jan"},
+		{"Months[1] X", svgNumber(feb.X), "277.6"},
+		{"Months[11] X", svgNumber(dec.X), "742.4"},
+		{"Months[11] LabelX", svgNumber(dec.LabelX), "766.2"},
+		{"Months[11] Name", dec.Name, "Dec"},
+		{"ShowToday", boolString(chart.ShowToday), "true"},
+		{"TodayX", svgNumber(chart.TodayX), "763.9"},
+	}
+	for _, tt := range tests {
+		if tt.got != tt.want {
+			t.Errorf("newTimelineChart() %s = %q, want %q", tt.name, tt.got, tt.want)
+		}
+	}
+}
+
+// boolString returns "true" or "false", so a table of strings can hold a bool.
+func boolString(b bool) string {
+	if b {
+		return "true"
+	}
+	return "false"
+}
+
+// TestNewTimelineChartFullYear checks that a bar from 1 January to 31 December fills the plot without arrows, in a
+// year with 365 days and in a leap year.
+func TestNewTimelineChartFullYear(t *testing.T) {
+	tests := []struct {
+		year  int
+		start string
+		end   string
+	}{
+		{2026, "2026-01-01", "2026-12-31"},
+		{2028, "2028-01-01", "2028-12-31"},
+	}
+	for _, tt := range tests {
+		chart := newTimelineChart("Timeline", tt.year, []timelineItem{timelineBar(t, "A", tt.start, tt.end)}, nil)
+		row := chart.Rows[0]
+		got := []string{svgNumber(row.X), svgNumber(row.Width), row.StartArrow, row.EndArrow}
+		want := []string{"230", "560", "", ""}
+		if strings.Join(got, "|") != strings.Join(want, "|") {
+			t.Errorf("newTimelineChart(%d) X, Width, StartArrow, EndArrow = %q, want %q", tt.year, got, want)
+		}
+	}
+}
+
+// TestNewTimelineChartArrows checks which ends of a bar in 2026 get an arrow. An end gets an arrow only when the
+// playthrough goes on outside the year.
+func TestNewTimelineChartArrows(t *testing.T) {
+	tests := []struct {
+		name      string
+		start     string
+		end       string
+		wantStart bool
+		wantEnd   bool
+	}{
+		{"inside the year", "2026-03-01", "2026-04-01", false, false},
+		{"starts on 31 December of the year before", "2025-12-31", "2026-04-01", true, false},
+		{"ends on 31 December", "2026-03-01", "2026-12-31", false, false},
+		{"ends on 1 January of the next year", "2026-03-01", "2027-01-01", false, true},
+	}
+	for _, tt := range tests {
+		chart := newTimelineChart("Timeline", 2026, []timelineItem{timelineBar(t, "A", tt.start, tt.end)}, nil)
+		row := chart.Rows[0]
+		if got := row.StartArrow != ""; got != tt.wantStart {
+			t.Errorf("newTimelineChart() %s: start arrow = %v, want %v", tt.name, got, tt.wantStart)
+		}
+		if got := row.EndArrow != ""; got != tt.wantEnd {
+			t.Errorf("newTimelineChart() %s: end arrow = %v, want %v", tt.name, got, tt.wantEnd)
+		}
+	}
+}
+
+// TestNewTimelineChartToday checks that the line for today shows only when today is in the year of the chart.
+func TestNewTimelineChartToday(t *testing.T) {
+	today := timelineDate(t, "2026-12-14")
+	tests := []struct {
+		name  string
+		year  int
+		today *time.Time
+		want  bool
+	}{
+		{"current year", 2026, &today, true},
+		{"past year", 2025, &today, false},
+		{"no today", 2026, nil, false},
+	}
+	for _, tt := range tests {
+		chart := newTimelineChart("Timeline", tt.year, nil, tt.today)
+		if chart.ShowToday != tt.want {
+			t.Errorf("newTimelineChart() %s: ShowToday = %v, want %v", tt.name, chart.ShowToday, tt.want)
+		}
+	}
+}
+
+// TestTruncateLabel checks that a long label is cut by characters, not by bytes.
+func TestTruncateLabel(t *testing.T) {
+	tests := []struct {
+		in   string
+		max  int
+		want string
+	}{
+		{"Short", 30, "Short"},
+		{strings.Repeat("a", 30), 30, strings.Repeat("a", 30)},
+		{strings.Repeat("a", 31), 30, strings.Repeat("a", 29) + "…"},
+		{strings.Repeat("é", 31), 30, strings.Repeat("é", 29) + "…"},
+	}
+	for _, tt := range tests {
+		if got := truncateLabel(tt.in, tt.max); got != tt.want {
+			t.Errorf("truncateLabel(%q, %d) = %q, want %q", tt.in, tt.max, got, tt.want)
+		}
+	}
+}
+
+// TestTimelineChartRenders checks that timelineChart renders a bar and a diamond in the color of their outcome, the
+// wide chart, the tooltips, and one hit area over the full width of each row.
+func TestTimelineChartRenders(t *testing.T) {
+	diamond := timelineItem{
+		Label:   "C",
+		Start:   timelineDate(t, "2026-07-02"),
+		Marker:  true,
+		Outcome: database.PlaythroughOutcomePlaying,
+		Tooltip: []string{"C"},
+	}
+	items := []timelineItem{timelineBar(t, "A", "2026-03-01", "2026-04-01"), diamond}
+
+	var buf bytes.Buffer
+	if err := timelineChart(newTimelineChart("Timeline", 2026, items, nil)).Render(t.Context(), &buf); err != nil {
+		t.Fatalf("timelineChart() Render failed: %v", err)
+	}
+	html := buf.String()
+	for _, want := range []string{
+		`class="chart__svg chart__svg--wide"`,
+		`<rect class="chart__bar chart__bar--outcome outcome-color outcome-color--completed"`,
+		`<polygon class="chart__bar chart__bar--outcome outcome-color outcome-color--playing" points="`,
+		`<foreignObject`,
+		`<rect class="chart__hit-area" x="0" y="8" width="800" height="30" rx="4">`,
+		`<rect class="chart__hit-area" x="0" y="38" width="800" height="30" rx="4">`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("timelineChart() output does not contain %s", want)
+		}
+	}
+}

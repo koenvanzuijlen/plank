@@ -839,7 +839,7 @@
   }
 
   /* === Status and rating ===
-     The status badges, the toggles around them, the rating stars and the rating input. */
+     The status badges, the toggles around them, the outcome colors, the rating stars and the rating input. */
 
   /* Each status class sets a hue and a chroma from the status tokens. All badge colors derive from these two values. */
   .badge {
@@ -904,6 +904,35 @@
   .badge--uninterested {
     --badge-hue: var(--hue-uninterested);
     --badge-chroma: var(--chroma-uninterested);
+  }
+
+  /* An outcome color sets --outcome-color from the hue and the chroma of the status with the same name. A chart bar or
+     a legend swatch fills with it. The lightness gives a fill at least 3:1 contrast against the surface. */
+  .outcome-color {
+    --outcome-color: light-dark(
+      oklch(0.6 var(--outcome-chroma) var(--outcome-hue)),
+      oklch(0.74 var(--outcome-chroma) var(--outcome-hue))
+    );
+  }
+
+  .outcome-color--playing {
+    --outcome-hue: var(--hue-playing);
+    --outcome-chroma: var(--chroma-playing);
+  }
+
+  .outcome-color--completed {
+    --outcome-hue: var(--hue-completed);
+    --outcome-chroma: var(--chroma-completed);
+  }
+
+  .outcome-color--retired {
+    --outcome-hue: var(--hue-retired);
+    --outcome-chroma: var(--chroma-retired);
+  }
+
+  .outcome-color--abandoned {
+    --outcome-hue: var(--hue-abandoned);
+    --outcome-chroma: var(--chroma-abandoned);
   }
 
   /* A badge group is a row of badge toggles that wraps, such as the status filter and the outcomes of a playthrough. */
@@ -1203,7 +1232,7 @@
   }
 
   /* === Charts ===
-     SVG charts with CSS tooltips. Go computes the coordinates in viewBox units. */
+     SVG charts with CSS tooltips, and the chart legend. Go computes the coordinates in viewBox units. */
 
   /* The chart scrolls sideways on a narrow screen, so its labels stay readable. */
   .chart {
@@ -1241,6 +1270,32 @@
   .chart__label {
     fill: var(--color-text-muted);
     font-size: 12px;
+  }
+
+  /* A wide chart, such as the timeline, has an 800-unit viewBox. The bounds keep a 13-unit label between about 10px
+     and 17px. */
+  .chart__svg--wide {
+    min-inline-size: 40rem;
+    max-inline-size: 64rem;
+  }
+
+  .chart__grid {
+    stroke: var(--color-border);
+    stroke-dasharray: 2 4;
+  }
+
+  .chart__row-label {
+    fill: var(--color-text);
+    font-size: 13px;
+  }
+
+  .chart__bar--outcome {
+    fill: var(--outcome-color);
+  }
+
+  .chart__today {
+    stroke: var(--color-text);
+    stroke-dasharray: 3 3;
   }
 
   /* The focus ring is on the hit area, because a g element has no box for an outline. */
@@ -1317,6 +1372,27 @@
   .chart__tooltip-title {
     color: var(--color-text);
     font-size: 12px;
+  }
+
+  /* The legend of a chart: a row of swatches with their names that wraps. */
+  .chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    font-size: var(--font-size-small);
+  }
+
+  .chart-legend__item {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .chart-legend__swatch {
+    inline-size: 0.75rem;
+    block-size: 0.75rem;
+    border-radius: 3px;
+    background: var(--outcome-color);
   }
 
   /* === Game lists ===
