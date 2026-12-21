@@ -1,14 +1,14 @@
 package server
 
 // chartTooltip renders the tooltip of one chart bar as an HTML box in a foreignObject. CSS hides it until its hit group
-// has hover or keyboard focus.
+// has hover or keyboard focus. The layout sets the size of the foreignObject.
 templ chartTooltip(tooltip chartTooltipLayout) {
 	<foreignObject
 		class={ "chart__tooltip", "chart__tooltip--" + string(tooltip.Align), templ.KV("chart__tooltip--above", tooltip.Above) }
 		x={ svgNumber(tooltip.X) }
 		y={ svgNumber(tooltip.Y) }
-		width={ svgNumber(chartTooltipWidth) }
-		height={ svgNumber(chartTooltipHeight) }
+		width={ svgNumber(tooltip.Width) }
+		height={ svgNumber(tooltip.Height) }
 	>
 		<div class="chart__tooltip-wrap">
 			<div class="chart__tooltip-box">

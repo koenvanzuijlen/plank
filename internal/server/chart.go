@@ -30,15 +30,16 @@ const (
 	chartTooltipEnd    chartTooltipAlign = "end"
 )
 
-// chartTooltipLayout is a tooltip of one chart bar: the top left corner of its box in viewBox units, the side it lines
-// up with, whether it sits above its bar, and its lines of text. The first line is the title. Change is an optional
-// last line; nil means none.
+// chartTooltipLayout is a tooltip of one chart bar: the top left corner and the size of its box in viewBox units, the
+// side it lines up with, whether it sits above its bar, and its lines of text. The first line is the title. Change is
+// an optional last line; nil means none.
 type chartTooltipLayout struct {
-	X, Y   float64
-	Align  chartTooltipAlign
-	Above  bool
-	Lines  []string
-	Change *statChange
+	X, Y          float64
+	Width, Height float64
+	Align         chartTooltipAlign
+	Above         bool
+	Lines         []string
+	Change        *statChange
 }
 
 // placeChartTooltip returns the layout of a tooltip above the bar at barX with barWidth and its top at barTop, in a
@@ -47,9 +48,11 @@ type chartTooltipLayout struct {
 // top of the chart.
 func placeChartTooltip(barX, barWidth, barTop, chartWidth float64, lines []string) chartTooltipLayout {
 	layout := chartTooltipLayout{
-		Y:     max(0, barTop-chartTooltipHeight-chartTooltipGap),
-		Above: true,
-		Lines: lines,
+		Y:      max(0, barTop-chartTooltipHeight-chartTooltipGap),
+		Width:  chartTooltipWidth,
+		Height: chartTooltipHeight,
+		Above:  true,
+		Lines:  lines,
 	}
 
 	center := barX + barWidth/2

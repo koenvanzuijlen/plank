@@ -1,7 +1,10 @@
 package server
 
+import "github.com/koenvanzuijlen/plank/internal/database"
+
 // yearReviewView renders the year in review: the heading with the year, the pager to the neighbouring years, and the
-// stat tiles, the chart of completions per year and the highest rated games, or a message when the year has no data.
+// stat tiles, the chart of completions per year, the highest rated games and the timeline, or a message when the year
+// has no data.
 templ yearReviewView(page yearReviewPage) {
 	@layout("") {
 		<h1>{ page.Year } in review</h1>
@@ -31,6 +34,9 @@ templ yearReviewView(page yearReviewPage) {
 			if len(page.TopRated) > 0 {
 				@yearReviewTopRated(page.TopRated)
 			}
+			if len(page.Timeline.Rows) > 0 {
+				@yearReviewTimeline(page.Timeline, page.TimelineOutcomes)
+			}
 		}
 	}
 }
@@ -58,6 +64,25 @@ templ yearReviewTopRated(games []topRatedGame) {
 				</li>
 			}
 		</ol>
+	</section>
+}
+
+// yearReviewTimeline renders the section "Timeline": the legend of the outcomes that occur, and the timeline chart.
+templ yearReviewTimeline(chart timelineLayout, outcomes []database.PlaythroughOutcome) {
+	<section class="page-section">
+		<h2>Timeline</h2>
+		<ul class="chart-legend text-muted">
+			for _, outcome := range outcomes {
+				<li class="chart-legend__item">
+					<span
+						class={ "chart-legend__swatch", "outcome-color", "outcome-color--" + string(outcome) }
+						aria-hidden="true"
+					></span>
+					{ outcomeLabel(string(outcome)) }
+				</li>
+			}
+		</ul>
+		@timelineChart(chart)
 	</section>
 }
 

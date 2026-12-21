@@ -25,6 +25,14 @@ const (
 	timelineLabelMaxRunes = 30
 )
 
+// The size of a timeline tooltip in viewBox units. It is wider than a column chart tooltip, because a timeline label is
+// longer. The title has at most 2 lines, so the box is at most 89 units high: 2 title lines, 3 more lines, the padding
+// and the border.
+const (
+	timelineTooltipWidth  = 320.0
+	timelineTooltipHeight = 96.0
+)
+
 // timelineItem is the input of one row of the timeline: the label, the first and the last day of the playthrough,
 // whether it is a diamond at Start because only one date is known, the outcome that sets the color, and the lines of
 // the tooltip. End is not used for a diamond.
@@ -81,27 +89,38 @@ func truncateLabel(s string, maxRunes int) string {
 	return string(r[:maxRunes-1]) + "…"
 }
 
-// placeTimelineTooltip returns the layout of the tooltip of a timeline row whose bar runs from left to right. The box
-// lines up with the start of the bar, or with its end when it would cross the right edge of the chart. It opens below
-// the row, or above it when the rows below cannot hold it.
-func placeTimelineTooltip(left, right, rowY, axisY float64, lines []string) chartTooltipLayout {
+// placeTimelineTooltip returns the layout of the tooltip of a timeline row whose bar runs from left to right, in a
+// chart height high. The box lines up with the start of the bar, or with its end when it would cross the right edge of
+// the chart. It opens below the row, or above it, when the chart has room there. Otherwise it fills the chart from the
+// side of the row with more room, and covers a part of the row.
+func placeTimelineTooltip(left, right, rowY, height float64, lines []string) chartTooltipLayout {
 	layout := chartTooltipLayout{
-		Lines: lines,
+		Lines:  lines,
+		Width:  timelineTooltipWidth,
+		Height: timelineTooltipHeight,
 	}
 
-	if left+chartTooltipWidth <= timelineWidth {
+	if left+timelineTooltipWidth <= timelineWidth {
 		layout.X = left
 		layout.Align = chartTooltipStart
 	} else {
-		layout.X = max(0, right-chartTooltipWidth)
+		layout.X = max(0, right-timelineTooltipWidth)
 		layout.Align = chartTooltipEnd
 	}
 
-	if rowY+timelineRowHeight+chartTooltipHeight <= axisY {
-		layout.Y = rowY + timelineRowHeight
+	below := rowY + timelineRowHeight
+	switch {
+	case below+timelineTooltipHeight <= height:
+		layout.Y = below
 		layout.Above = false
-	} else {
-		layout.Y = max(0, rowY-chartTooltipHeight)
+	case rowY-timelineTooltipHeight >= 0:
+		layout.Y = rowY - timelineTooltipHeight
+		layout.Above = true
+	case height-below >= rowY:
+		layout.Y = height - timelineTooltipHeight
+		layout.Above = false
+	default:
+		layout.Y = 0
 		layout.Above = true
 	}
 
@@ -111,7 +130,8 @@ func placeTimelineTooltip(left, right, rowY, axisY float64, lines []string) char
 // newTimelineChart returns the layout of the timeline of year with one row per item, in the order of items. The x axis
 // runs from 1 January to the end of 31 December in UTC days. A bar covers its start day up to the end of its end day,
 // clipped to the year, and is at least timelineMinBarWidth wide; a clipped end gets an arrow. A diamond marks the
-// middle of its day. today, when not nil and in the year, gets a line at its end.
+// middle of its day. today, when not nil and in the year, gets a line at its end. The chart is at least
+// timelineTooltipHeight high, so a tooltip always fits inside it.
 func newTimelineChart(label string, year int, items []timelineItem, today *time.Time) timelineLayout {
 	yearStart := time.Date(year, time.January, 1, 0, 0, 0, 0, time.UTC)
 	yearEnd := yearStart.AddDate(1, 0, 0)
@@ -125,7 +145,7 @@ func newTimelineChart(label string, year int, items []timelineItem, today *time.
 	layout := timelineLayout{
 		AxisY:       axisY,
 		MonthLabelY: axisY + 16,
-		Height:      axisY + 24,
+		Height:      max(axisY+24, timelineTooltipHeight),
 		Label:       label,
 		Width:       timelineWidth,
 		PlotX:       timelinePlotX,
@@ -202,7 +222,7 @@ func newTimelineChart(label string, year int, items []timelineItem, today *time.
 			right = row.X + row.Width
 		}
 
-		row.Tooltip = placeTimelineTooltip(left, right, rowY, axisY, item.Tooltip)
+		row.Tooltip = placeTimelineTooltip(left, right, rowY, layout.Height, item.Tooltip)
 		layout.Rows = append(layout.Rows, row)
 	}
 

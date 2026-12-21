@@ -32,7 +32,8 @@ func timelineBar(t *testing.T, label, start, end string) timelineItem {
 }
 
 // TestNewTimelineChart checks the placement of a bar clipped at the start, a bar clipped at the end, a diamond and a
-// one-day bar, with their tooltips, the months and the line for today, in 2026.
+// one-day bar, the months and the line for today, in 2026. The tooltips cover each vertical placement: below the row,
+// above it, and filling the chart from the bottom and from the top when neither side has room.
 func TestNewTimelineChart(t *testing.T) {
 	diamond := timelineItem{
 		Label:   "C",
@@ -75,21 +76,28 @@ func TestNewTimelineChart(t *testing.T) {
 		{"A tooltip Y", svgNumber(a.Tooltip.Y), "38"},
 		{"A tooltip Align", string(a.Tooltip.Align), "start"},
 		{"A tooltip Above", boolString(a.Tooltip.Above), "false"},
+		{"A tooltip size", svgNumber(a.Tooltip.Width) + "x" + svgNumber(a.Tooltip.Height), "320x96"},
 		{"A Item", a.Item.Label, "A"},
 		{"B X", svgNumber(b.X), "771.6"},
 		{"B Width", svgNumber(b.Width), "18.4"},
 		{"B StartArrow", b.StartArrow, ""},
 		{"B EndArrow", b.EndArrow, "790,44 796,53 790,62"},
-		{"B tooltip X", svgNumber(b.Tooltip.X), "590"},
-		{"B tooltip Y", svgNumber(b.Tooltip.Y), "0"},
+		{"B tooltip X", svgNumber(b.Tooltip.X), "470"},
+		{"B tooltip Y", svgNumber(b.Tooltip.Y), "56"},
 		{"B tooltip Align", string(b.Tooltip.Align), "end"},
-		{"B tooltip Above", boolString(b.Tooltip.Above), "true"},
+		{"B tooltip Above", boolString(b.Tooltip.Above), "false"},
 		{"C MarkerPoints", c.MarkerPoints, "510,76 517,83 510,90 503,83"},
 		{"C RowY", svgNumber(c.RowY), "68"},
 		{"C Item Marker", boolString(c.Item.Marker), "true"},
+		{"C tooltip X", svgNumber(c.Tooltip.X), "197"},
+		{"C tooltip Y", svgNumber(c.Tooltip.Y), "0"},
+		{"C tooltip Align", string(c.Tooltip.Align), "end"},
+		{"C tooltip Above", boolString(c.Tooltip.Above), "true"},
 		{"D X", svgNumber(d.X), "320.5"},
 		{"D Width", svgNumber(d.Width), "4"},
-		{"D tooltip Y", svgNumber(d.Tooltip.Y), "26"},
+		{"D tooltip X", svgNumber(d.Tooltip.X), "320.5"},
+		{"D tooltip Y", svgNumber(d.Tooltip.Y), "2"},
+		{"D tooltip Align", string(d.Tooltip.Align), "start"},
 		{"D tooltip Above", boolString(d.Tooltip.Above), "true"},
 		{"Months[0] X", svgNumber(jan.X), "230"},
 		{"Months[0] LabelX", svgNumber(jan.LabelX), "253.8"},
@@ -114,6 +122,27 @@ func boolString(b bool) string {
 		return "true"
 	}
 	return "false"
+}
+
+// TestNewTimelineChartHeight checks that a short timeline is still high enough for one tooltip.
+func TestNewTimelineChartHeight(t *testing.T) {
+	tests := []struct {
+		items int
+		want  string
+	}{
+		{1, "96"},
+		{4, "152"},
+	}
+	for _, tt := range tests {
+		items := make([]timelineItem, 0, tt.items)
+		for range tt.items {
+			items = append(items, timelineBar(t, "A", "2026-03-01", "2026-04-01"))
+		}
+		chart := newTimelineChart("Timeline", 2026, items, nil)
+		if got := svgNumber(chart.Height); got != tt.want {
+			t.Errorf("newTimelineChart() with %d items: Height = %s, want %s", tt.items, got, tt.want)
+		}
+	}
 }
 
 // TestNewTimelineChartFullYear checks that a bar from 1 January to 31 December fills the plot without arrows, in a
@@ -226,7 +255,7 @@ func TestTimelineChartRenders(t *testing.T) {
 		`class="chart__svg chart__svg--wide"`,
 		`<rect class="chart__bar chart__bar--outcome outcome-color outcome-color--completed"`,
 		`<polygon class="chart__bar chart__bar--outcome outcome-color outcome-color--playing" points="`,
-		`<foreignObject`,
+		`width="320" height="96"`,
 		`<rect class="chart__hit-area" x="0" y="8" width="800" height="30" rx="4">`,
 		`<rect class="chart__hit-area" x="0" y="38" width="800" height="30" rx="4">`,
 	} {

@@ -1369,7 +1369,12 @@
     line-height: 1.35;
   }
 
+  /* The title has at most 2 lines, so the box fits the height that Go reserves. */
   .chart__tooltip-title {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
     color: var(--color-text);
     font-size: 12px;
   }
