@@ -8,8 +8,9 @@ import (
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 )
 
-// homeSampleSize is the number of random games shown in the backlog and wishlist sections of the home page.
-const homeSampleSize = 10
+// homeSampleSize is the number of random games shown in the backlog and wishlist sections of the home page. It
+// fills two rows of 7 cards at the full page width.
+const homeSampleSize = 14
 
 // homePage represents the data needed to render the home page: all playing games, a random sample of the backlog and
 // the wishlist, and the total size of both.

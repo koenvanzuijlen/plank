@@ -1,6 +1,7 @@
 package server
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -56,6 +57,59 @@ func TestHandleHomeShowsPlayingGames(t *testing.T) {
 	}
 	if strings.Contains(playing, `href="/games/194662"`) {
 		t.Errorf("playing section contains backlog game 194662:\n%s", playing)
+	}
+}
+
+// TestHandleHomeSampleSize tests that the backlog and the wishlist sections each show 14 games and the total count.
+func TestHandleHomeSampleSize(t *testing.T) {
+	t.Parallel()
+	server := newTestServer(t)
+	game := loadIGDBGames(t, "games_search.json")[1]
+	fake := &fakeIGDB{}
+	server.igdbClient = fake
+	for i := 1; i <= 15; i++ {
+		game.ID = i
+		fake.game = game
+		w := postForm(t, server, fmt.Sprintf("/games/%d/library", i), "platform_id=")
+		if w.Code != http.StatusSeeOther {
+			t.Fatalf("add game %d to library status = %d, want %d", i, w.Code, http.StatusSeeOther)
+		}
+
+		game.ID = 100 + i
+		fake.game = game
+		w = postForm(t, server, fmt.Sprintf("/games/%d/wishlist", 100+i), "")
+		if w.Code != http.StatusSeeOther {
+			t.Fatalf("add game %d to wishlist status = %d, want %d", 100+i, w.Code, http.StatusSeeOther)
+		}
+	}
+
+	body := collapseSpace(getPage(t, server, "/").Body.String())
+	tests := []struct {
+		name  string
+		start string
+		end   string
+	}{
+		{"backlog", "<h2>Backlog</h2>", "<h2>Wishlist</h2>"},
+		{"wishlist", "<h2>Wishlist</h2>", "</main>"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, rest, ok := strings.Cut(body, tt.start)
+			if !ok {
+				t.Fatalf("body missing %q:\n%s", tt.start, body)
+			}
+			section, _, ok := strings.Cut(rest, tt.end)
+			if !ok {
+				t.Fatalf("body missing %q after %q:\n%s", tt.end, tt.start, body)
+			}
+
+			if got := strings.Count(section, `href="/games/`); got != 14 {
+				t.Errorf("links to games = %d, want %d", got, 14)
+			}
+			if !strings.Contains(section, "(15)") {
+				t.Errorf("section does not contain the total %q:\n%s", "(15)", section)
+			}
+		})
 	}
 }
 

@@ -78,7 +78,7 @@ templ gameInfo(page gamePage) {
 						<div class="fact-list__item">
 							<dt class="fact-list__term text-muted">Release dates</dt>
 							<dd class="fact-list__value">
-								<dl class="fact-list">
+								<dl class="fact-list fact-list--stacked">
 									for _, group := range page.ReleaseGroups {
 										<div class="fact-list__item">
 											<dt class="fact-list__term">
@@ -481,7 +481,7 @@ templ gameListsSection(page gamePage) {
 			<ul class="game-list-links">
 				for _, list := range page.GameLists {
 					<li class="card game-list-links__item">
-						<a href={ gameListURL(list.ID) }>{ list.Name }</a>
+						<a class="game-list-links__name" href={ gameListURL(list.ID) }>{ list.Name }</a>
 						<details class="confirm game-list-links__remove">
 							<summary class="action-link confirm__toggle">Remove <span class="visually-hidden">from { list.Name }</span></summary>
 							<form class="confirm__form" method="post" action={ gameURL(page.Details.Game.IgdbID) + "/lists/" + strconv.FormatInt(list.ID, 10) + "/remove" }>

@@ -100,48 +100,48 @@ The class names follow [BEM](https://getbem.com/): `block`, `block__element` and
 
 Use these components before you write a new rule.
 
-| Component         | Modifiers                      | Use                                                                                                                     |
-| ----------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| `field`           | `--large`, `--inline`          | A label with its label text and its control. `field__hint` is a hint below the text.                                    |
-| `legend`          | `--large`                      | The label text of a fieldset.                                                                                           |
-| `input`           | `--small`                      | A text input, a select or a textarea.                                                                                   |
-| `button`          | `--icon`, `--danger`           | A button, or a link that looks like a button. `--danger` destroys data.                                                 |
-| `notice`          | `--error`                      | A message at the top of a page or a form. `formError` renders the error notice.                                         |
-| `stacked-form`    |                                | A form with its fields one below the other.                                                                             |
-| `inline-form`     |                                | A form with its fields in a row that wraps.                                                                             |
-| `inline-forms`    |                                | A row of inline forms.                                                                                                  |
-| `choice-group`    |                                | A fieldset with one radio button per line.                                                                              |
-| `form-section`    |                                | A heading and a stacked form in a narrow column.                                                                        |
-| `action-link`     |                                | A button or a summary that looks like a small muted link.                                                               |
-| `confirm`         | `--inline`                     | A `<details>` that opens the form of an action that destroys data.                                                      |
-| `action-row`      |                                | A row of action links with panels that open below the row.                                                              |
-| `badge-group`     |                                | A row of badge toggles.                                                                                                 |
-| `badge-toggle`    | `--inactive`                   | A link, a label or a button around a status badge.                                                                      |
-| `cover`           | `--large`, `--small`, `--grid` | A box with the aspect ratio of a game cover. `cover__image` is the image.                                               |
-| `card`            | `--large`                      | A box on the surface color. The block of the card sets its padding and its layout.                                      |
-| `stat-list`       | `--compact`                    | A row of stat tiles that wraps.                                                                                         |
-| `stat`            |                                | One number with its label below. Mix it with card.                                                                      |
-| `stat-change`     | `--up`, `--down`               | An icon and a number in the color of a change. `statChangeText` renders it.                                             |
-| `chart`           |                                | An SVG chart with CSS tooltips. `columnChart`, `barChart` and `timelineChart` render it.                                |
-| `chart-card`      |                                | The padding of a section with a chart in a card. Mix it with card and page-section.                                     |
-| `outcome-color`   | `--<outcome>`                  | Sets `--outcome-color` from the status color of an outcome, for chart bars and legend swatches.                         |
-| `chart-legend`    |                                | A row of color swatches with their names.                                                                               |
-| `dot-list`        |                                | A row of items with a dot between the items.                                                                            |
-| `fact-list`       | `--small`                      | A definition list with the terms in one column and the values in the other. Add `text-muted` to a term that is a label. |
-| `comma-list`      |                                | A row of items with a comma after each item except the last.                                                            |
-| `select-form`     |                                | The game grid and the sticky bar of select mode.                                                                        |
-| `pager`           |                                | Links to the previous and the next page, with an optional status between them.                                          |
-| `centered-column` | `--wide`                       | A narrow centered column, such as sign-in.                                                                              |
-| `column-pair`     |                                | Two columns side by side that wrap to one column.                                                                       |
-| `visually-hidden` |                                | Utility: hides text on screen but keeps it for screen readers.                                                          |
-| `text-muted`      |                                | Utility: the muted text color.                                                                                          |
+| Component         | Modifiers                      | Use                                                                                                                                                                             |
+| ----------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `field`           | `--large`, `--inline`          | A label with its label text and its control. `field__hint` is a hint below the text.                                                                                            |
+| `legend`          | `--large`                      | The label text of a fieldset.                                                                                                                                                   |
+| `input`           | `--small`                      | A text input, a select or a textarea.                                                                                                                                           |
+| `button`          | `--icon`, `--danger`           | A button, or a link that looks like a button. `--danger` destroys data.                                                                                                         |
+| `notice`          | `--error`                      | A message at the top of a page or a form. `formError` renders the error notice.                                                                                                 |
+| `stacked-form`    |                                | A form with its fields one below the other.                                                                                                                                     |
+| `inline-form`     |                                | A form with its fields in a row that wraps.                                                                                                                                     |
+| `inline-forms`    |                                | A row of inline forms.                                                                                                                                                          |
+| `choice-group`    |                                | A fieldset with one radio button per line.                                                                                                                                      |
+| `form-section`    |                                | A heading and a stacked form in a narrow column.                                                                                                                                |
+| `action-link`     |                                | A button or a summary that looks like a small muted link.                                                                                                                       |
+| `confirm`         | `--inline`                     | A `<details>` that opens the form of an action that destroys data.                                                                                                              |
+| `action-row`      |                                | A row of action links with panels that open below the row.                                                                                                                      |
+| `badge-group`     |                                | A row of badge toggles.                                                                                                                                                         |
+| `badge-toggle`    | `--inactive`                   | A link, a label or a button around a status badge.                                                                                                                              |
+| `cover`           | `--large`, `--small`, `--grid` | A box with the aspect ratio of a game cover. `cover__image` is the image.                                                                                                       |
+| `card`            | `--large`                      | A box on the surface color. The block of the card sets its padding and its layout.                                                                                              |
+| `stat-list`       | `--compact`                    | A row of stat tiles that wraps.                                                                                                                                                 |
+| `stat`            |                                | One number with its label below. Mix it with card.                                                                                                                              |
+| `stat-change`     | `--up`, `--down`               | An icon and a number in the color of a change. `statChangeText` renders it.                                                                                                     |
+| `chart`           |                                | An SVG chart with CSS tooltips. `columnChart`, `barChart` and `timelineChart` render it.                                                                                        |
+| `chart-card`      |                                | The padding of a section with a chart in a card. Mix it with card and page-section.                                                                                             |
+| `outcome-color`   | `--<outcome>`                  | Sets `--outcome-color` from the status color of an outcome, for chart bars and legend swatches.                                                                                 |
+| `chart-legend`    |                                | A row of color swatches with their names.                                                                                                                                       |
+| `dot-list`        |                                | A row of items with a dot between the items.                                                                                                                                    |
+| `fact-list`       | `--small`, `--stacked`         | A definition list with the terms in one column and the values in the other. Add `text-muted` to a term that is a label. `--stacked` puts each term above its value below 60rem. |
+| `comma-list`      |                                | A row of items with a comma after each item except the last.                                                                                                                    |
+| `select-form`     |                                | The game grid and the sticky bar of select mode.                                                                                                                                |
+| `pager`           |                                | Links to the previous and the next page, with an optional status between them.                                                                                                  |
+| `centered-column` | `--wide`                       | A narrow centered column, such as sign-in.                                                                                                                                      |
+| `column-pair`     |                                | Two columns side by side that wrap to one column.                                                                                                                               |
+| `visually-hidden` |                                | Utility: hides text on screen but keeps it for screen readers.                                                                                                                  |
+| `text-muted`      |                                | Utility: the muted text color.                                                                                                                                                  |
 
 ### Checks
 
 The browser caches `app.css` for an hour. After a CSS change, restart the server and reload without the cache (Ctrl+Shift+R). Then check the change:
 
 - in the light theme and in the dark theme (Settings → Preferences → Theme),
-- in a narrow window,
+- in a window of 320px: the page does not scroll sideways,
 - with the keyboard: every control shows the focus ring.
 
 `mise run fmt` formats the file. CI checks the format with Prettier.

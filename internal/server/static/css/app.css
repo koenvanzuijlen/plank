@@ -195,13 +195,17 @@
     font-family: "DM Sans", system-ui, sans-serif;
   }
 
+  /* The minmax column cannot grow wider than the window, so wide content, such as a chart, scrolls inside its own box.
+     A word that is longer than its line breaks. */
   body {
     display: grid;
     grid-template-rows: auto 1fr auto;
+    grid-template-columns: minmax(0, 1fr);
     min-height: 100dvh;
     background: var(--color-bg);
     color: var(--color-text);
     line-height: 1.5;
+    overflow-wrap: break-word;
   }
 
   h1,
@@ -256,6 +260,13 @@
     padding: 1.5rem;
   }
 
+  /* On a phone, less padding at the sides leaves more width for the content. */
+  @media (max-width: 40rem) {
+    .page {
+      padding-inline: 1rem;
+    }
+  }
+
   .menu-bar {
     background: var(--color-surface);
     border-bottom: 1px solid var(--color-border);
@@ -266,6 +277,11 @@
     align-items: center;
     gap: 1.5rem;
     padding: 0.5rem 1.5rem;
+  }
+
+  /* The search box shrinks when a long username leaves too little space in the row. */
+  .menu-bar__search {
+    min-inline-size: 0;
   }
 
   .menu-bar__brand {
@@ -325,6 +341,48 @@
 
   .menu-bar__account-toggle > .icon {
     font-size: 1.25rem;
+  }
+
+  /* A long username ends with an ellipsis. */
+  .menu-bar__username {
+    max-inline-size: 8rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Below 60rem, the bar has two rows: the logo and the search box, then the links and the account menu. The basis of
+     the search box leaves room for the logo, but not for the first link, so the links always start the second row. */
+  @media (max-width: 60rem) {
+    .menu-bar__list {
+      flex-wrap: wrap;
+      row-gap: 0.5rem;
+    }
+
+    .menu-bar__search {
+      flex: 1 1 calc(100% - 12rem);
+    }
+  }
+
+  /* On a phone, the gaps are smaller and the account button shows only its icon. The basis of the search box is larger,
+     because the round logo is narrower than the wordmark. */
+  @media (max-width: 40rem) {
+    .menu-bar__list {
+      column-gap: 0.75rem;
+      padding-inline: 1rem;
+    }
+
+    .menu-bar__search {
+      flex-basis: calc(100% - 5rem);
+    }
+
+    .menu-bar__account-toggle {
+      padding-inline: 0.375rem;
+    }
+
+    .menu-bar__username {
+      display: none;
+    }
   }
 
   /* The popover opens below the button, aligned to its right edge. A browser without anchor positioning shows it in
@@ -561,8 +619,11 @@
   }
 
   /* A text input, a select or a textarea. The minimum height gives a select the height of a button. The control resets
-     the text style that it inherits from its field. */
+     the text style that it inherits from its field. A select is as wide as its longest option. The inline sizes let the
+     select and its field shrink to the width of the form. */
   .input {
+    min-inline-size: 0;
+    max-inline-size: 100%;
     min-block-size: var(--control-block-size);
     padding: 0.375rem 0.5rem;
     border: 1px solid var(--color-border-strong);
@@ -707,7 +768,9 @@
     outline-offset: var(--focus-offset);
   }
 
+  /* The input grows with the form, which fills its row on a narrow screen. */
   .search-form__input {
+    flex-grow: 1;
     width: 16rem;
     min-width: 0;
     padding: 0.5rem 0.75rem;
@@ -1215,10 +1278,11 @@
   }
 
   /* A fact list is a definition list in two columns: the terms as wide as the longest term, and the values. Each item
-     is a subgrid row, so its term and value line up with the other items. */
+     is a subgrid row, so its term and value line up with the other items. The minmax column cannot grow wider than the
+     list, so a long value wraps. */
   .fact-list {
     display: grid;
-    grid-template-columns: max-content 1fr;
+    grid-template-columns: max-content minmax(0, 1fr);
     gap: 0.25rem 1rem;
   }
 
@@ -1230,6 +1294,14 @@
 
   .fact-list--small {
     font-size: var(--font-size-small);
+  }
+
+  /* On a narrow screen, a stacked list has one column, so each term is above its value. Use it for a list with long
+     terms, such as the release dates inside the fact list of a game. */
+  @media (max-width: 60rem) {
+    .fact-list--stacked {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 
   /* A comma list shows its items in a row that wraps, with a comma after each item except the last. The comma has
@@ -1428,6 +1500,14 @@
     gap: 1.5rem 1rem;
   }
 
+  /* On a phone, the cards are narrower, so at least two cards fit in a row from 320px. This rule comes before the small
+     grid, so the small grid keeps its single row. */
+  @media (max-width: 40rem) {
+    .game-grid {
+      grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+    }
+  }
+
   /* One row of narrow cards, such as the DLC of a game. The row scrolls horizontally when the cards do not fit. The
      padding keeps the focus ring inside the scroll box, which clips everything outside it. The negative margin lines
      the cards up with the heading again. The font size goes to the card titles, which inherit it. */
@@ -1617,6 +1697,15 @@
     box-shadow: var(--shadow-bar);
   }
 
+  /* On a phone, the controls wrap to many rows and a sticky bar would cover the cards. The bar sits below the grid
+     instead, without the shadow of a floating box. */
+  @media (max-width: 40rem) {
+    .select-form__bar {
+      position: static;
+      box-shadow: none;
+    }
+  }
+
   /* The selection tools take the full first row of the bar; the fields and the actions share the next row. */
   .select-form__selection {
     flex-basis: 100%;
@@ -1634,9 +1723,11 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* The auto margin keeps the actions on the right, also on their own row. */
+  /* The auto margin keeps the actions on the right, also on their own row. On a phone, "Cancel" wraps to a new line when
+     "Really remove" is open. */
   .select-form__actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.75rem;
     margin-inline-start: auto;
@@ -1646,9 +1737,11 @@
     color: var(--color-text-muted);
   }
 
-  /* The heading, the description and the link back to the lists form one block with a small gap. */
+  /* The heading, the description and the link back to the lists form one block with a small gap. The minmax column
+     cannot grow wider than the page, so a long word in the name breaks. */
   .game-list__header {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.5rem;
   }
 
@@ -1721,17 +1814,18 @@
   /* === Game page ===
      The header of a game, the details form, the copies, the playthroughs and the lists that hold the game. */
 
-  /* The cover column has the width of t_cover_big (264px). On a narrow screen, the text moves below the cover. */
+  /* The cover column has the width of t_cover_big (264px). On a narrow screen, the text moves below the cover. The
+     minmax column cannot grow wider than the page, so a long word in the title breaks. */
   .game-info {
     display: grid;
-    grid-template-columns: 16.5rem 1fr;
+    grid-template-columns: 16.5rem minmax(0, 1fr);
     gap: 1.5rem 2rem;
     align-items: start;
   }
 
   @media (max-width: 40rem) {
     .game-info {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
 
     .game-info__cover {
@@ -1985,6 +2079,12 @@
     padding: 0.5rem 0.75rem;
   }
 
+  /* A list name without spaces breaks inside its row. Unlike break-word, anywhere also lets the row shrink below the
+     longest word. */
+  .game-list-links__name {
+    overflow-wrap: anywhere;
+  }
+
   .game-list-links__remove {
     margin-inline-start: auto;
   }
@@ -2094,7 +2194,6 @@
      scroll. The open list of options still shows the full names. */
   .search-result__panel .input {
     inline-size: 100%;
-    min-inline-size: 0;
   }
 
   .search-count {
@@ -2137,8 +2236,10 @@
     gap: 0.75rem;
   }
 
+  /* A long username breaks inside the card. */
   .admin-user__name {
     font-weight: 600;
+    overflow-wrap: anywhere;
   }
 
   .admin-user__role {
