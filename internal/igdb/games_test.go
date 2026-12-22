@@ -122,22 +122,34 @@ func TestSearchGames(t *testing.T) {
 	}
 }
 
-func TestSearchGamesEscapesQuotes(t *testing.T) {
-	search := readSearchFixture(t)
-	var body string
-	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
-		b, _ := io.ReadAll(r.Body)
-		body = string(b)
-		_, _ = w.Write(search)
-	})
-
-	if _, err := client.SearchGames(t.Context(), `say "hi"`); err != nil {
-		t.Fatalf("SearchGames() failed: %v", err)
+func TestSearchGamesEscapes(t *testing.T) {
+	tests := []struct {
+		name  string
+		query string
+		want  string
+	}{
+		{"quotes", `say "hi"`, `search "say \"hi\"";`},
+		{"backslash", `\`, `search "\\";`},
+		{"backslash before a quote", `\"`, `search "\\\"";`},
+		{"no special characters", `witcher`, `search "witcher";`},
 	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var body string
+			client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+				b, _ := io.ReadAll(r.Body)
+				body = string(b)
+				_, _ = w.Write([]byte(`[]`))
+			})
 
-	const want = `say \"hi\"`
-	if !strings.Contains(body, want) {
-		t.Errorf("SearchGames() request body = %v, want it to contain %q", body, want)
+			if _, err := client.SearchGames(t.Context(), tt.query); err != nil {
+				t.Fatalf("SearchGames(%v) failed: %v", tt.query, err)
+			}
+
+			if !strings.Contains(body, tt.want) {
+				t.Errorf("SearchGames(%v) request body = %v, want it to contain %v", tt.query, body, tt.want)
+			}
+		})
 	}
 }
 
