@@ -89,44 +89,6 @@ func truncateLabel(s string, maxRunes int) string {
 	return string(r[:maxRunes-1]) + "…"
 }
 
-// placeTimelineTooltip returns the layout of the tooltip of a timeline row whose bar runs from left to right, in a
-// chart height high. The box lines up with the start of the bar, or with its end when it would cross the right edge of
-// the chart. It opens below the row, or above it, when the chart has room there. Otherwise it fills the chart from the
-// side of the row with more room, and covers a part of the row.
-func placeTimelineTooltip(left, right, rowY, height float64, lines []string) chartTooltipLayout {
-	layout := chartTooltipLayout{
-		Lines:  lines,
-		Width:  timelineTooltipWidth,
-		Height: timelineTooltipHeight,
-	}
-
-	if left+timelineTooltipWidth <= timelineWidth {
-		layout.X = left
-		layout.Align = chartTooltipStart
-	} else {
-		layout.X = max(0, right-timelineTooltipWidth)
-		layout.Align = chartTooltipEnd
-	}
-
-	below := rowY + timelineRowHeight
-	switch {
-	case below+timelineTooltipHeight <= height:
-		layout.Y = below
-		layout.Above = false
-	case rowY-timelineTooltipHeight >= 0:
-		layout.Y = rowY - timelineTooltipHeight
-		layout.Above = true
-	case height-below >= rowY:
-		layout.Y = height - timelineTooltipHeight
-		layout.Above = false
-	default:
-		layout.Y = 0
-		layout.Above = true
-	}
-
-	return layout
-}
-
 // newTimelineChart returns the layout of the timeline of year with one row per item, in the order of items. The x axis
 // runs from 1 January to the end of 31 December in UTC days. A bar covers its start day up to the end of its end day,
 // clipped to the year, and is at least timelineMinBarWidth wide; a clipped end gets an arrow. A diamond marks the
@@ -162,6 +124,14 @@ func newTimelineChart(label string, year int, items []timelineItem, today *time.
 			LabelX: (x + xOf(first.AddDate(0, 1, 0))) / 2,
 			Name:   first.Format("Jan"),
 		})
+	}
+
+	space := rowTooltipSpace{
+		ChartWidth:    timelineWidth,
+		ChartHeight:   layout.Height,
+		RowHeight:     timelineRowHeight,
+		TooltipWidth:  timelineTooltipWidth,
+		TooltipHeight: timelineTooltipHeight,
 	}
 
 	for i, item := range items {
@@ -222,7 +192,7 @@ func newTimelineChart(label string, year int, items []timelineItem, today *time.
 			right = row.X + row.Width
 		}
 
-		row.Tooltip = placeTimelineTooltip(left, right, rowY, layout.Height, item.Tooltip)
+		row.Tooltip = placeRowTooltip(space, left, right, rowY, item.Tooltip)
 		layout.Rows = append(layout.Rows, row)
 	}
 

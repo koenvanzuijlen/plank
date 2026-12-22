@@ -69,3 +69,51 @@ func placeChartTooltip(barX, barWidth, barTop, chartWidth float64, lines []strin
 
 	return layout
 }
+
+// rowTooltipSpace holds the sizes in viewBox units that place the tooltips of a chart with rows: the chart, the height
+// of a row, and the tooltip box.
+type rowTooltipSpace struct {
+	ChartWidth    float64
+	ChartHeight   float64
+	RowHeight     float64
+	TooltipWidth  float64
+	TooltipHeight float64
+}
+
+// placeRowTooltip returns the layout of the tooltip of a chart row whose top is at rowY and whose bar runs from left to
+// right. The box lines up with the start of the bar, or with its end when it would cross the right edge of the chart.
+// It opens below the row, or above it, when the chart has room there. Otherwise it fills the chart from the side of the
+// row with more room, and covers a part of the row.
+func placeRowTooltip(space rowTooltipSpace, left, right, rowY float64, lines []string) chartTooltipLayout {
+	layout := chartTooltipLayout{
+		Lines:  lines,
+		Width:  space.TooltipWidth,
+		Height: space.TooltipHeight,
+	}
+
+	if left+space.TooltipWidth <= space.ChartWidth {
+		layout.X = left
+		layout.Align = chartTooltipStart
+	} else {
+		layout.X = max(0, right-space.TooltipWidth)
+		layout.Align = chartTooltipEnd
+	}
+
+	below := rowY + space.RowHeight
+	switch {
+	case below+space.TooltipHeight <= space.ChartHeight:
+		layout.Y = below
+		layout.Above = false
+	case rowY-space.TooltipHeight >= 0:
+		layout.Y = rowY - space.TooltipHeight
+		layout.Above = true
+	case space.ChartHeight-below >= rowY:
+		layout.Y = space.ChartHeight - space.TooltipHeight
+		layout.Above = false
+	default:
+		layout.Y = 0
+		layout.Above = true
+	}
+
+	return layout
+}
