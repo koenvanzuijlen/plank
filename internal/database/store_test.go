@@ -23,7 +23,7 @@ func TestInTx(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			store :=newTestStore(t)
+			store := newTestStore(t)
 			ctx := t.Context()
 
 			err := store.inTx(ctx, func(q *dbgen.Queries) error {
