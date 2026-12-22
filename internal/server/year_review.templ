@@ -3,8 +3,8 @@ package server
 import "github.com/koenvanzuijlen/plank/internal/database"
 
 // yearReviewView renders the year in review: the heading with the year, the pager to the neighbouring years, and the
-// stat tiles, the completions per year and per month, the highest rated games, the timeline, the time to finish and the
-// outcomes, or a message when the year has no data.
+// stat tiles, the completions per year and per month, the highest rated games, the timeline, the time to finish, the
+// outcomes, the platforms and the genres, or a message when the year has no data.
 templ yearReviewView(page yearReviewPage) {
 	@layout("") {
 		<h1>{ page.Year } in review</h1>
@@ -36,6 +36,7 @@ templ yearReviewView(page yearReviewPage) {
 			}
 			if page.HasPlaythroughs {
 				@yearReviewFinishTimesAndOutcomes(page)
+				@yearReviewPlatformsAndGenres(page)
 			}
 		}
 	}
@@ -140,6 +141,20 @@ templ yearReviewFinishTimesAndOutcomes(page yearReviewPage) {
 		<section class="card chart-card page-section">
 			<h2>Outcomes</h2>
 			@barChart(page.OutcomesChart)
+		</section>
+	</div>
+}
+
+// yearReviewPlatformsAndGenres renders the sections "Platforms" and "Genres" side by side, each in a card.
+templ yearReviewPlatformsAndGenres(page yearReviewPage) {
+	<div class="column-pair">
+		<section class="card chart-card page-section">
+			<h2>Platforms</h2>
+			@barChart(page.PlatformsChart)
+		</section>
+		<section class="card chart-card page-section">
+			<h2>Genres</h2>
+			@barChart(page.GenresChart)
 		</section>
 	</div>
 }

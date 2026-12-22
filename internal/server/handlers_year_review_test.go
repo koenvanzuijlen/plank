@@ -292,6 +292,42 @@ func TestHandleYearReviewMonthsAndOutcomes(t *testing.T) {
 	assertBodyNotContains(t, w, `class="column-pair"`)
 }
 
+// TestHandleYearReviewPlatformsAndGenres checks that the year in review shows the platform of a playthrough and each
+// genre of its game.
+func TestHandleYearReviewPlatformsAndGenres(t *testing.T) {
+	server := newYearReviewTestServer(t)
+	startTestPlaythrough(t, server, "", "6")
+
+	w := getPage(t, server, "/stats/2026")
+	for _, want := range []string{
+		`<h2>Platforms</h2>`,
+		`aria-label="PC (Microsoft Windows), 1 playthrough"`,
+		`<h2>Genres</h2>`,
+		`aria-label="Adventure, 1 playthrough"`,
+		`aria-label="Role-playing (RPG), 1 playthrough"`,
+	} {
+		assertBodyContains(t, w, want)
+	}
+}
+
+// TestHandleYearReviewUnknownPlatformAndGenre checks the rows for a playthrough without a platform and a game without a
+// genre.
+func TestHandleYearReviewUnknownPlatformAndGenre(t *testing.T) {
+	server := newYearReviewTestServer(t)
+	game := loadIGDBGames(t, "game_by_id.json")[0]
+	game.Genres = nil
+	server.igdbClient = &fakeIGDB{game: game}
+	for _, path := range []string{"/games/1942/library", "/games/1942/playthroughs"} {
+		if w := postForm(t, server, path, ""); w.Code != http.StatusSeeOther {
+			t.Fatalf("POST %s status = %d, want %d", path, w.Code, http.StatusSeeOther)
+		}
+	}
+
+	w := getPage(t, server, "/stats/2026")
+	assertBodyContains(t, w, `aria-label="Unknown platform, 1 playthrough"`)
+	assertBodyContains(t, w, `aria-label="No genre, 1 playthrough"`)
+}
+
 // TestHandleYearReviewSections checks the order of the sections and the number of chart cards in 2026: with a completion
 // in the year, without any completion, and with a completion only in the year before.
 func TestHandleYearReviewSections(t *testing.T) {
@@ -307,20 +343,21 @@ func TestHandleYearReviewSections(t *testing.T) {
 			completedIn: 2026,
 			wantHeadings: []string{
 				"Playthroughs completed per year", "Completions per month", "Timeline", "Time to finish in days", "Outcomes",
+				"Platforms", "Genres",
 			},
-			wantCards: 4,
+			wantCards: 6,
 		},
 		{
 			name:         "in progress",
-			wantHeadings: []string{"Timeline", "Outcomes"},
-			wantCards:    2,
+			wantHeadings: []string{"Timeline", "Outcomes", "Platforms", "Genres"},
+			wantCards:    4,
 		},
 		{
 			name:         "completed in the year before, a new one in progress",
 			completedIn:  2025,
 			startNew:     true,
-			wantHeadings: []string{"Playthroughs completed per year", "Timeline", "Outcomes"},
-			wantCards:    3,
+			wantHeadings: []string{"Playthroughs completed per year", "Timeline", "Outcomes", "Platforms", "Genres"},
+			wantCards:    5,
 		},
 	}
 	heading := regexp.MustCompile(`<h2>([^<]*)</h2>`)

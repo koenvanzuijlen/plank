@@ -590,3 +590,104 @@ func TestOutcomeChartItems(t *testing.T) {
 		t.Errorf("outcomeChartItems() = %+v, want %+v", got, want)
 	}
 }
+
+// TestSortCategoryCounts checks that the largest count comes first and that equal counts are sorted by name. It repeats
+// the call, because the order of a map differs per loop.
+func TestSortCategoryCounts(t *testing.T) {
+	counts := map[string]int{"PC": 3, "Switch": 5, "Xbox": 3}
+	want := []categoryCount{{"Switch", 5}, {"PC", 3}, {"Xbox", 3}}
+	for range 50 {
+		if got := sortCategoryCounts(counts); !slices.Equal(got, want) {
+			t.Fatalf("sortCategoryCounts() = %v, want %v", got, want)
+		}
+	}
+}
+
+// TestPlatformCounts checks that platformCounts counts the playthroughs per platform, and apart from them the
+// playthroughs without a platform.
+func TestPlatformCounts(t *testing.T) {
+	rows := []dbgen.ListPlaythroughsInPeriodRow{
+		{PlatformName: new("PC")},
+		{PlatformName: new("PC")},
+		{PlatformName: new("Switch")},
+		{},
+	}
+	want := []categoryCount{{"PC", 2}, {"Switch", 1}}
+	got, unknown := platformCounts(rows)
+	if !slices.Equal(got, want) || unknown != 1 {
+		t.Errorf("platformCounts() = %v, %d, want %v, 1", got, unknown, want)
+	}
+}
+
+// TestGenreCounts checks that a playthrough counts once for each genre of its game, and that a game without a genre
+// counts apart from them.
+func TestGenreCounts(t *testing.T) {
+	genres := map[int64][]string{1: {"Adventure", "RPG"}, 2: {"Adventure"}}
+	rows := []dbgen.ListPlaythroughsInPeriodRow{
+		{Game: dbgen.Game{ID: 1}},
+		{Game: dbgen.Game{ID: 1}},
+		{Game: dbgen.Game{ID: 2}},
+		{Game: dbgen.Game{ID: 3}},
+	}
+	want := []categoryCount{{"Adventure", 3}, {"RPG", 2}}
+	got, unknown := genreCounts(rows, genres)
+	if !slices.Equal(got, want) || unknown != 1 {
+		t.Errorf("genreCounts() = %v, %d, want %v, 1", got, unknown, want)
+	}
+}
+
+// TestSplitChartItems checks the rows of a platform or genre chart: the known names, then "Other" for the names after
+// the first 8, then the unknown row.
+func TestSplitChartItems(t *testing.T) {
+	tests := []struct {
+		name    string
+		counts  []categoryCount
+		unknown int
+		want    []barChartItem
+	}{
+		{
+			name:   "short",
+			counts: []categoryCount{{"A", 3}, {"B", 1}},
+			want: []barChartItem{
+				{Label: "A", Value: 3, Tooltip: []string{"A", "3 playthroughs"}},
+				{Label: "B", Value: 1, Tooltip: []string{"B", "1 playthrough"}},
+			},
+		},
+		{
+			name:    "with unknown",
+			counts:  []categoryCount{{"A", 3}},
+			unknown: 2,
+			want: []barChartItem{
+				{Label: "A", Value: 3, Tooltip: []string{"A", "3 playthroughs"}},
+				{Label: "Unknown platform", Value: 2, Muted: true, Tooltip: []string{"Unknown platform", "2 playthroughs"}},
+			},
+		},
+		{
+			name: "more than 8",
+			counts: []categoryCount{
+				{"a", 10}, {"b", 9}, {"c", 8}, {"d", 7}, {"e", 6}, {"f", 5}, {"g", 4}, {"h", 3}, {"i", 2}, {"j", 1},
+			},
+			unknown: 1,
+			want: []barChartItem{
+				{Label: "a", Value: 10, Tooltip: []string{"a", "10 playthroughs"}},
+				{Label: "b", Value: 9, Tooltip: []string{"b", "9 playthroughs"}},
+				{Label: "c", Value: 8, Tooltip: []string{"c", "8 playthroughs"}},
+				{Label: "d", Value: 7, Tooltip: []string{"d", "7 playthroughs"}},
+				{Label: "e", Value: 6, Tooltip: []string{"e", "6 playthroughs"}},
+				{Label: "f", Value: 5, Tooltip: []string{"f", "5 playthroughs"}},
+				{Label: "g", Value: 4, Tooltip: []string{"g", "4 playthroughs"}},
+				{Label: "h", Value: 3, Tooltip: []string{"h", "3 playthroughs"}},
+				{Label: "Other", Value: 3, Muted: true, Tooltip: []string{"Other", "3 playthroughs", "2 more platforms"}},
+				{Label: "Unknown platform", Value: 1, Muted: true, Tooltip: []string{"Unknown platform", "1 playthrough"}},
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := splitChartItems(tt.counts, tt.unknown, "Unknown platform", "more platform", "more platforms")
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("splitChartItems() = %+v, want %+v", got, tt.want)
+			}
+		})
+	}
+}
