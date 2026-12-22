@@ -1500,6 +1500,14 @@
     gap: 1.5rem 1rem;
   }
 
+  /* On a phone, the cards are narrower, so at least two cards fit in a row from 320px. This rule comes before the small
+     grid, so the small grid keeps its single row. */
+  @media (max-width: 40rem) {
+    .game-grid {
+      grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+    }
+  }
+
   /* One row of narrow cards, such as the DLC of a game. The row scrolls horizontally when the cards do not fit. The
      padding keeps the focus ring inside the scroll box, which clips everything outside it. The negative margin lines
      the cards up with the heading again. The font size goes to the card titles, which inherit it. */
