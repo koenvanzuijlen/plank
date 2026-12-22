@@ -8,6 +8,9 @@ on:
 permissions:
   contents: read
 
+env:
+  MISE_TASK_RUN_AUTO_INSTALL: "false"
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -26,7 +29,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-go-test-
       - name: Run all tests with the race detector
-        run: go test -race ./...
+        run: mise run test
 
   lint:
     runs-on: ubuntu-latest
@@ -45,7 +48,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-go-lint-
       - name: Run linters with golangci-lint
-        run: go tool golangci-lint run
+        run: mise run lint
 
   generate:
     runs-on: ubuntu-latest
@@ -63,12 +66,8 @@ jobs:
           key: ${{ runner.os }}-go-generate-${{ steps.mise.outputs.go }}-${{ hashFiles('go.sum') }}
           restore-keys: |
             ${{ runner.os }}-go-generate-
-      - name: Check generated Go code with sqlc
-        run: go tool sqlc diff
-      - name: Check generated Go code with templ
-        run: |
-          go tool templ generate
-          test -z "$(git status --porcelain)"
+      - name: Check generated Go code with templ and sqlc
+        run: mise run gen-check
 
   format:
     runs-on: ubuntu-latest
@@ -86,9 +85,7 @@ jobs:
             ${{ runner.os }}-go-format-
       - name: Install Node dependencies with npm
         run: npm ci
-      - name: Check formatting with templ
-        run: go tool templ fmt -fail -prettier-required .
-      - name: Check formatting with Prettier
+      - name: Check formatting with Prettier and templ
         run: mise run fmt-check
 
   migrations:
