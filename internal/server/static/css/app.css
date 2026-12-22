@@ -195,13 +195,17 @@
     font-family: "DM Sans", system-ui, sans-serif;
   }
 
+  /* The minmax column cannot grow wider than the window, so wide content, such as a chart, scrolls inside its own box.
+     A word that is longer than its line breaks. */
   body {
     display: grid;
     grid-template-rows: auto 1fr auto;
+    grid-template-columns: minmax(0, 1fr);
     min-height: 100dvh;
     background: var(--color-bg);
     color: var(--color-text);
     line-height: 1.5;
+    overflow-wrap: break-word;
   }
 
   h1,
@@ -254,6 +258,13 @@
     max-width: var(--width-page);
     margin-inline: auto;
     padding: 1.5rem;
+  }
+
+  /* On a phone, less padding at the sides leaves more width for the content. */
+  @media (max-width: 40rem) {
+    .page {
+      padding-inline: 1rem;
+    }
   }
 
   .menu-bar {
@@ -561,8 +572,11 @@
   }
 
   /* A text input, a select or a textarea. The minimum height gives a select the height of a button. The control resets
-     the text style that it inherits from its field. */
+     the text style that it inherits from its field. A select is as wide as its longest option. The inline sizes let the
+     select and its field shrink to the width of the form. */
   .input {
+    min-inline-size: 0;
+    max-inline-size: 100%;
     min-block-size: var(--control-block-size);
     padding: 0.375rem 0.5rem;
     border: 1px solid var(--color-border-strong);
@@ -1215,10 +1229,11 @@
   }
 
   /* A fact list is a definition list in two columns: the terms as wide as the longest term, and the values. Each item
-     is a subgrid row, so its term and value line up with the other items. */
+     is a subgrid row, so its term and value line up with the other items. The minmax column cannot grow wider than the
+     list, so a long value wraps. */
   .fact-list {
     display: grid;
-    grid-template-columns: max-content 1fr;
+    grid-template-columns: max-content minmax(0, 1fr);
     gap: 0.25rem 1rem;
   }
 
@@ -1230,6 +1245,14 @@
 
   .fact-list--small {
     font-size: var(--font-size-small);
+  }
+
+  /* On a narrow screen, a stacked list has one column, so each term is above its value. Use it for a list with long
+     terms, such as the release dates inside the fact list of a game. */
+  @media (max-width: 60rem) {
+    .fact-list--stacked {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 
   /* A comma list shows its items in a row that wraps, with a comma after each item except the last. The comma has
@@ -1646,9 +1669,11 @@
     color: var(--color-text-muted);
   }
 
-  /* The heading, the description and the link back to the lists form one block with a small gap. */
+  /* The heading, the description and the link back to the lists form one block with a small gap. The minmax column
+     cannot grow wider than the page, so a long word in the name breaks. */
   .game-list__header {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.5rem;
   }
 
@@ -1721,17 +1746,18 @@
   /* === Game page ===
      The header of a game, the details form, the copies, the playthroughs and the lists that hold the game. */
 
-  /* The cover column has the width of t_cover_big (264px). On a narrow screen, the text moves below the cover. */
+  /* The cover column has the width of t_cover_big (264px). On a narrow screen, the text moves below the cover. The
+     minmax column cannot grow wider than the page, so a long word in the title breaks. */
   .game-info {
     display: grid;
-    grid-template-columns: 16.5rem 1fr;
+    grid-template-columns: 16.5rem minmax(0, 1fr);
     gap: 1.5rem 2rem;
     align-items: start;
   }
 
   @media (max-width: 40rem) {
     .game-info {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
 
     .game-info__cover {
@@ -1985,6 +2011,12 @@
     padding: 0.5rem 0.75rem;
   }
 
+  /* A list name without spaces breaks inside its row. Unlike break-word, anywhere also lets the row shrink below the
+     longest word. */
+  .game-list-links__name {
+    overflow-wrap: anywhere;
+  }
+
   .game-list-links__remove {
     margin-inline-start: auto;
   }
@@ -2094,7 +2126,6 @@
      scroll. The open list of options still shows the full names. */
   .search-result__panel .input {
     inline-size: 100%;
-    min-inline-size: 0;
   }
 
   .search-count {
@@ -2137,8 +2168,10 @@
     gap: 0.75rem;
   }
 
+  /* A long username breaks inside the card. */
   .admin-user__name {
     font-weight: 600;
+    overflow-wrap: anywhere;
   }
 
   .admin-user__role {
