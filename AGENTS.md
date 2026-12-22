@@ -28,6 +28,7 @@ Never run a server that keeps running. Never run `git stash` or other commands t
 - Name pages after their content, not their URL (`handleLibrary`, `libraryView`). Name template data structs `<name>Page`.
 - Start every templ component name with its feature (`libraryEntry`, `gameInfo`).
 - Wrap errors with `%w` and return them. Log only at the boundaries (`main` and handlers). Use `log/slog`, injected and not global.
+- Run a write with more than one query through `Store.inTx`. Use only its `q` inside, never `s.queries`.
 - Handlers validate cheap local input first. They answer 400 for bad input, 404 for unknown IDs and 500 for failures of the application. A successful POST redirects with 303. Every error branch returns. Write the error message in the handler and never use `err.Error()` as the response.
 - Answer errors with `renderError` (400 and 404) or `renderServerError` (500), not with `http.Error`. Both render the error page in the page layout.
 - Use the IGDB ID at the boundary (URLs and forms). Use the internal ID after the game is looked up.
