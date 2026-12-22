@@ -463,10 +463,11 @@
     align-self: flex-end;
   }
 
-  /* Two columns side by side that wrap to one column. A column is at least 32rem, the minimum width of a chart. */
+  /* Two columns that wrap to one column. A column is at least 35rem: the minimum width of a chart plus the padding and
+     the border of its card. A section without a partner keeps the width of one column. */
   .column-pair {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 32rem), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 35rem), 1fr));
     gap: 2rem;
   }
 
@@ -1155,6 +1156,11 @@
     gap: 1rem;
   }
 
+  /* Narrower tiles, so three tiles fit in one column of a column pair. */
+  .stat-list--compact {
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  }
+
   /* A stat is one number with its label below, in a card. */
   .stat {
     display: flex;
@@ -1241,6 +1247,11 @@
   /* === Charts ===
      SVG charts with CSS tooltips, and the chart legend. Go computes the coordinates in viewBox units. */
 
+  /* A chart card is a page section in a card, with a chart. */
+  .chart-card {
+    padding: 1.25rem;
+  }
+
   /* The chart scrolls sideways on a narrow screen, so its labels stay readable. */
   .chart {
     overflow-x: auto;
@@ -1279,11 +1290,11 @@
     font-size: 12px;
   }
 
-  /* A wide chart, such as the timeline, has an 800-unit viewBox. The bounds keep a 13-unit label between about 10px
-     and 17px. */
+  /* A wide chart, such as the timeline, has an 800-unit viewBox and fills its section. A 13-unit label is between
+     about 10px and 19px. */
   .chart__svg--wide {
     min-inline-size: 40rem;
-    max-inline-size: 64rem;
+    max-inline-size: none;
   }
 
   .chart__grid {
