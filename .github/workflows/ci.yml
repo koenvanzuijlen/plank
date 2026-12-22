@@ -16,18 +16,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: jdx/mise-action@v5
-        id: mise
+      - uses: ./.github/actions/setup
         with:
-          install_args: go
-      - uses: actions/cache@v6
-        with:
-          path: |
-            ~/.cache/go-build
-            ~/go/pkg/mod
-          key: ${{ runner.os }}-go-test-${{ steps.mise.outputs.go }}-${{ hashFiles('go.sum') }}
-          restore-keys: |
-            ${{ runner.os }}-go-test-
+          cache-name: test
+          install-args: go
       - name: Run all tests with the race detector
         run: mise run test
 
@@ -35,18 +27,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: jdx/mise-action@v5
-        id: mise
+      - uses: ./.github/actions/setup
         with:
-          install_args: go
-      - uses: actions/cache@v6
-        with:
-          path: |
-            ~/.cache/go-build
-            ~/go/pkg/mod
-          key: ${{ runner.os }}-go-lint-${{ steps.mise.outputs.go }}-${{ hashFiles('go.sum') }}
-          restore-keys: |
-            ${{ runner.os }}-go-lint-
+          cache-name: lint
+          install-args: go
       - name: Run linters with golangci-lint
         run: mise run lint
 
@@ -54,18 +38,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: jdx/mise-action@v5
-        id: mise
+      - uses: ./.github/actions/setup
         with:
-          install_args: go
-      - uses: actions/cache@v6
-        with:
-          path: |
-            ~/.cache/go-build
-            ~/go/pkg/mod
-          key: ${{ runner.os }}-go-generate-${{ steps.mise.outputs.go }}-${{ hashFiles('go.sum') }}
-          restore-keys: |
-            ${{ runner.os }}-go-generate-
+          cache-name: generate
+          install-args: go
       - name: Check generated Go code with templ and sqlc
         run: mise run gen-check
 
@@ -73,16 +49,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: jdx/mise-action@v5
-        id: mise
-      - uses: actions/cache@v6
+      - uses: ./.github/actions/setup
         with:
-          path: |
-            ~/.cache/go-build
-            ~/go/pkg/mod
-          key: ${{ runner.os }}-go-format-${{ steps.mise.outputs.go }}-${{ hashFiles('go.sum') }}
-          restore-keys: |
-            ${{ runner.os }}-go-format-
+          cache-name: format
       - name: Install Node dependencies with npm
         run: npm ci
       - name: Check formatting with Prettier and templ
