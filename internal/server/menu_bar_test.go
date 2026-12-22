@@ -30,6 +30,7 @@ func TestMenuBar(t *testing.T) {
 			t.Fatalf("GET /library status = %d, want %d", w.Code, http.StatusOK)
 		}
 		assertBodyContains(t, w, `popovertarget="account-menu"`)
+		assertBodyContains(t, w, `aria-label="Account: anna"`)
 		assertBodyNotContains(t, w, `href="/admin/users"`)
 	})
 

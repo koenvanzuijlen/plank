@@ -279,6 +279,11 @@
     padding: 0.5rem 1.5rem;
   }
 
+  /* The search box shrinks when a long username leaves too little space in the row. */
+  .menu-bar__search {
+    min-inline-size: 0;
+  }
+
   .menu-bar__brand {
     display: inline-flex;
     color: var(--color-accent);
@@ -336,6 +341,48 @@
 
   .menu-bar__account-toggle > .icon {
     font-size: 1.25rem;
+  }
+
+  /* A long username ends with an ellipsis. */
+  .menu-bar__username {
+    max-inline-size: 8rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Below 60rem, the bar has two rows: the logo and the search box, then the links and the account menu. The basis of
+     the search box leaves room for the logo, but not for the first link, so the links always start the second row. */
+  @media (max-width: 60rem) {
+    .menu-bar__list {
+      flex-wrap: wrap;
+      row-gap: 0.5rem;
+    }
+
+    .menu-bar__search {
+      flex: 1 1 calc(100% - 12rem);
+    }
+  }
+
+  /* On a phone, the gaps are smaller and the account button shows only its icon. The basis of the search box is larger,
+     because the round logo is narrower than the wordmark. */
+  @media (max-width: 40rem) {
+    .menu-bar__list {
+      column-gap: 0.75rem;
+      padding-inline: 1rem;
+    }
+
+    .menu-bar__search {
+      flex-basis: calc(100% - 5rem);
+    }
+
+    .menu-bar__account-toggle {
+      padding-inline: 0.375rem;
+    }
+
+    .menu-bar__username {
+      display: none;
+    }
   }
 
   /* The popover opens below the button, aligned to its right edge. A browser without anchor positioning shows it in
@@ -721,7 +768,9 @@
     outline-offset: var(--focus-offset);
   }
 
+  /* The input grows with the form, which fills its row on a narrow screen. */
   .search-form__input {
+    flex-grow: 1;
     width: 16rem;
     min-width: 0;
     padding: 0.5rem 0.75rem;
