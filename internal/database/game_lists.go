@@ -187,39 +187,31 @@ func (s *Store) AddToGameList(
 	game CatalogGame,
 	addedAt time.Time,
 ) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin tx: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	q := dbgen.New(tx)
-
-	_, err = q.GetGameList(ctx, dbgen.GetGameListParams{ID: listID, UserID: userID})
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return ErrGameListNotFound
+	return s.inTx(ctx, func(q *dbgen.Queries) error {
+		_, err := q.GetGameList(ctx, dbgen.GetGameListParams{ID: listID, UserID: userID})
+		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return ErrGameListNotFound
+			}
+			return fmt.Errorf("get game list: %w", err)
 		}
-		return fmt.Errorf("get game list: %w", err)
-	}
 
-	storedGame, err := saveCatalogGame(ctx, q, game)
-	if err != nil {
-		return fmt.Errorf("save game: %w", err)
-	}
+		storedGame, err := saveCatalogGame(ctx, q, game)
+		if err != nil {
+			return fmt.Errorf("save game: %w", err)
+		}
 
-	err = q.CreateGameListItem(ctx, dbgen.CreateGameListItemParams{
-		GameListID: listID,
-		GameID:     storedGame.ID,
-		AddedAt:    addedAt,
+		err = q.CreateGameListItem(ctx, dbgen.CreateGameListItemParams{
+			GameListID: listID,
+			GameID:     storedGame.ID,
+			AddedAt:    addedAt,
+		})
+		if err != nil {
+			return fmt.Errorf("create game list item: %w", err)
+		}
+
+		return nil
 	})
-	if err != nil {
-		return fmt.Errorf("create game list item: %w", err)
-	}
-
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit tx: %w", err)
-	}
-	return nil
 }
 
 // RemoveFromGameList removes the games with igdbIDs from the list of the user with the ID listID. Games that are not
