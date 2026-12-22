@@ -6,6 +6,15 @@ node = "26.13.0"
 _.file = ".env"
 _.path = ["{{config_root}}/node_modules/.bin"]
 
+[tasks.check]
+description = "Run all checks: generated code, format, lint and tests"
+run = [
+	"mise run gen-check",
+	"mise run fmt-check",
+	"mise run lint",
+	"mise run test",
+]
+
 [tasks.build]
 description = "Build the binary"
 run = "go build -o plank ./cmd/plank"
@@ -31,12 +40,12 @@ run = [
 ]
 
 [tasks.fmt]
-description = "Format files with Prettier"
-run = "prettier --write ."
+description = "Format all files with Prettier and templ"
+run = ["prettier --write .", "go tool templ fmt -prettier-required ."]
 
 [tasks.fmt-check]
-description = "Check formatting with Prettier"
-run = "prettier --check ."
+description = "Check the format of all files with Prettier and templ"
+run = ["prettier --check .", "go tool templ fmt -fail -prettier-required ."]
 
 [tasks.lint]
 description = "Run linters with golangci-lint"
@@ -45,10 +54,6 @@ run = "go tool golangci-lint run"
 [tasks.gen-templ]
 description = "Generate Go code from templ files with templ"
 run = "go tool templ generate"
-
-[tasks.templ-fmt]
-description = "Format templ files with templ"
-run = "go tool templ fmt -prettier-required ."
 
 [tasks.vulncheck]
 description = "Check for known vulnerabilities with govulncheck"
@@ -68,6 +73,14 @@ while read -r name || [ -n "$name" ]; do
 done < icons.txt
 cp "{{config_root}}/node_modules/lucide-static/LICENSE" LICENSE.txt
 '''
+
+[tasks.gen]
+description = "Generate all Go code with templ and sqlc"
+run = ["mise run gen-templ", "mise run gen-sql"]
+
+[tasks.gen-check]
+description = "Check that the generated Go code is current with templ and sqlc"
+run = ["go tool templ generate -check", "go tool sqlc diff"]
 
 [tasks.migrate-status]
 description = "Show the migration status with goose"

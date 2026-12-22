@@ -9,22 +9,17 @@ on:
 permissions:
   contents: read
 
+env:
+  MISE_TASK_RUN_AUTO_INSTALL: "false"
+
 jobs:
   vulncheck:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: jdx/mise-action@v5
-        id: mise
+      - uses: ./.github/actions/setup
         with:
-          install_args: go
-      - uses: actions/cache@v6
-        with:
-          path: |
-            ~/.cache/go-build
-            ~/go/pkg/mod
-          key: ${{ runner.os }}-go-vulncheck-${{ steps.mise.outputs.go }}-${{ hashFiles('go.sum') }}
-          restore-keys: |
-            ${{ runner.os }}-go-vulncheck-
+          cache-name: vulncheck
+          install-args: go
       - name: Check for known vulnerabilities with govulncheck
-        run: go tool govulncheck ./...
+        run: mise run vulncheck

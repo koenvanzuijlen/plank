@@ -8,87 +8,53 @@ on:
 permissions:
   contents: read
 
+env:
+  MISE_TASK_RUN_AUTO_INSTALL: "false"
+
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: jdx/mise-action@v5
-        id: mise
+      - uses: ./.github/actions/setup
         with:
-          install_args: go
-      - uses: actions/cache@v6
-        with:
-          path: |
-            ~/.cache/go-build
-            ~/go/pkg/mod
-          key: ${{ runner.os }}-go-test-${{ steps.mise.outputs.go }}-${{ hashFiles('go.sum') }}
-          restore-keys: |
-            ${{ runner.os }}-go-test-
+          cache-name: test
+          install-args: go
       - name: Run all tests with the race detector
-        run: go test -race ./...
+        run: mise run test
 
   lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: jdx/mise-action@v5
-        id: mise
+      - uses: ./.github/actions/setup
         with:
-          install_args: go
-      - uses: actions/cache@v6
-        with:
-          path: |
-            ~/.cache/go-build
-            ~/go/pkg/mod
-          key: ${{ runner.os }}-go-lint-${{ steps.mise.outputs.go }}-${{ hashFiles('go.sum') }}
-          restore-keys: |
-            ${{ runner.os }}-go-lint-
+          cache-name: lint
+          install-args: go
       - name: Run linters with golangci-lint
-        run: go tool golangci-lint run
+        run: mise run lint
 
   generate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: jdx/mise-action@v5
-        id: mise
+      - uses: ./.github/actions/setup
         with:
-          install_args: go
-      - uses: actions/cache@v6
-        with:
-          path: |
-            ~/.cache/go-build
-            ~/go/pkg/mod
-          key: ${{ runner.os }}-go-generate-${{ steps.mise.outputs.go }}-${{ hashFiles('go.sum') }}
-          restore-keys: |
-            ${{ runner.os }}-go-generate-
-      - name: Check generated Go code with sqlc
-        run: go tool sqlc diff
-      - name: Check generated Go code with templ
-        run: |
-          go tool templ generate
-          test -z "$(git status --porcelain)"
+          cache-name: generate
+          install-args: go
+      - name: Check generated Go code with templ and sqlc
+        run: mise run gen-check
 
   format:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: jdx/mise-action@v5
-        id: mise
-      - uses: actions/cache@v6
+      - uses: ./.github/actions/setup
         with:
-          path: |
-            ~/.cache/go-build
-            ~/go/pkg/mod
-          key: ${{ runner.os }}-go-format-${{ steps.mise.outputs.go }}-${{ hashFiles('go.sum') }}
-          restore-keys: |
-            ${{ runner.os }}-go-format-
+          cache-name: format
       - name: Install Node dependencies with npm
         run: npm ci
-      - name: Check formatting with templ
-        run: go tool templ fmt -fail -prettier-required .
-      - name: Check formatting with Prettier
+      - name: Check formatting with Prettier and templ
         run: mise run fmt-check
 
   migrations:

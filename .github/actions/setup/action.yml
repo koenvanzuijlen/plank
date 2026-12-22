@@ -1,0 +1,24 @@
+name: "Setup"
+description: "Install the tools with mise and restore the Go caches"
+inputs:
+  cache-name:
+    description: "Name of the job, part of the cache key"
+    required: true
+  install-args:
+    description: "Tools that mise installs. An empty value installs all tools."
+    default: ""
+runs:
+  using: "composite"
+  steps:
+    - uses: jdx/mise-action@v5
+      id: mise
+      with:
+        install_args: ${{ inputs.install-args }}
+    - uses: actions/cache@v6
+      with:
+        path: |
+          ~/.cache/go-build
+          ~/go/pkg/mod
+        key: ${{ runner.os }}-go-${{ inputs.cache-name }}-${{ steps.mise.outputs.go }}-${{ hashFiles('go.sum') }}
+        restore-keys: |
+          ${{ runner.os }}-go-${{ inputs.cache-name }}-

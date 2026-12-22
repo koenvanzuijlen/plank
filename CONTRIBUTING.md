@@ -27,21 +27,23 @@ docker build --build-arg VERSION=1.2.3 -t plank .
 
 | Task                      | What it does                                                      |
 | ------------------------- | ----------------------------------------------------------------- |
+| `mise run check`          | Runs all checks: generated code, format, lint and tests.          |
 | `mise run test`           | Runs all tests with the race detector.                            |
 | `mise run lint`           | Runs golangci-lint.                                               |
 | `mise run vulncheck`      | Checks for known vulnerabilities with govulncheck.                |
+| `mise run gen`            | Generates all Go code: the templ components and the queries.      |
+| `mise run gen-check`      | Checks that the generated Go code is current.                     |
 | `mise run gen-sql`        | Generates the query code in `dbgen` with sqlc.                    |
 | `mise run gen-templ`      | Generates the Go code of the templ components.                    |
 | `mise run gen-icons`      | Copies the Lucide icons in `icons.txt`.                           |
-| `mise run templ-fmt`      | Formats the templ files. Requires Prettier.                       |
-| `mise run fmt`            | Formats CSS, Markdown, YAML, JSON and SQL with Prettier.          |
-| `mise run fmt-check`      | Checks the formatting of these files with Prettier.               |
+| `mise run fmt`            | Formats all files with Prettier and templ.                        |
+| `mise run fmt-check`      | Checks the format of all files with Prettier and templ.           |
 | `mise run build`          | Builds the binary `plank` in the repository folder.               |
 | `mise run migrate-new`    | Creates a new migration.                                          |
 | `mise run migrate-status` | Shows which migrations ran on `plank.db` (or `DATABASE_PATH`).    |
 | `mise run migrate-down`   | Rolls back the last migration on `plank.db` (or `DATABASE_PATH`). |
 
-CI runs the tests, lint, `templ generate`, `templ fmt`, `sqlc diff`, Prettier and govulncheck on every pull request. Run them before you push.
+CI runs these checks and govulncheck on every pull request. Run `mise run check` before you push.
 
 ## Pull requests
 
