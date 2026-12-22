@@ -28,47 +28,45 @@ func (s *Store) StartPlaythrough(
 	name *string,
 	startedAt time.Time,
 ) (dbgen.Playthrough, error) {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return dbgen.Playthrough{}, fmt.Errorf("begin tx: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	q := dbgen.New(tx)
+	var playthrough dbgen.Playthrough
+	err := s.inTx(ctx, func(q *dbgen.Queries) error {
+		userGame, err := getLibraryUserGame(ctx, q, userID, igdbID)
+		if err != nil {
+			return fmt.Errorf("get library user game: %w", err)
+		}
 
-	userGame, err := getLibraryUserGame(ctx, q, userID, igdbID)
-	if err != nil {
-		return dbgen.Playthrough{}, fmt.Errorf("get library user game: %w", err)
-	}
+		platformID, err := platformIDFor(ctx, q, platformIGDBID)
+		if err != nil {
+			return fmt.Errorf("resolve platform: %w", err)
+		}
 
-	platformID, err := platformIDFor(ctx, q, platformIGDBID)
-	if err != nil {
-		return dbgen.Playthrough{}, fmt.Errorf("resolve platform: %w", err)
-	}
-
-	startedAtDate := dateOf(startedAt)
-	playthrough, err := q.CreatePlaythrough(ctx, dbgen.CreatePlaythroughParams{
-		UserGameID: userGame.ID,
-		PlatformID: platformID,
-		Name:       name,
-		StartedAt:  &startedAtDate,
-	})
-	if err != nil {
-		return dbgen.Playthrough{}, fmt.Errorf("create playthrough: %w", err)
-	}
-
-	if gameStatusFrom(userGame.Status).notStarted() {
-		err = q.UpdateUserGameStatus(ctx, dbgen.UpdateUserGameStatusParams{
-			ID:     userGame.ID,
-			Status: GameStatusPlaying.StringPtr(),
+		startedAtDate := dateOf(startedAt)
+		playthrough, err = q.CreatePlaythrough(ctx, dbgen.CreatePlaythroughParams{
+			UserGameID: userGame.ID,
+			PlatformID: platformID,
+			Name:       name,
+			StartedAt:  &startedAtDate,
 		})
 		if err != nil {
-			return dbgen.Playthrough{}, fmt.Errorf("update user game status: %w", err)
+			return fmt.Errorf("create playthrough: %w", err)
 		}
+
+		if gameStatusFrom(userGame.Status).notStarted() {
+			err = q.UpdateUserGameStatus(ctx, dbgen.UpdateUserGameStatusParams{
+				ID:     userGame.ID,
+				Status: GameStatusPlaying.StringPtr(),
+			})
+			if err != nil {
+				return fmt.Errorf("update user game status: %w", err)
+			}
+		}
+
+		return nil
+	})
+	if err != nil {
+		return dbgen.Playthrough{}, err
 	}
 
-	if err := tx.Commit(); err != nil {
-		return dbgen.Playthrough{}, fmt.Errorf("commit tx: %w", err)
-	}
 	return playthrough, nil
 }
 
@@ -88,63 +86,49 @@ func (s *Store) SetPlaythroughOutcome(
 		return ErrInvalidPlaythroughOutcome
 	}
 
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin tx: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	q := dbgen.New(tx)
-
-	userGame, err := getLibraryUserGame(ctx, q, userID, igdbID)
-	if err != nil {
-		return fmt.Errorf("get library user game: %w", err)
-	}
-
-	playthrough, err := q.GetPlaythrough(ctx, dbgen.GetPlaythroughParams{
-		ID:         playthroughID,
-		UserGameID: userGame.ID,
-	})
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return ErrPlaythroughNotFound
+	return s.inTx(ctx, func(q *dbgen.Queries) error {
+		userGame, err := getLibraryUserGame(ctx, q, userID, igdbID)
+		if err != nil {
+			return fmt.Errorf("get library user game: %w", err)
 		}
-		return fmt.Errorf("get playthrough: %w", err)
-	}
 
-	currentOutcome := PlaythroughOutcome(playthrough.Outcome)
-	if currentOutcome == outcome {
-		return nil
-	}
+		playthrough, err := getPlaythrough(ctx, q, userGame.ID, playthroughID)
+		if err != nil {
+			return fmt.Errorf("find playthrough: %w", err)
+		}
 
-	err = q.UpdatePlaythroughOutcome(ctx, dbgen.UpdatePlaythroughOutcomeParams{
-		ID:         playthroughID,
-		Outcome:    string(outcome),
-		FinishedAt: finishedAtFor(currentOutcome, outcome, playthrough.FinishedAt, dateOf(changedAt)),
-	})
-	if err != nil {
-		return fmt.Errorf("update playthrough outcome: %w", err)
-	}
+		currentOutcome := PlaythroughOutcome(playthrough.Outcome)
+		if currentOutcome == outcome {
+			return nil
+		}
 
-	otherPlaying, err := q.CountPlayingPlaythroughs(ctx, userGame.ID)
-	if err != nil {
-		return fmt.Errorf("count playthroughs: %w", err)
-	}
-
-	nextStatus, ok := statusAfterOutcomeChange(currentOutcome, outcome, gameStatusFrom(userGame.Status), otherPlaying)
-	if ok {
-		err = q.UpdateUserGameStatus(ctx, dbgen.UpdateUserGameStatusParams{
-			ID:     userGame.ID,
-			Status: nextStatus.StringPtr(),
+		err = q.UpdatePlaythroughOutcome(ctx, dbgen.UpdatePlaythroughOutcomeParams{
+			ID:         playthroughID,
+			Outcome:    string(outcome),
+			FinishedAt: finishedAtFor(currentOutcome, outcome, playthrough.FinishedAt, dateOf(changedAt)),
 		})
 		if err != nil {
-			return fmt.Errorf("update user game status: %w", err)
+			return fmt.Errorf("update playthrough outcome: %w", err)
 		}
-	}
 
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit tx: %w", err)
-	}
-	return nil
+		otherPlaying, err := q.CountPlayingPlaythroughs(ctx, userGame.ID)
+		if err != nil {
+			return fmt.Errorf("count playthroughs: %w", err)
+		}
+
+		nextStatus, ok := statusAfterOutcomeChange(currentOutcome, outcome, gameStatusFrom(userGame.Status), otherPlaying)
+		if ok {
+			err = q.UpdateUserGameStatus(ctx, dbgen.UpdateUserGameStatusParams{
+				ID:     userGame.ID,
+				Status: nextStatus.StringPtr(),
+			})
+			if err != nil {
+				return fmt.Errorf("update user game status: %w", err)
+			}
+		}
+
+		return nil
+	})
 }
 
 // PlaythroughDetails are the fields of a playthrough that UpdatePlaythroughDetails overwrites. A nil field is cleared.
@@ -160,55 +144,41 @@ type PlaythroughDetails struct {
 // doesn't belong to it, ErrInvalidPlaythroughDates if the dates don't fit its outcome, or ErrPlatformNotFound if the
 // platform isn't in the catalog.
 func (s *Store) UpdatePlaythroughDetails(ctx context.Context, userID, igdbID, playthroughID int64, details PlaythroughDetails) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin tx: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	q := dbgen.New(tx)
-
-	userGame, err := getLibraryUserGame(ctx, q, userID, igdbID)
-	if err != nil {
-		return fmt.Errorf("get library user game: %w", err)
-	}
-
-	playthrough, err := q.GetPlaythrough(ctx, dbgen.GetPlaythroughParams{
-		ID:         playthroughID,
-		UserGameID: userGame.ID,
-	})
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return ErrPlaythroughNotFound
+	return s.inTx(ctx, func(q *dbgen.Queries) error {
+		userGame, err := getLibraryUserGame(ctx, q, userID, igdbID)
+		if err != nil {
+			return fmt.Errorf("get library user game: %w", err)
 		}
-		return fmt.Errorf("get playthrough: %w", err)
-	}
 
-	startedAtDate := optionalDateOf(details.StartedAt)
-	finishedAtDate := optionalDateOf(details.FinishedAt)
-	if !validPlaythroughDates(PlaythroughOutcome(playthrough.Outcome), startedAtDate, finishedAtDate) {
-		return ErrInvalidPlaythroughDates
-	}
+		playthrough, err := getPlaythrough(ctx, q, userGame.ID, playthroughID)
+		if err != nil {
+			return fmt.Errorf("find playthrough: %w", err)
+		}
 
-	platformID, err := platformIDFor(ctx, q, details.PlatformIGDBID)
-	if err != nil {
-		return fmt.Errorf("resolve platform: %w", err)
-	}
+		startedAtDate := optionalDateOf(details.StartedAt)
+		finishedAtDate := optionalDateOf(details.FinishedAt)
+		if !validPlaythroughDates(PlaythroughOutcome(playthrough.Outcome), startedAtDate, finishedAtDate) {
+			return ErrInvalidPlaythroughDates
+		}
 
-	err = q.UpdatePlaythroughDetails(ctx, dbgen.UpdatePlaythroughDetailsParams{
-		ID:         playthroughID,
-		Name:       details.Name,
-		PlatformID: platformID,
-		StartedAt:  startedAtDate,
-		FinishedAt: finishedAtDate,
+		platformID, err := platformIDFor(ctx, q, details.PlatformIGDBID)
+		if err != nil {
+			return fmt.Errorf("resolve platform: %w", err)
+		}
+
+		err = q.UpdatePlaythroughDetails(ctx, dbgen.UpdatePlaythroughDetailsParams{
+			ID:         playthroughID,
+			Name:       details.Name,
+			PlatformID: platformID,
+			StartedAt:  startedAtDate,
+			FinishedAt: finishedAtDate,
+		})
+		if err != nil {
+			return fmt.Errorf("update playthrough: %w", err)
+		}
+
+		return nil
 	})
-	if err != nil {
-		return fmt.Errorf("update playthrough: %w", err)
-	}
-
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit tx: %w", err)
-	}
-	return nil
 }
 
 // DeletePlaythrough deletes a playthrough of a library game. The game status is not changed. Returns
@@ -237,6 +207,22 @@ func (s *Store) DeletePlaythrough(
 	}
 
 	return nil
+}
+
+// getPlaythrough retrieves the playthrough with the ID playthroughID of the library entry with the ID userGameID.
+// Returns ErrPlaythroughNotFound if the playthrough does not exist or belongs to another entry.
+func getPlaythrough(ctx context.Context, q *dbgen.Queries, userGameID, playthroughID int64) (dbgen.Playthrough, error) {
+	playthrough, err := q.GetPlaythrough(ctx, dbgen.GetPlaythroughParams{
+		ID:         playthroughID,
+		UserGameID: userGameID,
+	})
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return dbgen.Playthrough{}, ErrPlaythroughNotFound
+		}
+		return dbgen.Playthrough{}, fmt.Errorf("get playthrough: %w", err)
+	}
+	return playthrough, nil
 }
 
 // dateOf returns the calendar date of t in its own location, as midnight UTC

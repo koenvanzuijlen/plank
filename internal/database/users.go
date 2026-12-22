@@ -101,49 +101,54 @@ func userFrom(row dbgen.User) User {
 
 // SetupNeeded reports whether no admin exists yet. Until an admin exists, the setup page creates the first admin.
 func (s *Store) SetupNeeded(ctx context.Context) (bool, error) {
-	admincount, err := s.queries.CountUsersWithRole(ctx, string(UserRoleAdmin))
+	exists, err := adminExists(ctx, s.queries)
 	if err != nil {
-		return false, fmt.Errorf("count admins: %w", err)
+		return false, fmt.Errorf("check for admin: %w", err)
 	}
-	return admincount == 0, nil
+	return !exists, nil
 }
 
 // CompleteSetup turns the seeded user into the first admin, with username and passwordHash.
 // The library and the wishlist of the seeded user stay with the admin.
 // Returns ErrSetupDone if an admin already exists.
 func (s *Store) CompleteSetup(ctx context.Context, username, passwordHash string) (User, error) {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return User{}, fmt.Errorf("begin tx: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	q := dbgen.New(tx)
+	err := s.inTx(ctx, func(q *dbgen.Queries) error {
+		exists, err := adminExists(ctx, q)
+		if err != nil {
+			return fmt.Errorf("check for admin: %w", err)
+		}
+		if exists {
+			return ErrSetupDone
+		}
 
-	admincount, err := q.CountUsersWithRole(ctx, string(UserRoleAdmin))
-	if err != nil {
-		return User{}, fmt.Errorf("count admins: %w", err)
-	}
-	if admincount > 0 {
-		return User{}, ErrSetupDone
-	}
-
-	rows, err := q.UpdateUserForSetup(ctx, dbgen.UpdateUserForSetupParams{
-		ID:           setupUserID,
-		Username:     username,
-		PasswordHash: passwordHash,
-		Role:         string(UserRoleAdmin),
+		rows, err := q.UpdateUserForSetup(ctx, dbgen.UpdateUserForSetupParams{
+			ID:           setupUserID,
+			Username:     username,
+			PasswordHash: passwordHash,
+			Role:         string(UserRoleAdmin),
+		})
+		if err != nil {
+			return fmt.Errorf("update user for setup: %w", err)
+		}
+		if rows == 0 {
+			return fmt.Errorf("seeded user %d not found", setupUserID)
+		}
+		return nil
 	})
 	if err != nil {
-		return User{}, fmt.Errorf("update user for setup: %w", err)
-	}
-	if rows == 0 {
-		return User{}, fmt.Errorf("seeded user %d not found", setupUserID)
+		return User{}, err
 	}
 
-	if err := tx.Commit(); err != nil {
-		return User{}, fmt.Errorf("commit tx: %w", err)
-	}
 	return User{ID: setupUserID, Username: username, Role: UserRoleAdmin}, nil
+}
+
+// adminExists reports whether at least one user has the admin role.
+func adminExists(ctx context.Context, q *dbgen.Queries) (bool, error) {
+	count, err := q.CountUsersWithRole(ctx, string(UserRoleAdmin))
+	if err != nil {
+		return false, fmt.Errorf("count admins: %w", err)
+	}
+	return count > 0, nil
 }
 
 // ListUsers returns all users, sorted by username.
@@ -227,36 +232,28 @@ func (s *Store) PasswordHash(ctx context.Context, userID int64) (string, error) 
 // session with keepTokenHash. An empty keepTokenHash deletes all sessions of the user.
 // Returns ErrUserNotFound if the user does not exist.
 func (s *Store) ChangePassword(ctx context.Context, userID int64, passwordHash, keepTokenHash string) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin tx: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	q := dbgen.New(tx)
+	return s.inTx(ctx, func(q *dbgen.Queries) error {
+		rows, err := q.UpdatePasswordHash(ctx, dbgen.UpdatePasswordHashParams{
+			ID:           userID,
+			PasswordHash: passwordHash,
+		})
+		if err != nil {
+			return fmt.Errorf("update password hash: %w", err)
+		}
+		if rows == 0 {
+			return ErrUserNotFound
+		}
 
-	rows, err := q.UpdatePasswordHash(ctx, dbgen.UpdatePasswordHashParams{
-		ID:           userID,
-		PasswordHash: passwordHash,
+		err = q.DeleteOtherSessions(ctx, dbgen.DeleteOtherSessionsParams{
+			UserID:        userID,
+			KeepTokenHash: keepTokenHash,
+		})
+		if err != nil {
+			return fmt.Errorf("delete other sessions: %w", err)
+		}
+
+		return nil
 	})
-	if err != nil {
-		return fmt.Errorf("update password hash: %w", err)
-	}
-	if rows == 0 {
-		return ErrUserNotFound
-	}
-
-	err = q.DeleteOtherSessions(ctx, dbgen.DeleteOtherSessionsParams{
-		UserID:        userID,
-		KeepTokenHash: keepTokenHash,
-	})
-	if err != nil {
-		return fmt.Errorf("delete other sessions: %w", err)
-	}
-
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit tx: %w", err)
-	}
-	return nil
 }
 
 // SetUserRole changes the role of the user. The current role counts as success.
@@ -320,28 +317,20 @@ func (s *Store) SetUserTheme(ctx context.Context, userID int64, theme Theme) err
 // playthroughs and the sessions of the user. The catalog games and platforms stay. Returns ErrUserNotFound if the
 // user does not exist.
 func (s *Store) DeleteUser(ctx context.Context, userID int64) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin tx: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	q := dbgen.New(tx)
+	return s.inTx(ctx, func(q *dbgen.Queries) error {
+		err := q.DeleteUserGamesForUser(ctx, userID)
+		if err != nil {
+			return fmt.Errorf("delete user games: %w", err)
+		}
 
-	err = q.DeleteUserGamesForUser(ctx, userID)
-	if err != nil {
-		return fmt.Errorf("delete user games: %w", err)
-	}
+		rows, err := q.DeleteUser(ctx, userID)
+		if err != nil {
+			return fmt.Errorf("delete user: %w", err)
+		}
+		if rows == 0 {
+			return ErrUserNotFound
+		}
 
-	rows, err := q.DeleteUser(ctx, userID)
-	if err != nil {
-		return fmt.Errorf("delete user: %w", err)
-	}
-	if rows == 0 {
-		return ErrUserNotFound
-	}
-
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit tx: %w", err)
-	}
-	return nil
+		return nil
+	})
 }

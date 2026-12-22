@@ -34,31 +34,28 @@ func (s *Store) CreateSession(ctx context.Context, userID int64, tokenHash strin
 	now = now.UTC()
 	expiresAt := now.Add(SessionLifetime)
 
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return time.Time{}, fmt.Errorf("begin tx: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	q := dbgen.New(tx)
+	err := s.inTx(ctx, func(q *dbgen.Queries) error {
+		err := q.DeleteExpiredSessions(ctx, now)
+		if err != nil {
+			return fmt.Errorf("delete expired sessions: %w", err)
+		}
 
-	err = q.DeleteExpiredSessions(ctx, now)
-	if err != nil {
-		return time.Time{}, fmt.Errorf("delete expired sessions: %w", err)
-	}
+		err = q.InsertSession(ctx, dbgen.InsertSessionParams{
+			TokenHash: tokenHash,
+			UserID:    userID,
+			CreatedAt: now,
+			ExpiresAt: expiresAt,
+		})
+		if err != nil {
+			return fmt.Errorf("insert session: %w", err)
+		}
 
-	err = q.InsertSession(ctx, dbgen.InsertSessionParams{
-		TokenHash: tokenHash,
-		UserID:    userID,
-		CreatedAt: now,
-		ExpiresAt: expiresAt,
+		return nil
 	})
 	if err != nil {
-		return time.Time{}, fmt.Errorf("insert session: %w", err)
+		return time.Time{}, err
 	}
 
-	if err := tx.Commit(); err != nil {
-		return time.Time{}, fmt.Errorf("commit tx: %w", err)
-	}
 	return expiresAt, nil
 }
 

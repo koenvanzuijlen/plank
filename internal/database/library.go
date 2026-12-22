@@ -312,50 +312,42 @@ func (s *Store) AddToLibrary(
 	userID int64,
 	addedAt time.Time,
 ) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin tx: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	q := dbgen.New(tx)
-
-	storedGame, err := saveCatalogGame(ctx, q, game)
-	if err != nil {
-		return fmt.Errorf("save game: %w", err)
-	}
-
-	userGame, err := q.UpsertLibraryUserGame(ctx, dbgen.UpsertLibraryUserGameParams{
-		UserID:  userID,
-		GameID:  storedGame.ID,
-		Status:  GameStatusBacklog.StringPtr(),
-		AddedAt: addedAt,
-	})
-	if err != nil {
-		return fmt.Errorf("upsert user game: %w", err)
-	}
-
-	if platform != nil {
-		storedPlatform, err := q.UpsertPlatform(ctx, *platform)
+	return s.inTx(ctx, func(q *dbgen.Queries) error {
+		storedGame, err := saveCatalogGame(ctx, q, game)
 		if err != nil {
-			return fmt.Errorf("upsert platform: %w", err)
+			return fmt.Errorf("save game: %w", err)
 		}
 
-		_, err = q.CreateOwnedCopy(ctx, dbgen.CreateOwnedCopyParams{
-			UserGameID: userGame.ID,
-			PlatformID: storedPlatform.ID,
+		userGame, err := q.UpsertLibraryUserGame(ctx, dbgen.UpsertLibraryUserGameParams{
+			UserID:  userID,
+			GameID:  storedGame.ID,
+			Status:  GameStatusBacklog.StringPtr(),
+			AddedAt: addedAt,
 		})
 		if err != nil {
-			if isUniqueViolation(err) {
-				return ErrAlreadyOwnedOnPlatform
-			}
-			return fmt.Errorf("create owned copy: %w", err)
+			return fmt.Errorf("upsert user game: %w", err)
 		}
-	}
 
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit tx: %w", err)
-	}
-	return nil
+		if platform != nil {
+			storedPlatform, err := q.UpsertPlatform(ctx, *platform)
+			if err != nil {
+				return fmt.Errorf("upsert platform: %w", err)
+			}
+
+			_, err = q.CreateOwnedCopy(ctx, dbgen.CreateOwnedCopyParams{
+				UserGameID: userGame.ID,
+				PlatformID: storedPlatform.ID,
+			})
+			if err != nil {
+				if isUniqueViolation(err) {
+					return ErrAlreadyOwnedOnPlatform
+				}
+				return fmt.Errorf("create owned copy: %w", err)
+			}
+		}
+
+		return nil
+	})
 }
 
 // GameDetails are the fields of a library game that UpdateGameDetails overwrites. A nil field is cleared.
@@ -413,59 +405,48 @@ func (s *Store) EditLibraryGames(
 		return nil
 	}
 
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin tx: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	q := dbgen.New(tx)
-
-	if edit.GameListID != nil {
-		_, err = q.GetGameList(ctx, dbgen.GetGameListParams{ID: *edit.GameListID, UserID: userID})
-		if err != nil {
-			if errors.Is(err, sql.ErrNoRows) {
-				return ErrGameListNotFound
+	return s.inTx(ctx, func(q *dbgen.Queries) error {
+		if edit.GameListID != nil {
+			_, err := getGameList(ctx, q, userID, *edit.GameListID)
+			if err != nil {
+				return fmt.Errorf("check list owner: %w", err)
 			}
-			return fmt.Errorf("get game list: %w", err)
-		}
-	}
-
-	if edit.Status != nil {
-		err = q.UpdateLibraryUserGamesStatus(ctx, dbgen.UpdateLibraryUserGamesStatusParams{
-			UserID:  userID,
-			Status:  edit.Status.StringPtr(),
-			IgdbIds: igdbIDs,
-		})
-		if err != nil {
-			return fmt.Errorf("update library user games status: %w", err)
-		}
-	}
-
-	if edit.GameListID != nil {
-		gameIDs, err := q.ListLibraryUserGamesGameIDs(ctx, dbgen.ListLibraryUserGamesGameIDsParams{
-			UserID:  userID,
-			IgdbIds: igdbIDs,
-		})
-		if err != nil {
-			return fmt.Errorf("list library user games game ids: %w", err)
 		}
 
-		for _, gameID := range gameIDs {
-			err = q.CreateGameListItem(ctx, dbgen.CreateGameListItemParams{
-				GameID:     gameID,
-				GameListID: *edit.GameListID,
-				AddedAt:    addedAt,
+		if edit.Status != nil {
+			err := q.UpdateLibraryUserGamesStatus(ctx, dbgen.UpdateLibraryUserGamesStatusParams{
+				UserID:  userID,
+				Status:  edit.Status.StringPtr(),
+				IgdbIds: igdbIDs,
 			})
 			if err != nil {
-				return fmt.Errorf("create game list item: %w", err)
+				return fmt.Errorf("update library user games status: %w", err)
 			}
 		}
-	}
 
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit tx: %w", err)
-	}
-	return nil
+		if edit.GameListID != nil {
+			gameIDs, err := q.ListLibraryUserGamesGameIDs(ctx, dbgen.ListLibraryUserGamesGameIDsParams{
+				UserID:  userID,
+				IgdbIds: igdbIDs,
+			})
+			if err != nil {
+				return fmt.Errorf("list library user games game ids: %w", err)
+			}
+
+			for _, gameID := range gameIDs {
+				err = q.CreateGameListItem(ctx, dbgen.CreateGameListItemParams{
+					GameID:     gameID,
+					GameListID: *edit.GameListID,
+					AddedAt:    addedAt,
+				})
+				if err != nil {
+					return fmt.Errorf("create game list item: %w", err)
+				}
+			}
+		}
+
+		return nil
+	})
 }
 
 // RemoveUserGame removes a game from the user's library (wishlisted false) or wishlist (wishlisted true). What else
@@ -479,48 +460,40 @@ func (s *Store) EditLibraryGames(
 // nobody uses (DeleteUnusedGames). The game stays in the lists of the user. Returns ErrUserGameNotFound if the game
 // isn't in the given list; nothing is removed then.
 func (s *Store) RemoveUserGame(ctx context.Context, userID, igdbID int64, wishlisted bool) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin tx: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	q := dbgen.New(tx)
-
-	entry, err := q.GetUserGameByIGDBID(ctx, dbgen.GetUserGameByIGDBIDParams{
-		UserID: userID,
-		IgdbID: igdbID,
-	})
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return ErrUserGameNotFound
-		}
-		return fmt.Errorf("get user game by igdb id: %w", err)
-	}
-
-	if entry.UserGame.Wishlisted != wishlisted {
-		return ErrUserGameNotFound
-	}
-
-	if !igdb.GameType(entry.Game.GameType).DLC() {
-		err = q.DeleteLibraryDLCs(ctx, dbgen.DeleteLibraryDLCsParams{
-			UserID:       userID,
-			ParentIgdbID: &igdbID,
-			DlcGameTypes: dlcGameTypes(),
+	return s.inTx(ctx, func(q *dbgen.Queries) error {
+		entry, err := q.GetUserGameByIGDBID(ctx, dbgen.GetUserGameByIGDBIDParams{
+			UserID: userID,
+			IgdbID: igdbID,
 		})
 		if err != nil {
-			return fmt.Errorf("delete library dlcs: %w", err)
+			if errors.Is(err, sql.ErrNoRows) {
+				return ErrUserGameNotFound
+			}
+			return fmt.Errorf("get user game by igdb id: %w", err)
 		}
-	}
 
-	err = q.DeleteUserGame(ctx, entry.UserGame.ID)
-	if err != nil {
-		return fmt.Errorf("delete user game: %w", err)
-	}
+		if entry.UserGame.Wishlisted != wishlisted {
+			return ErrUserGameNotFound
+		}
 
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit tx: %w", err)
-	}
-	return nil
+		if !igdb.GameType(entry.Game.GameType).DLC() {
+			err = q.DeleteLibraryDLCs(ctx, dbgen.DeleteLibraryDLCsParams{
+				UserID:       userID,
+				ParentIgdbID: &igdbID,
+				DlcGameTypes: dlcGameTypes(),
+			})
+			if err != nil {
+				return fmt.Errorf("delete library dlcs: %w", err)
+			}
+		}
+
+		err = q.DeleteUserGame(ctx, entry.UserGame.ID)
+		if err != nil {
+			return fmt.Errorf("delete user game: %w", err)
+		}
+
+		return nil
+	})
 }
 
 // getLibraryUserGame retrieves a user's library entry by its IGDB ID, owned or not. Returns ErrUserGameNotFound if the

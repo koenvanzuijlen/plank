@@ -25,33 +25,24 @@ func (s *Store) AddToWishlist(
 	userID int64,
 	addedAt time.Time,
 ) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin tx: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
+	return s.inTx(ctx, func(q *dbgen.Queries) error {
+		storedGame, err := saveCatalogGame(ctx, q, game)
+		if err != nil {
+			return fmt.Errorf("save game: %w", err)
+		}
 
-	q := dbgen.New(tx)
+		insertedRows, err := q.CreateWishlistedUserGame(ctx, dbgen.CreateWishlistedUserGameParams{
+			UserID:  userID,
+			GameID:  storedGame.ID,
+			AddedAt: addedAt,
+		})
+		if err != nil {
+			return fmt.Errorf("create wishlisted user game: %w", err)
+		}
+		if insertedRows == 0 {
+			return ErrAlreadyAdded
+		}
 
-	storedGame, err := saveCatalogGame(ctx, q, game)
-	if err != nil {
-		return fmt.Errorf("save game: %w", err)
-	}
-
-	insertedRows, err := q.CreateWishlistedUserGame(ctx, dbgen.CreateWishlistedUserGameParams{
-		UserID:  userID,
-		GameID:  storedGame.ID,
-		AddedAt: addedAt,
+		return nil
 	})
-	if err != nil {
-		return fmt.Errorf("create wishlisted user game: %w", err)
-	}
-	if insertedRows == 0 {
-		return ErrAlreadyAdded
-	}
-
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit tx: %w", err)
-	}
-	return nil
 }

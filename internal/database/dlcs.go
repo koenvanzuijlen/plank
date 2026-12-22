@@ -37,125 +37,101 @@ type CopyDLC struct {
 // in one transaction. DLC that IGDB no longer lists are not removed. Returns an error if the parent game isn't in the
 // catalog.
 func (s *Store) SaveDLCs(ctx context.Context, parentIGDBID int64, dlcs []CatalogGame, fetchedAt time.Time) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin tx: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	q := dbgen.New(tx)
-
-	for _, dlc := range dlcs {
-		_, err := saveCatalogGame(ctx, q, dlc)
-		if err != nil {
-			return fmt.Errorf("save catalog game: %w", err)
+	return s.inTx(ctx, func(q *dbgen.Queries) error {
+		for _, dlc := range dlcs {
+			_, err := saveCatalogGame(ctx, q, dlc)
+			if err != nil {
+				return fmt.Errorf("save catalog game: %w", err)
+			}
 		}
-	}
 
-	updatedRows, err := q.MarkDLCsFetched(ctx, dbgen.MarkDLCsFetchedParams{
-		DlcsFetchedAt: &fetchedAt,
-		IgdbID:        parentIGDBID,
+		updatedRows, err := q.MarkDLCsFetched(ctx, dbgen.MarkDLCsFetchedParams{
+			DlcsFetchedAt: &fetchedAt,
+			IgdbID:        parentIGDBID,
+		})
+		if err != nil {
+			return fmt.Errorf("mark dlcs fetched: %w", err)
+		}
+		if updatedRows == 0 {
+			return fmt.Errorf("parent game %d not in database", parentIGDBID)
+		}
+
+		return nil
 	})
-	if err != nil {
-		return fmt.Errorf("mark dlcs fetched: %w", err)
-	}
-	if updatedRows == 0 {
-		return fmt.Errorf("parent game %d not in database", parentIGDBID)
-	}
-
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit tx: %w", err)
-	}
-	return nil
 }
 
 // SetDLCOwned marks a DLC as owned or not owned on the user's copy of its parent game on the given platform. Setting
 // the same value again is a no-op. Returns ErrUserGameNotFound if the parent game isn't in the library, or
 // ErrDLCNotOnCopy if the DLC isn't available for that copy.
 func (s *Store) SetDLCOwned(ctx context.Context, userID, igdbID, platformIGDBID, dlcIGDBID int64, owned bool) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin tx: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	q := dbgen.New(tx)
+	return s.inTx(ctx, func(q *dbgen.Queries) error {
+		userGame, err := getLibraryUserGame(ctx, q, userID, igdbID)
+		if err != nil {
+			return fmt.Errorf("get library user game: %w", err)
+		}
 
-	userGame, err := getLibraryUserGame(ctx, q, userID, igdbID)
-	if err != nil {
-		return fmt.Errorf("get library user game: %w", err)
-	}
+		copyDLC, err := q.GetCopyDLC(ctx, dbgen.GetCopyDLCParams{
+			UserGameID:     userGame.ID,
+			PlatformIgdbID: platformIGDBID,
+			DlcIgdbID:      dlcIGDBID,
+			ParentIgdbID:   &igdbID,
+			GameTypes:      dlcGameTypes(),
+		})
+		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return ErrDLCNotOnCopy
+			}
+			return fmt.Errorf("get copy dlc: %w", err)
+		}
 
-	copyDLC, err := q.GetCopyDLC(ctx, dbgen.GetCopyDLCParams{
-		UserGameID:     userGame.ID,
-		PlatformIgdbID: platformIGDBID,
-		DlcIgdbID:      dlcIGDBID,
-		ParentIgdbID:   &igdbID,
-		GameTypes:      dlcGameTypes(),
+		if owned {
+			err = q.CreateOwnedDLC(ctx, dbgen.CreateOwnedDLCParams(copyDLC))
+			if err != nil {
+				return fmt.Errorf("create owned dlc: %w", err)
+			}
+		} else {
+			err = q.DeleteOwnedDLC(ctx, dbgen.DeleteOwnedDLCParams(copyDLC))
+			if err != nil {
+				return fmt.Errorf("delete owned dlc: %w", err)
+			}
+		}
+
+		return nil
 	})
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return ErrDLCNotOnCopy
-		}
-		return fmt.Errorf("get copy dlc: %w", err)
-	}
-
-	if owned {
-		err = q.CreateOwnedDLC(ctx, dbgen.CreateOwnedDLCParams(copyDLC))
-		if err != nil {
-			return fmt.Errorf("create owned dlc: %w", err)
-		}
-	} else {
-		err = q.DeleteOwnedDLC(ctx, dbgen.DeleteOwnedDLCParams(copyDLC))
-		if err != nil {
-			return fmt.Errorf("delete owned dlc: %w", err)
-		}
-	}
-
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit tx: %w", err)
-	}
-	return nil
 }
 
 // AddDLCToLibrary adds a DLC of a library game to the library as a separate entry with status backlog, so it gets its
 // own status, rating and playthroughs. Ownership is not changed, and adding it again is a no-op. Returns
 // ErrUserGameNotFound if the parent game isn't in the library, or ErrDLCNotFound if the DLC isn't a DLC of it.
 func (s *Store) AddDLCToLibrary(ctx context.Context, userID, parentIGDBID, dlcIGDBID int64, addedAt time.Time) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin tx: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	q := dbgen.New(tx)
-
-	_, err = getLibraryUserGame(ctx, q, userID, parentIGDBID)
-	if err != nil {
-		return fmt.Errorf("get library user game: %w", err)
-	}
-
-	dlc, err := q.GetDLCGame(ctx, dbgen.GetDLCGameParams{
-		DlcIgdbID:    dlcIGDBID,
-		ParentIgdbID: &parentIGDBID,
-		GameTypes:    dlcGameTypes(),
-	})
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return ErrDLCNotFound
+	return s.inTx(ctx, func(q *dbgen.Queries) error {
+		_, err := getLibraryUserGame(ctx, q, userID, parentIGDBID)
+		if err != nil {
+			return fmt.Errorf("get library user game: %w", err)
 		}
-		return fmt.Errorf("get dlc game: %w", err)
-	}
 
-	err = q.CreateLibraryUserGame(ctx, dbgen.CreateLibraryUserGameParams{
-		UserID:  userID,
-		GameID:  dlc.ID,
-		Status:  GameStatusBacklog.StringPtr(),
-		AddedAt: addedAt,
+		dlc, err := q.GetDLCGame(ctx, dbgen.GetDLCGameParams{
+			DlcIgdbID:    dlcIGDBID,
+			ParentIgdbID: &parentIGDBID,
+			GameTypes:    dlcGameTypes(),
+		})
+		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return ErrDLCNotFound
+			}
+			return fmt.Errorf("get dlc game: %w", err)
+		}
+
+		err = q.CreateLibraryUserGame(ctx, dbgen.CreateLibraryUserGameParams{
+			UserID:  userID,
+			GameID:  dlc.ID,
+			Status:  GameStatusBacklog.StringPtr(),
+			AddedAt: addedAt,
+		})
+		if err != nil {
+			return fmt.Errorf("create library user game: %w", err)
+		}
+
+		return nil
 	})
-	if err != nil {
-		return fmt.Errorf("create library user game: %w", err)
-	}
-
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit tx: %w", err)
-	}
-	return nil
 }

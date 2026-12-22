@@ -390,6 +390,35 @@ func TestGetGameCompanyRoles(t *testing.T) {
 	}
 }
 
+// TestSaveGameCompanyFetchedAt checks that a save stores the fetch time of a company, and that a later save replaces
+// it.
+func TestSaveGameCompanyFetchedAt(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	store := newTestStore(t)
+
+	fetchTimes := []time.Time{
+		time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
+		time.Date(2026, 2, 3, 4, 5, 6, 0, time.UTC),
+	}
+	for _, fetchedAt := range fetchTimes {
+		company := newCatalogCompany(908, "CD Projekt RED", true, false)
+		company.Company.FetchedAt = fetchedAt
+		game := CatalogGame{Game: newGameParams(100, "Test Game"), Companies: []CatalogCompany{company}}
+		if err := store.SaveGame(ctx, game); err != nil {
+			t.Fatalf("SaveGame() failed: %v", err)
+		}
+
+		developers := getGame(t, store, 100).Developers
+		if len(developers) != 1 {
+			t.Fatalf("len(Developers) = %d, want %d", len(developers), 1)
+		}
+		if got := developers[0].FetchedAt; !got.Equal(fetchedAt) {
+			t.Errorf("Developers[0].FetchedAt = %v, want %v", got, fetchedAt)
+		}
+	}
+}
+
 func TestSaveGameCompanyWithoutRole(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
