@@ -3,8 +3,8 @@ package server
 import "github.com/koenvanzuijlen/plank/internal/database"
 
 // yearReviewView renders the year in review: the heading with the year, the pager to the neighbouring years, and the
-// stat tiles, the chart of completions per year, the highest rated games, the timeline and the time to finish, or a
-// message when the year has no data.
+// stat tiles, the completions per year and per month, the highest rated games, the timeline, the time to finish and the
+// outcomes, or a message when the year has no data.
 templ yearReviewView(page yearReviewPage) {
 	@layout("") {
 		<h1>{ page.Year } in review</h1>
@@ -26,10 +26,7 @@ templ yearReviewView(page yearReviewPage) {
 				}
 			</ul>
 			if len(page.CompletionsChart.Bars) > 0 {
-				<section class="page-section">
-					<h2>Playthroughs completed per year</h2>
-					@columnChart(page.CompletionsChart)
-				</section>
+				@yearReviewCompletions(page)
 			}
 			if len(page.TopRated) > 0 {
 				@yearReviewTopRated(page.TopRated)
@@ -37,11 +34,28 @@ templ yearReviewView(page yearReviewPage) {
 			if len(page.Timeline.Rows) > 0 {
 				@yearReviewTimeline(page.Timeline, page.TimelineOutcomes)
 			}
-			if page.HasFinishTimes {
-				@yearReviewFinishTimes(page.FinishTimes)
+			if page.HasPlaythroughs {
+				@yearReviewFinishTimesAndOutcomes(page)
 			}
 		}
 	}
+}
+
+// yearReviewCompletions renders the sections "Playthroughs completed per year" and "Completions per month" side by side,
+// each in a card. A year without a completion has no section "Completions per month".
+templ yearReviewCompletions(page yearReviewPage) {
+	<div class="column-pair">
+		<section class="card chart-card page-section">
+			<h2>Playthroughs completed per year</h2>
+			@columnChart(page.CompletionsChart)
+		</section>
+		if page.HasCompletions {
+			<section class="card chart-card page-section">
+				<h2>Completions per month</h2>
+				@columnChart(page.MonthsChart)
+			</section>
+		}
+	</div>
 }
 
 // yearReviewTopRated renders the highest rated games of the year as an ordered list of cards with the cover, the rank
@@ -70,9 +84,10 @@ templ yearReviewTopRated(games []topRatedGame) {
 	</section>
 }
 
-// yearReviewTimeline renders the section "Timeline": the legend of the outcomes that occur, and the timeline chart.
+// yearReviewTimeline renders the section "Timeline": the legend of the outcomes that occur, and the timeline chart, in a
+// card.
 templ yearReviewTimeline(chart timelineLayout, outcomes []database.PlaythroughOutcome) {
-	<section class="page-section">
+	<section class="card chart-card page-section">
 		<h2>Timeline</h2>
 		<ul class="chart-legend text-muted">
 			for _, outcome := range outcomes {
@@ -94,7 +109,7 @@ templ yearReviewTimeline(chart timelineLayout, outcomes []database.PlaythroughOu
 templ yearReviewFinishTimes(times finishTimes) {
 	<section class="page-section">
 		<h2>Time to finish in days</h2>
-		<ul class="stat-list">
+		<ul class="stat-list stat-list--compact">
 			<li class="card stat">
 				<span class="stat__value">{ times.AverageDays }</span>
 				<span class="stat__label text-muted">Average</span>
@@ -113,6 +128,20 @@ templ yearReviewFinishTimes(times finishTimes) {
 			</li>
 		</ul>
 	</section>
+}
+
+// yearReviewFinishTimesAndOutcomes renders the sections "Time to finish in days" and "Outcomes" side by side. A year
+// without a time to finish has no section "Time to finish in days".
+templ yearReviewFinishTimesAndOutcomes(page yearReviewPage) {
+	<div class="column-pair">
+		if page.HasFinishTimes {
+			@yearReviewFinishTimes(page.FinishTimes)
+		}
+		<section class="card chart-card page-section">
+			<h2>Outcomes</h2>
+			@barChart(page.OutcomesChart)
+		</section>
+	</div>
 }
 
 // yearReviewPager renders the links to the previous and the next year. A link that the page does not have is left out.

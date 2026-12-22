@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -258,6 +260,98 @@ func TestHandleYearReviewFinishTimes(t *testing.T) {
 			}
 			for _, unwanted := range tt.notContain {
 				assertBodyNotContains(t, w, unwanted)
+			}
+		})
+	}
+}
+
+// TestHandleYearReviewMonthsAndOutcomes checks that the year in review shows the completions per month and the outcomes
+// after a completed playthrough, only the outcomes for a playthrough in progress, and neither in a year without data.
+func TestHandleYearReviewMonthsAndOutcomes(t *testing.T) {
+	server := newYearReviewTestServer(t)
+	startTestPlaythrough(t, server, "", "")
+
+	w := getPage(t, server, "/stats/2026")
+	assertBodyContains(t, w, `<h2>Outcomes</h2>`)
+	assertBodyContains(t, w, `aria-label="In progress, 1 playthrough"`)
+	assertBodyNotContains(t, w, `Completions per month`)
+
+	completeTestPlaythrough(t, server, playingTestPlaythrough(t, server))
+	w = getPage(t, server, "/stats/2026")
+	for _, want := range []string{
+		`<h2>Completions per month</h2>`,
+		`aria-label="December 2026, 1 playthrough completed"`,
+		`<h2>Outcomes</h2>`,
+		`aria-label="Completed, 1 playthrough"`,
+		`aria-label="Abandoned, 0 playthroughs"`,
+	} {
+		assertBodyContains(t, w, want)
+	}
+
+	w = getPage(t, server, "/stats/2025")
+	assertBodyNotContains(t, w, `class="column-pair"`)
+}
+
+// TestHandleYearReviewSections checks the order of the sections and the number of chart cards in 2026: with a completion
+// in the year, without any completion, and with a completion only in the year before.
+func TestHandleYearReviewSections(t *testing.T) {
+	tests := []struct {
+		name         string
+		completedIn  int // 0 means no completed playthrough
+		startNew     bool
+		wantHeadings []string
+		wantCards    int
+	}{
+		{
+			name:        "completed in the year",
+			completedIn: 2026,
+			wantHeadings: []string{
+				"Playthroughs completed per year", "Completions per month", "Timeline", "Time to finish in days", "Outcomes",
+			},
+			wantCards: 4,
+		},
+		{
+			name:         "in progress",
+			wantHeadings: []string{"Timeline", "Outcomes"},
+			wantCards:    2,
+		},
+		{
+			name:         "completed in the year before, a new one in progress",
+			completedIn:  2025,
+			startNew:     true,
+			wantHeadings: []string{"Playthroughs completed per year", "Timeline", "Outcomes"},
+			wantCards:    3,
+		},
+	}
+	heading := regexp.MustCompile(`<h2>([^<]*)</h2>`)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := newYearReviewTestServer(t)
+			now := server.now
+			if tt.completedIn != 0 {
+				server.now = func() time.Time { return time.Date(tt.completedIn, 6, 1, 12, 0, 0, 0, time.UTC) }
+			}
+			startTestPlaythrough(t, server, "", "")
+			if tt.completedIn != 0 {
+				completeTestPlaythrough(t, server, playingTestPlaythrough(t, server))
+			}
+			server.now = now
+			if tt.startNew {
+				if w := postForm(t, server, "/games/1942/playthroughs", "name=&platform="); w.Code != http.StatusSeeOther {
+					t.Fatalf("start playthrough status = %d, want %d", w.Code, http.StatusSeeOther)
+				}
+			}
+
+			body := getPage(t, server, "/stats/2026").Body.String()
+			var headings []string
+			for _, match := range heading.FindAllStringSubmatch(body, -1) {
+				headings = append(headings, match[1])
+			}
+			if !slices.Equal(headings, tt.wantHeadings) {
+				t.Errorf("GET /stats/2026 headings = %q, want %q", headings, tt.wantHeadings)
+			}
+			if got := strings.Count(body, `class="card chart-card page-section"`); got != tt.wantCards {
+				t.Errorf("GET /stats/2026 has %d chart cards, want %d", got, tt.wantCards)
 			}
 		})
 	}

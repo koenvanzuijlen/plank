@@ -119,10 +119,11 @@ Use these components before you write a new rule.
 | `badge-toggle`    | `--inactive`                   | A link, a label or a button around a status badge.                                                                      |
 | `cover`           | `--large`, `--small`, `--grid` | A box with the aspect ratio of a game cover. `cover__image` is the image.                                               |
 | `card`            | `--large`                      | A box on the surface color. The block of the card sets its padding and its layout.                                      |
-| `stat-list`       |                                | A row of stat tiles that wraps.                                                                                         |
+| `stat-list`       | `--compact`                    | A row of stat tiles that wraps.                                                                                         |
 | `stat`            |                                | One number with its label below. Mix it with card.                                                                      |
 | `stat-change`     | `--up`, `--down`               | An icon and a number in the color of a change. `statChangeText` renders it.                                             |
-| `chart`           |                                | An SVG chart with CSS tooltips. `columnChart` and `timelineChart` render it.                                            |
+| `chart`           |                                | An SVG chart with CSS tooltips. `columnChart`, `barChart` and `timelineChart` render it.                                |
+| `chart-card`      |                                | The padding of a section with a chart in a card. Mix it with card and page-section.                                     |
 | `outcome-color`   | `--<outcome>`                  | Sets `--outcome-color` from the status color of an outcome, for chart bars and legend swatches.                         |
 | `chart-legend`    |                                | A row of color swatches with their names.                                                                               |
 | `dot-list`        |                                | A row of items with a dot between the items.                                                                            |
@@ -131,6 +132,7 @@ Use these components before you write a new rule.
 | `select-form`     |                                | The game grid and the sticky bar of select mode.                                                                        |
 | `pager`           |                                | Links to the previous and the next page, with an optional status between them.                                          |
 | `centered-column` | `--wide`                       | A narrow centered column, such as sign-in.                                                                              |
+| `column-pair`     |                                | Two columns side by side that wrap to one column.                                                                       |
 | `visually-hidden` |                                | Utility: hides text on screen but keeps it for screen readers.                                                          |
 | `text-muted`      |                                | Utility: the muted text color.                                                                                          |
 

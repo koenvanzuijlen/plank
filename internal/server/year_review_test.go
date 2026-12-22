@@ -1,6 +1,8 @@
 package server
 
 import (
+	"maps"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -488,5 +490,103 @@ func TestTimelineOutcomes(t *testing.T) {
 	want := []database.PlaythroughOutcome{database.PlaythroughOutcomePlaying, database.PlaythroughOutcomeCompleted}
 	if got := timelineOutcomes(items); !slices.Equal(got, want) {
 		t.Errorf("timelineOutcomes() = %v, want %v", got, want)
+	}
+}
+
+// TestMonthCounts checks that monthCounts counts only the completed playthroughs with a finish date in the year, at the
+// month of the finish date.
+func TestMonthCounts(t *testing.T) {
+	rows := []dbgen.ListPlaythroughsInPeriodRow{
+		timelineTestRow(t, "A", nil, "completed", "", "2026-03-05", ""),
+		timelineTestRow(t, "B", nil, "completed", "", "2026-03-20", ""),
+		timelineTestRow(t, "C", nil, "completed", "", "2026-12-31", ""),
+		timelineTestRow(t, "D", nil, "completed", "", "2025-12-31", ""),
+		timelineTestRow(t, "E", nil, "retired", "", "2026-03-01", ""),
+		timelineTestRow(t, "F", nil, "playing", "2026-03-01", "", ""),
+	}
+	want := [12]int{0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 1}
+	if got := monthCounts(rows, 2026); got != want {
+		t.Errorf("monthCounts() = %v, want %v", got, want)
+	}
+}
+
+// TestMonthChartItems checks that every month has an item, and that only the months with the most completions are
+// highlighted, or none when no month has a completion.
+func TestMonthChartItems(t *testing.T) {
+	tests := []struct {
+		name            string
+		counts          [12]int
+		wantHighlighted []string
+	}{
+		{"one busiest", [12]int{2: 2, 6: 1}, []string{"Mar"}},
+		{"tie", [12]int{2: 2, 6: 2}, []string{"Mar", "Jul"}},
+		{"all zero", [12]int{}, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var highlighted []string
+			for _, item := range monthChartItems(tt.counts, 2026) {
+				if item.Highlight {
+					highlighted = append(highlighted, item.Label)
+				}
+			}
+			if !slices.Equal(highlighted, tt.wantHighlighted) {
+				t.Errorf("monthChartItems() highlighted = %q, want %q", highlighted, tt.wantHighlighted)
+			}
+		})
+	}
+
+	items := monthChartItems([12]int{2: 2, 6: 1}, 2026)
+	if len(items) != 12 {
+		t.Fatalf("monthChartItems() has %d items, want 12", len(items))
+	}
+	march, july := items[2], items[6]
+	if march.Label != "Mar" || march.Value != 2 {
+		t.Errorf("monthChartItems() item 2 = %q, %d, want \"Mar\", 2", march.Label, march.Value)
+	}
+	if want := []string{"March 2026", "2 playthroughs completed"}; !slices.Equal(march.Tooltip, want) {
+		t.Errorf("monthChartItems() item 2 tooltip = %q, want %q", march.Tooltip, want)
+	}
+	if want := []string{"July 2026", "1 playthrough completed"}; !slices.Equal(july.Tooltip, want) {
+		t.Errorf("monthChartItems() item 6 tooltip = %q, want %q", july.Tooltip, want)
+	}
+}
+
+// TestOutcomeCounts checks that outcomeCounts counts each playthrough once by its outcome, and counts a playthrough
+// that finished after the year as in progress.
+func TestOutcomeCounts(t *testing.T) {
+	rows := []dbgen.ListPlaythroughsInPeriodRow{
+		timelineTestRow(t, "A", nil, "playing", "2026-10-01", "", ""),
+		timelineTestRow(t, "B", nil, "completed", "2026-01-01", "2026-02-01", ""),
+		timelineTestRow(t, "C", nil, "completed", "2026-12-20", "2027-01-05", ""),
+		timelineTestRow(t, "D", nil, "retired", "2026-05-01", "", ""),
+		timelineTestRow(t, "E", nil, "abandoned", "2026-06-01", "2026-07-01", ""),
+		timelineTestRow(t, "F", nil, "completed", "", "2026-04-01", ""),
+	}
+	want := map[database.PlaythroughOutcome]int{
+		database.PlaythroughOutcomePlaying:   2,
+		database.PlaythroughOutcomeCompleted: 2,
+		database.PlaythroughOutcomeRetired:   1,
+		database.PlaythroughOutcomeAbandoned: 1,
+	}
+	if got := outcomeCounts(rows, 2026); !maps.Equal(got, want) {
+		t.Errorf("outcomeCounts() = %v, want %v", got, want)
+	}
+}
+
+// TestOutcomeChartItems checks that every outcome has a row in display order, also with the count 0.
+func TestOutcomeChartItems(t *testing.T) {
+	want := []barChartItem{
+		{Label: "In progress", Value: 0, Outcome: "playing", Tooltip: []string{"In progress", "0 playthroughs"}},
+		{Label: "Completed", Value: 3, Outcome: "completed", Tooltip: []string{"Completed", "3 playthroughs"}},
+		{Label: "Retired", Value: 1, Outcome: "retired", Tooltip: []string{"Retired", "1 playthrough"}},
+		{Label: "Abandoned", Value: 0, Outcome: "abandoned", Tooltip: []string{"Abandoned", "0 playthroughs"}},
+	}
+	got := outcomeChartItems(map[database.PlaythroughOutcome]int{
+		database.PlaythroughOutcomeCompleted: 3,
+		database.PlaythroughOutcomeRetired:   1,
+	})
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("outcomeChartItems() = %+v, want %+v", got, want)
 	}
 }

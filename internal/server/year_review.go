@@ -122,6 +122,39 @@ func completionChartItems(years []yearCount, year int) []columnChartItem {
 	return items
 }
 
+// monthCounts returns the number of playthroughs completed in each month of year, January first.
+func monthCounts(rows []dbgen.ListPlaythroughsInPeriodRow, year int) [12]int {
+	var counts [12]int
+	for _, row := range rows {
+		if row.Playthrough.Outcome == string(database.PlaythroughOutcomeCompleted) &&
+			row.Playthrough.FinishedAt != nil &&
+			row.Playthrough.FinishedAt.Year() == year {
+			counts[row.Playthrough.FinishedAt.Month()-1]++
+		}
+	}
+	return counts
+}
+
+// monthChartItems returns the chart items of the completions per month of year. The months with the most completions are
+// highlighted.
+func monthChartItems(counts [12]int, year int) []columnChartItem {
+	var items []columnChartItem
+	largest := slices.Max(counts[:])
+	for i, count := range counts {
+		month := time.Month(i + 1)
+		items = append(items, columnChartItem{
+			Label:     month.String()[:3],
+			Value:     count,
+			Highlight: count > 0 && count == largest,
+			Tooltip: []string{
+				month.String() + " " + strconv.Itoa(year),
+				fmt.Sprintf("%d %s", count, countNoun(count, "playthrough completed", "playthroughs completed")),
+			},
+		})
+	}
+	return items
+}
+
 // countNoun returns singular when count is 1, and plural for any other count, such as 0.
 func countNoun(count int, singular, plural string) string {
 	if count == 1 {
@@ -375,4 +408,37 @@ func timelineOutcomes(items []timelineItem) []database.PlaythroughOutcome {
 		}
 	}
 	return outcomes
+}
+
+// outcomeCounts returns the number of playthroughs of year per outcome. A playthrough that finished after year counts as
+// in progress, because it was open on 31 December. The counts add up to the number of rows.
+func outcomeCounts(rows []dbgen.ListPlaythroughsInPeriodRow, year int) map[database.PlaythroughOutcome]int {
+	counts := make(map[database.PlaythroughOutcome]int)
+	for _, row := range rows {
+		outcome := database.PlaythroughOutcome(row.Playthrough.Outcome)
+		if row.Playthrough.FinishedAt != nil && row.Playthrough.FinishedAt.Year() > year {
+			outcome = database.PlaythroughOutcomePlaying
+		}
+		counts[outcome]++
+	}
+	return counts
+}
+
+// outcomeChartItems returns the rows of the outcome chart, one per outcome in display order, also for an outcome without
+// playthroughs.
+func outcomeChartItems(counts map[database.PlaythroughOutcome]int) []barChartItem {
+	var items []barChartItem
+	for _, outcome := range database.PlaythroughOutcomes {
+		count := counts[outcome]
+		items = append(items, barChartItem{
+			Label:   outcomeLabel(string(outcome)),
+			Value:   count,
+			Outcome: outcome,
+			Tooltip: []string{
+				outcomeLabel(string(outcome)),
+				fmt.Sprintf("%d %s", count, countNoun(count, "playthrough", "playthroughs")),
+			},
+		})
+	}
+	return items
 }

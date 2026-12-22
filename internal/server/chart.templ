@@ -82,6 +82,55 @@ templ columnChart(chart columnChartLayout) {
 	</div>
 }
 
+// barChart renders a horizontal bar chart from its layout: per row the label, the bar and the value, then one hit group
+// per row with its tooltip. The visible layer is hidden from screen readers, because each hit group has the full
+// description of its row.
+templ barChart(chart barChartLayout) {
+	<div class="chart">
+		<svg
+			class="chart__svg"
+			viewBox={ "0 0 " + svgNumber(chart.Width) + " " + svgNumber(chart.Height) }
+			role="group"
+			aria-label={ chart.Label }
+		>
+			<g aria-hidden="true">
+				for _, row := range chart.Rows {
+					<text
+						class="chart__row-label"
+						text-anchor="end"
+						x={ svgNumber(chart.LabelRight) }
+						y={ svgNumber(row.LabelY) }
+					>{ row.Label }</text>
+					<rect
+						class={ barChartBarClass(row.Item) }
+						x={ svgNumber(chart.PlotX) }
+						y={ svgNumber(row.Y) }
+						width={ svgNumber(row.Width) }
+						height={ svgNumber(barChartBarHeight) }
+						rx="3"
+					></rect>
+					<text class="chart__value" x={ svgNumber(row.ValueX) } y={ svgNumber(row.LabelY) }>
+						{ row.Item.Value }
+					</text>
+				}
+			</g>
+			for _, row := range chart.Rows {
+				<g class="chart__hit" tabindex="0" role="img" aria-label={ row.Description }>
+					<rect
+						class="chart__hit-area"
+						x="0"
+						y={ svgNumber(row.RowY) }
+						width={ svgNumber(chart.Width) }
+						height={ svgNumber(barChartRowHeight) }
+						rx="4"
+					></rect>
+					@chartTooltip(row.Tooltip)
+				</g>
+			}
+		</svg>
+	</div>
+}
+
 // timelineChart renders the timeline from its layout: the month grid and labels, one row per playthrough with its label
 // and its bar or diamond in the color of its outcome, the arrows of clipped bars, and the line for today. Then one hit
 // group per row with its tooltip.
