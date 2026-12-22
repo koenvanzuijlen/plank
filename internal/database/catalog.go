@@ -44,22 +44,13 @@ func (s *Store) SaveGame(
 	ctx context.Context,
 	game CatalogGame,
 ) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin tx: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	q := dbgen.New(tx)
-
-	_, err = saveCatalogGame(ctx, q, game)
-	if err != nil {
-		return fmt.Errorf("save catalog game: %w", err)
-	}
-
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit tx: %w", err)
-	}
-	return nil
+	return s.inTx(ctx, func(q *dbgen.Queries) error {
+		_, err := saveCatalogGame(ctx, q, game)
+		if err != nil {
+			return fmt.Errorf("save catalog game: %w", err)
+		}
+		return nil
+	})
 }
 
 // saveCatalogGame upserts game.Game, replaces its platforms and the other catalog data of CatalogGame, and returns the

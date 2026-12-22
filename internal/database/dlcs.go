@@ -37,35 +37,27 @@ type CopyDLC struct {
 // in one transaction. DLC that IGDB no longer lists are not removed. Returns an error if the parent game isn't in the
 // catalog.
 func (s *Store) SaveDLCs(ctx context.Context, parentIGDBID int64, dlcs []CatalogGame, fetchedAt time.Time) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin tx: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	q := dbgen.New(tx)
-
-	for _, dlc := range dlcs {
-		_, err := saveCatalogGame(ctx, q, dlc)
-		if err != nil {
-			return fmt.Errorf("save catalog game: %w", err)
+	return s.inTx(ctx, func(q *dbgen.Queries) error {
+		for _, dlc := range dlcs {
+			_, err := saveCatalogGame(ctx, q, dlc)
+			if err != nil {
+				return fmt.Errorf("save catalog game: %w", err)
+			}
 		}
-	}
 
-	updatedRows, err := q.MarkDLCsFetched(ctx, dbgen.MarkDLCsFetchedParams{
-		DlcsFetchedAt: &fetchedAt,
-		IgdbID:        parentIGDBID,
+		updatedRows, err := q.MarkDLCsFetched(ctx, dbgen.MarkDLCsFetchedParams{
+			DlcsFetchedAt: &fetchedAt,
+			IgdbID:        parentIGDBID,
+		})
+		if err != nil {
+			return fmt.Errorf("mark dlcs fetched: %w", err)
+		}
+		if updatedRows == 0 {
+			return fmt.Errorf("parent game %d not in database", parentIGDBID)
+		}
+
+		return nil
 	})
-	if err != nil {
-		return fmt.Errorf("mark dlcs fetched: %w", err)
-	}
-	if updatedRows == 0 {
-		return fmt.Errorf("parent game %d not in database", parentIGDBID)
-	}
-
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit tx: %w", err)
-	}
-	return nil
 }
 
 // SetDLCOwned marks a DLC as owned or not owned on the user's copy of its parent game on the given platform. Setting

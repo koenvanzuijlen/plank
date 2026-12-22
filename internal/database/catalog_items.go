@@ -19,30 +19,21 @@ type CatalogItems struct {
 // name and fetch time, and keeps its links to games. Items that items leaves out stay in the catalog. Returns an error
 // if an item can't be saved; then nothing is saved.
 func (s *Store) SaveCatalogItems(ctx context.Context, items CatalogItems) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin tx: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	q := dbgen.New(tx)
-
-	if err := upsertEach(ctx, items.Genres, q.UpsertGenre); err != nil {
-		return fmt.Errorf("upsert genres: %w", err)
-	}
-	if err := upsertEach(ctx, items.Themes, q.UpsertTheme); err != nil {
-		return fmt.Errorf("upsert themes: %w", err)
-	}
-	if err := upsertEach(ctx, items.GameModes, q.UpsertGameMode); err != nil {
-		return fmt.Errorf("upsert game modes: %w", err)
-	}
-	if err := upsertEach(ctx, items.Platforms, q.UpsertPlatform); err != nil {
-		return fmt.Errorf("upsert platforms: %w", err)
-	}
-
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit tx: %w", err)
-	}
-	return nil
+	return s.inTx(ctx, func(q *dbgen.Queries) error {
+		if err := upsertEach(ctx, items.Genres, q.UpsertGenre); err != nil {
+			return fmt.Errorf("upsert genres: %w", err)
+		}
+		if err := upsertEach(ctx, items.Themes, q.UpsertTheme); err != nil {
+			return fmt.Errorf("upsert themes: %w", err)
+		}
+		if err := upsertEach(ctx, items.GameModes, q.UpsertGameMode); err != nil {
+			return fmt.Errorf("upsert game modes: %w", err)
+		}
+		if err := upsertEach(ctx, items.Platforms, q.UpsertPlatform); err != nil {
+			return fmt.Errorf("upsert platforms: %w", err)
+		}
+		return nil
+	})
 }
 
 // upsertEach calls upsert for each item of items, in order, and ignores the returned rows. Returns the first error,
