@@ -49,3 +49,16 @@ FROM
   JOIN genres ge ON ge.id = gg.genre_id
 WHERE
   ge.igdb_id = ?;
+
+-- name: ListGenreNamesForGameIDs :many
+SELECT
+  gg.game_id,
+  ge.name
+FROM
+  game_genres gg
+  JOIN genres ge ON ge.id = gg.genre_id
+WHERE
+  gg.game_id IN (sqlc.slice(game_ids))
+ORDER BY
+  gg.game_id,
+  ge.name;

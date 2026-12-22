@@ -442,3 +442,109 @@ func outcomeChartItems(counts map[database.PlaythroughOutcome]int) []barChartIte
 	}
 	return items
 }
+
+// splitChartRows is the largest number of known platforms or genres in their charts. The rest is summed in the row
+// "Other".
+const splitChartRows = 8
+
+// categoryCount is the number of playthroughs of one platform or one genre.
+type categoryCount struct {
+	Name  string
+	Count int
+}
+
+// sortCategoryCounts returns counts as a slice, the largest count first and equal counts by name.
+func sortCategoryCounts(counts map[string]int) []categoryCount {
+	result := make([]categoryCount, 0, len(counts))
+	for name, count := range counts {
+		result = append(result, categoryCount{Name: name, Count: count})
+	}
+	slices.SortFunc(result, func(a, b categoryCount) int {
+		return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Name, b.Name))
+	})
+	return result
+}
+
+// platformCounts returns the number of playthroughs per platform, sorted by sortCategoryCounts, and the number of
+// playthroughs without a platform.
+func platformCounts(rows []dbgen.ListPlaythroughsInPeriodRow) ([]categoryCount, int) {
+	counts := make(map[string]int)
+	unknown := 0
+	for _, row := range rows {
+		if row.PlatformName == nil {
+			unknown++
+		} else {
+			counts[*row.PlatformName]++
+		}
+	}
+	return sortCategoryCounts(counts), unknown
+}
+
+// genreCounts returns the number of playthroughs per genre of their game, sorted by sortCategoryCounts, and the number
+// of playthroughs of games without a genre. A playthrough counts once for each genre of its game. genres holds the
+// genre names by internal game ID.
+func genreCounts(rows []dbgen.ListPlaythroughsInPeriodRow, genres map[int64][]string) ([]categoryCount, int) {
+	counts := make(map[string]int)
+	unknown := 0
+	for _, row := range rows {
+		names := genres[row.Game.ID]
+		if len(names) == 0 {
+			unknown++
+			continue
+		}
+		for _, name := range names {
+			counts[name]++
+		}
+	}
+	return sortCategoryCounts(counts), unknown
+}
+
+// splitChartItems returns the rows of a platform or genre chart: the first splitChartRows counts, then a muted row
+// "Other" with the sum of the rest, then a muted row unknownLabel for the playthroughs without a platform or a genre.
+// The tooltip of "Other" names how many more there are with moreSingular or morePlural.
+func splitChartItems(counts []categoryCount, unknown int, unknownLabel, moreSingular, morePlural string) []barChartItem {
+	shown := min(len(counts), splitChartRows)
+	items := make([]barChartItem, 0, shown)
+	for _, c := range counts[:shown] {
+		items = append(items, barChartItem{
+			Label: c.Name,
+			Value: c.Count,
+			Tooltip: []string{
+				c.Name,
+				fmt.Sprintf("%d %s", c.Count, countNoun(c.Count, "playthrough", "playthroughs")),
+			},
+		})
+	}
+
+	rest := counts[shown:]
+	if len(rest) > 0 {
+		sum := 0
+		for _, c := range rest {
+			sum += c.Count
+		}
+		items = append(items, barChartItem{
+			Label: "Other",
+			Value: sum,
+			Muted: true,
+			Tooltip: []string{
+				"Other",
+				fmt.Sprintf("%d %s", sum, countNoun(sum, "playthrough", "playthroughs")),
+				fmt.Sprintf("%d %s", len(rest), countNoun(len(rest), moreSingular, morePlural)),
+			},
+		})
+	}
+
+	if unknown > 0 {
+		items = append(items, barChartItem{
+			Label: unknownLabel,
+			Value: unknown,
+			Muted: true,
+			Tooltip: []string{
+				unknownLabel,
+				fmt.Sprintf("%d %s", unknown, countNoun(unknown, "playthrough", "playthroughs")),
+			},
+		})
+	}
+
+	return items
+}

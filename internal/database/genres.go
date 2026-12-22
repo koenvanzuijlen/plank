@@ -20,3 +20,23 @@ func (s *Store) GameIDsWithGenre(ctx context.Context, genreIGDBID int64) (map[in
 
 	return result, nil
 }
+
+// GenresOfGames returns the genre names of each game in gameIDs, by internal game ID, each list sorted by name. A game
+// without genres is not in the map.
+func (s *Store) GenresOfGames(ctx context.Context, gameIDs []int64) (map[int64][]string, error) {
+	if len(gameIDs) == 0 {
+		return make(map[int64][]string), nil
+	}
+
+	rows, err := s.queries.ListGenreNamesForGameIDs(ctx, gameIDs)
+	if err != nil {
+		return nil, fmt.Errorf("list genre names for game ids: %w", err)
+	}
+
+	result := make(map[int64][]string, len(gameIDs))
+	for _, row := range rows {
+		result[row.GameID] = append(result[row.GameID], row.Name)
+	}
+
+	return result, nil
+}

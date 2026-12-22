@@ -2,6 +2,7 @@ package server
 
 import (
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -14,7 +15,8 @@ import (
 // completion up to Year. TopRated holds the highest rated games of the year, best first. Timeline is the chart of the
 // playthroughs of the year; TimelineOutcomes are the outcomes in its legend. FinishTimes holds the time to finish of
 // the year when HasFinishTimes is true. MonthsChart shows the completions per month when HasCompletions is true;
-// OutcomesChart shows the outcomes when HasPlaythroughs is true.
+// OutcomesChart shows the outcomes when HasPlaythroughs is true. PlatformsChart and GenresChart show the playthroughs
+// per platform and per genre when HasPlaythroughs is true.
 type yearReviewPage struct {
 	Year             int
 	PreviousURL      string
@@ -30,13 +32,16 @@ type yearReviewPage struct {
 	MonthsChart      columnChartLayout
 	HasCompletions   bool
 	OutcomesChart    barChartLayout
+	PlatformsChart   barChartLayout
+	GenresChart      barChartLayout
 	HasPlaythroughs  bool
 }
 
 // handleYearReview renders the year in review of the signed-in user: the key numbers of the year, the chart of
 // completions per year, the highest rated games, the timeline, the time to finish, the completions per month, the
-// outcomes, and links to the previous and the next year. It reads path value year. It answers 400 for a year that
-// parseYear rejects and 404 for a year after the current year. A past year without data shows a message.
+// outcomes, the platforms, the genres, and links to the previous and the next year. It reads path value year. It
+// answers 400 for a year that parseYear rejects and 404 for a year after the current year. A past year without data
+// shows a message.
 func (server *Server) handleYearReview(w http.ResponseWriter, r *http.Request) {
 	year, ok := parseYear(r.PathValue("year"))
 	if !ok {
@@ -72,6 +77,20 @@ func (server *Server) handleYearReview(w http.ResponseWriter, r *http.Request) {
 		server.renderServerError(w, r)
 		return
 	}
+
+	gameIDs := make([]int64, 0, len(playthroughs))
+	for _, p := range playthroughs {
+		gameIDs = append(gameIDs, p.Game.ID)
+	}
+	slices.Sort(gameIDs)
+	gameIDs = slices.Compact(gameIDs)
+	genresByGame, err := server.store.GenresOfGames(r.Context(), gameIDs)
+	if err != nil {
+		server.logger.Error("failed to list genres of games", "error", err)
+		server.renderServerError(w, r)
+		return
+	}
+
 	years := completionsPerYear(dates, year)
 	var completedChange *statChange
 	if len(years) >= 2 {
@@ -89,6 +108,9 @@ func (server *Server) handleYearReview(w http.ResponseWriter, r *http.Request) {
 	finish, hasFinish := yearFinishTimes(playthroughs, year)
 	completed := countCompleted(playthroughs, year)
 
+	platforms, unknownPlatforms := platformCounts(playthroughs)
+	genres, noGenre := genreCounts(playthroughs, genresByGame)
+
 	page := yearReviewPage{
 		Year:             year,
 		Empty:            len(playthroughs) == 0 && added == 0,
@@ -99,10 +121,20 @@ func (server *Server) handleYearReview(w http.ResponseWriter, r *http.Request) {
 		TimelineOutcomes: timelineOutcomes(items),
 		FinishTimes:      finish,
 		HasFinishTimes:   hasFinish,
-		MonthsChart:      newColumnChart("Completions per month in "+strconv.Itoa(year), monthChartItems(monthCounts(playthroughs, year), year)),
-		HasCompletions:   completed > 0,
-		OutcomesChart:    newBarChart("Outcomes in "+strconv.Itoa(year), outcomeChartItems(outcomeCounts(playthroughs, year))),
-		HasPlaythroughs:  len(playthroughs) > 0,
+		MonthsChart: newColumnChart("Completions per month in "+strconv.Itoa(year),
+			monthChartItems(monthCounts(playthroughs, year), year),
+		),
+		HasCompletions: completed > 0,
+		OutcomesChart: newBarChart("Outcomes in "+strconv.Itoa(year),
+			outcomeChartItems(outcomeCounts(playthroughs, year)),
+		),
+		HasPlaythroughs: len(playthroughs) > 0,
+		PlatformsChart: newBarChart("Platforms in "+strconv.Itoa(year),
+			splitChartItems(platforms, unknownPlatforms, "Unknown platform", "more platform", "more platforms"),
+		),
+		GenresChart: newBarChart("Genres in "+strconv.Itoa(year),
+			splitChartItems(genres, noGenre, "No genre", "more genre", "more genres"),
+		),
 	}
 	if year < currentYear(r) {
 		page.NextURL = yearReviewURL(year + 1)

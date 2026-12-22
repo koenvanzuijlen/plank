@@ -7,6 +7,7 @@ package dbgen
 
 import (
 	"context"
+	"strings"
 	"time"
 )
 
@@ -62,6 +63,58 @@ func (q *Queries) ListGameIDsByGenreIGDBID(ctx context.Context, igdbID int64) ([
 			return nil, err
 		}
 		items = append(items, game_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listGenreNamesForGameIDs = `-- name: ListGenreNamesForGameIDs :many
+SELECT
+  gg.game_id,
+  ge.name
+FROM
+  game_genres gg
+  JOIN genres ge ON ge.id = gg.genre_id
+WHERE
+  gg.game_id IN (/*SLICE:game_ids*/?)
+ORDER BY
+  gg.game_id,
+  ge.name
+`
+
+type ListGenreNamesForGameIDsRow struct {
+	GameID int64
+	Name   string
+}
+
+func (q *Queries) ListGenreNamesForGameIDs(ctx context.Context, gameIds []int64) ([]ListGenreNamesForGameIDsRow, error) {
+	query := listGenreNamesForGameIDs
+	var queryParams []interface{}
+	if len(gameIds) > 0 {
+		for _, v := range gameIds {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:game_ids*/?", strings.Repeat(",?", len(gameIds))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:game_ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListGenreNamesForGameIDsRow
+	for rows.Next() {
+		var i ListGenreNamesForGameIDsRow
+		if err := rows.Scan(&i.GameID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
