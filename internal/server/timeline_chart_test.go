@@ -35,6 +35,7 @@ func timelineBar(t *testing.T, label, start, end string) timelineItem {
 // one-day bar, the months and the line for today, in 2026. The tooltips cover each vertical placement: below the row,
 // above it, and filling the chart from the bottom and from the top when neither side has room.
 func TestNewTimelineChart(t *testing.T) {
+	t.Parallel()
 	diamond := timelineItem{
 		Label:   "C",
 		Start:   timelineDate(t, "2026-07-02"),
@@ -126,6 +127,7 @@ func boolString(b bool) string {
 
 // TestNewTimelineChartHeight checks that a short timeline is still high enough for one tooltip.
 func TestNewTimelineChartHeight(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		items int
 		want  string
@@ -148,6 +150,7 @@ func TestNewTimelineChartHeight(t *testing.T) {
 // TestNewTimelineChartFullYear checks that a bar from 1 January to 31 December fills the plot without arrows, in a
 // year with 365 days and in a leap year.
 func TestNewTimelineChartFullYear(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		year  int
 		start string
@@ -170,6 +173,7 @@ func TestNewTimelineChartFullYear(t *testing.T) {
 // TestNewTimelineChartArrows checks which ends of a bar in 2026 get an arrow. An end gets an arrow only when the
 // playthrough goes on outside the year.
 func TestNewTimelineChartArrows(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name      string
 		start     string
@@ -196,6 +200,7 @@ func TestNewTimelineChartArrows(t *testing.T) {
 
 // TestNewTimelineChartToday checks that the line for today shows only when today is in the year of the chart.
 func TestNewTimelineChartToday(t *testing.T) {
+	t.Parallel()
 	today := timelineDate(t, "2026-12-14")
 	tests := []struct {
 		name  string
@@ -217,6 +222,7 @@ func TestNewTimelineChartToday(t *testing.T) {
 
 // TestTruncateLabel checks that a long label is cut by characters, not by bytes.
 func TestTruncateLabel(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		in   string
 		max  int
@@ -237,6 +243,7 @@ func TestTruncateLabel(t *testing.T) {
 // TestTimelineChartRenders checks that timelineChart renders a bar and a diamond in the color of their outcome, the
 // wide chart, the tooltips, and one hit area over the full width of each row.
 func TestTimelineChartRenders(t *testing.T) {
+	t.Parallel()
 	diamond := timelineItem{
 		Label:   "C",
 		Start:   timelineDate(t, "2026-07-02"),

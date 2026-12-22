@@ -13,6 +13,7 @@ import (
 
 // TestHandleCreateUser checks which users the admin can create, and that a created user has the role of the form.
 func TestHandleCreateUser(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name         string
 		body         string
@@ -86,6 +87,7 @@ func TestHandleCreateUser(t *testing.T) {
 // TestAdminUserActions checks which admin actions on a user succeed, the protection of the own account and the
 // answers for unknown users. The admin has ID 1. "{anna}" in a path is the ID of the user anna.
 func TestAdminUserActions(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name         string
 		path         string
@@ -129,6 +131,7 @@ func TestAdminUserActions(t *testing.T) {
 // TestAdminUserActionsState checks the stored state after an admin action, because a handler can redirect without a
 // change.
 func TestAdminUserActionsState(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 
 	t.Run("make admin", func(t *testing.T) {
@@ -205,6 +208,7 @@ func TestAdminUserActionsState(t *testing.T) {
 // TestResetPasswordEndsSessions checks that a password reset signs the user out: the old session cookie no longer
 // works.
 func TestResetPasswordEndsSessions(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	anna, cookie := addSignedInUser(t, server, "anna")
 

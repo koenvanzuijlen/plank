@@ -32,6 +32,7 @@ func catalogItemNames(t *testing.T, store *Store, table string) []string {
 }
 
 func TestSaveCatalogItems(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 	items := CatalogItems{
 		Genres:    []dbgen.UpsertGenreParams{newGenreParams(31, "Adventure"), newGenreParams(12, "Role-playing (RPG)")},
@@ -65,6 +66,7 @@ func TestSaveCatalogItems(t *testing.T) {
 }
 
 func TestSaveCatalogItemsTwice(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name   string
 		first  []dbgen.UpsertGenreParams
@@ -110,6 +112,7 @@ func TestSaveCatalogItemsTwice(t *testing.T) {
 }
 
 func TestSaveCatalogItemsKeepsGameLinks(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 
@@ -133,6 +136,7 @@ func TestSaveCatalogItemsKeepsGameLinks(t *testing.T) {
 }
 
 func TestSaveCatalogItemsEmpty(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 
 	if err := store.SaveCatalogItems(t.Context(), CatalogItems{}); err != nil {
@@ -144,6 +148,7 @@ func TestSaveCatalogItemsEmpty(t *testing.T) {
 }
 
 func TestListGenres(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 

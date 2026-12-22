@@ -11,6 +11,7 @@ import (
 // TestHandleSettingsSaved checks which success message each settings page shows for the saved query value. A message
 // shows only on the page of its form.
 func TestHandleSettingsSaved(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		path       string
 		query      string
@@ -43,6 +44,7 @@ func TestHandleSettingsSaved(t *testing.T) {
 // TestHandleChangeUsername checks the validation and the redirect of a username change. The row "taken" creates the
 // user anna first.
 func TestHandleChangeUsername(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name         string
 		otherUser    string
@@ -73,6 +75,7 @@ func TestHandleChangeUsername(t *testing.T) {
 
 // TestHandleSetTimeZone checks the validation, the redirect and the stored value of a time zone change.
 func TestHandleSetTimeZone(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name         string
 		body         string
@@ -111,6 +114,7 @@ func TestHandleSetTimeZone(t *testing.T) {
 // TestHandleSettingsPreferencesTimeZone checks that the time zone field of the preferences page shows the stored time
 // zone of the user.
 func TestHandleSettingsPreferencesTimeZone(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name       string
 		stored     *string
@@ -144,6 +148,7 @@ func TestHandleSettingsPreferencesTimeZone(t *testing.T) {
 
 // TestHandleSetTheme checks the validation, the redirect and the stored value of a theme change.
 func TestHandleSetTheme(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name         string
 		body         string
@@ -181,6 +186,7 @@ func TestHandleSetTheme(t *testing.T) {
 // TestHandleSettingsPreferencesTheme checks that the theme form of the preferences page checks the stored theme of
 // the user.
 func TestHandleSettingsPreferencesTheme(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name        string
 		stored      database.Theme
@@ -208,6 +214,7 @@ func TestHandleSettingsPreferencesTheme(t *testing.T) {
 
 // TestHandleChangeUsernameStoresNormalized checks that a username change stores the normalized username.
 func TestHandleChangeUsernameStoresNormalized(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 
 	w := postForm(t, server, "/settings/account/username", "username=Admin2")
@@ -226,6 +233,7 @@ func TestHandleChangeUsernameStoresNormalized(t *testing.T) {
 
 // TestHandleChangePassword checks the validation, the current password check and the redirect of a password change.
 func TestHandleChangePassword(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name         string
 		body         string
@@ -269,6 +277,7 @@ func TestHandleChangePassword(t *testing.T) {
 // TestHandleChangePasswordKeepsSession checks that a password change stores the new password and keeps the current
 // session.
 func TestHandleChangePasswordKeepsSession(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 
 	body := "current_password=correct+horse+battery&new_password=new+password+123&new_password_confirm=new+password+123"

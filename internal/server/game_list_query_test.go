@@ -11,6 +11,7 @@ import (
 
 // TestGameListSortDefaultOrder checks the order of each list sort when the URL has no order.
 func TestGameListSortDefaultOrder(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		sort gameListSort
 		want sortOrder
@@ -30,6 +31,7 @@ func TestGameListSortDefaultOrder(t *testing.T) {
 // TestParseGameListQuery checks the defaults of the list page query, select mode, and that unknown values are
 // rejected.
 func TestParseGameListQuery(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		query         string
 		wantOK        bool
@@ -70,6 +72,7 @@ func TestParseGameListQuery(t *testing.T) {
 
 // TestGameListQueryURL checks the URLs that a list page query builds, in and outside select mode.
 func TestGameListQueryURL(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name   string
 		query  gameListQuery
@@ -131,6 +134,7 @@ func TestGameListQueryURL(t *testing.T) {
 
 // TestSortGameList checks each sort in both orders. Games without a release date are last in both orders.
 func TestSortGameList(t *testing.T) {
+	t.Parallel()
 	t1 := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	t2 := t1.Add(time.Hour)
 	t3 := t1.Add(2 * time.Hour)

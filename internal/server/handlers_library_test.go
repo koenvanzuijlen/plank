@@ -14,6 +14,7 @@ import (
 )
 
 func TestHandleAddToLibraryValidation(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		path string
@@ -38,6 +39,7 @@ func TestHandleAddToLibraryValidation(t *testing.T) {
 }
 
 func TestHandleAddToLibrary(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name          string
 		path          string
@@ -93,6 +95,7 @@ func TestHandleAddToLibrary(t *testing.T) {
 // TestHandleAddToLibraryNext checks that adding to the library redirects to form value next when it is a local path,
 // to the home page when it is not, and to the game page without next.
 func TestHandleAddToLibraryNext(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name     string
 		body     string
@@ -117,6 +120,7 @@ func TestHandleAddToLibraryNext(t *testing.T) {
 }
 
 func TestHandleAddToLibraryDLC(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	fake := addTestGameWithDLCs(t, server)
 
@@ -159,6 +163,7 @@ func postAddDLCVariant(t *testing.T, dlc igdb.Game, body string) *httptest.Respo
 }
 
 func TestHandleAddToLibraryDLCWithPlatform(t *testing.T) {
+	t.Parallel()
 	w := postAddDLCVariant(t, testDLCGame(t), "platform_id=6")
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("status = %d, want %d", w.Code, http.StatusBadRequest)
@@ -166,6 +171,7 @@ func TestHandleAddToLibraryDLCWithPlatform(t *testing.T) {
 }
 
 func TestHandleAddToLibraryDLCWithoutParent(t *testing.T) {
+	t.Parallel()
 	dlc := testDLCGame(t)
 	dlc.ParentGameID = 0
 
@@ -176,6 +182,7 @@ func TestHandleAddToLibraryDLCWithoutParent(t *testing.T) {
 }
 
 func TestHandleAddToLibraryDLCNotOfBase(t *testing.T) {
+	t.Parallel()
 	dlc := testDLCGame(t)
 	dlc.ID = 999999
 
@@ -186,6 +193,7 @@ func TestHandleAddToLibraryDLCNotOfBase(t *testing.T) {
 }
 
 func TestHandleAddToLibraryDLCBaseNotInLibrary(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	server.igdbClient = &fakeIGDB{game: testDLCGame(t)}
 
@@ -196,6 +204,7 @@ func TestHandleAddToLibraryDLCBaseNotInLibrary(t *testing.T) {
 }
 
 func TestHandleAddToLibraryTwice(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	server.igdbClient = &fakeIGDB{game: loadIGDBGames(t, "game_by_id.json")[0]}
 
@@ -218,6 +227,7 @@ func TestHandleAddToLibraryTwice(t *testing.T) {
 }
 
 func TestHandleAddToLibraryDatabaseFailure(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	server.igdbClient = &fakeIGDB{game: loadIGDBGames(t, "game_by_id.json")[0]}
 
@@ -248,6 +258,7 @@ func addBacklogAndCompletedGames(t *testing.T, server *Server) {
 }
 
 func TestHandleLibraryFiltersByStatus(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	addBacklogAndCompletedGames(t, server)
 
@@ -279,6 +290,7 @@ func TestHandleLibraryFiltersByStatus(t *testing.T) {
 }
 
 func TestHandleLibrarySortOrder(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	addBacklogAndCompletedGames(t, server)
 
@@ -305,6 +317,7 @@ func TestHandleLibrarySortOrder(t *testing.T) {
 }
 
 func TestHandleLibraryInvalidQuery(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		path string
@@ -332,6 +345,7 @@ func TestHandleLibraryInvalidQuery(t *testing.T) {
 }
 
 func TestHandleLibraryFiltersByGenre(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	fake := addTestGame(t, server)
 	fake.game = igdb.Game{ID: 2000, Name: "No Genre Game", Platforms: []igdb.NamedItem{{ID: 6, Name: "PC (Microsoft Windows)"}}}
@@ -367,6 +381,7 @@ func TestHandleLibraryFiltersByGenre(t *testing.T) {
 }
 
 func TestHandleLibraryKeepsGenre(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	addTestGame(t, server)
 
@@ -375,6 +390,7 @@ func TestHandleLibraryKeepsGenre(t *testing.T) {
 }
 
 func TestHandleLibrarySelectedOptions(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name         string
 		path         string
@@ -421,6 +437,7 @@ func TestHandleLibrarySelectedOptions(t *testing.T) {
 }
 
 func TestHandleLibrarySelectMode(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		path    string
@@ -472,6 +489,7 @@ func TestHandleLibrarySelectMode(t *testing.T) {
 }
 
 func TestHandleLibrarySelectModeEmpty(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 
 	w := getPage(t, server, "/library?select=true")
@@ -481,6 +499,7 @@ func TestHandleLibrarySelectModeEmpty(t *testing.T) {
 }
 
 func TestHandleLibraryEmptyStates(t *testing.T) {
+	t.Parallel()
 	const (
 		empty   = `<p>Your library is empty. <a href="/search">Search for a game</a></p>`
 		noMatch = "No games match the filter."
@@ -538,6 +557,7 @@ func assertStatus(t *testing.T, server *Server, igdbID int64, want any) {
 }
 
 func TestHandleEditLibrary(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name         string
 		path         string
@@ -598,6 +618,7 @@ func TestHandleEditLibrary(t *testing.T) {
 }
 
 func TestHandleEditLibraryValidation(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		path string
@@ -631,6 +652,7 @@ func TestHandleEditLibraryValidation(t *testing.T) {
 }
 
 func TestHandleEditLibraryWishlistedGame(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	wishlistTestGame(t, server)
 
@@ -650,6 +672,7 @@ func TestHandleEditLibraryWishlistedGame(t *testing.T) {
 }
 
 func TestHandleEditLibraryOtherUser(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	addTestGame(t, server)
 	_, annaCookie := addSignedInUser(t, server, "anna")
@@ -665,6 +688,7 @@ func TestHandleEditLibraryOtherUser(t *testing.T) {
 // TestHandleLibrarySelectModeGameLists checks that the list select shows only in select mode, and only for a user with
 // lists.
 func TestHandleLibrarySelectModeGameLists(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name     string
 		lists    []string
@@ -714,6 +738,7 @@ func TestHandleLibrarySelectModeGameLists(t *testing.T) {
 // TestHandleEditLibraryGameList checks the status codes, the redirects, the entries of list 1 and the status of 1942
 // for a mass edit with a list, a status or both.
 func TestHandleEditLibraryGameList(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name         string
 		body         string
@@ -761,6 +786,7 @@ func TestHandleEditLibraryGameList(t *testing.T) {
 }
 
 func TestHandleEditLibraryDatabaseFailure(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 
 	// Simulate a database failure by closing the database connection.
@@ -775,6 +801,7 @@ func TestHandleEditLibraryDatabaseFailure(t *testing.T) {
 }
 
 func TestHandleRemoveFromLibrary(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	addTestGame(t, server)
 
@@ -789,6 +816,7 @@ func TestHandleRemoveFromLibrary(t *testing.T) {
 }
 
 func TestHandleRemoveFromLibraryTwice(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	addTestGame(t, server)
 
@@ -801,6 +829,7 @@ func TestHandleRemoveFromLibraryTwice(t *testing.T) {
 }
 
 func TestHandleRemoveFromLibraryNonNumericID(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 
 	w := postForm(t, server, "/games/abc/library/remove", "")
@@ -810,6 +839,7 @@ func TestHandleRemoveFromLibraryNonNumericID(t *testing.T) {
 }
 
 func TestGamePageRemoveLabel(t *testing.T) {
+	t.Parallel()
 	labels := []string{"Remove from library", "Remove from wishlist"}
 	tests := []struct {
 		name   string
@@ -847,6 +877,7 @@ func TestGamePageRemoveLabel(t *testing.T) {
 // TestLibraryPerUser checks that a user does not see the library of another user. The admin has The Witcher 3 in the
 // library; anna has an empty library. The admin rows show that the checked texts appear for a library game.
 func TestLibraryPerUser(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	addTestGame(t, server)
 	_, annaCookie := addSignedInUser(t, server, "anna")
@@ -881,6 +912,7 @@ func TestLibraryPerUser(t *testing.T) {
 }
 
 func TestHandleAddSavesPlatforms(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		path string

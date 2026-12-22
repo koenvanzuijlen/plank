@@ -10,6 +10,7 @@ import (
 )
 
 func TestGetGameOwned(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 
 	addOwnedGame(t, store, 100)
@@ -39,6 +40,7 @@ func TestGetGameOwned(t *testing.T) {
 }
 
 func TestGetGameWithPlaythroughs(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	platformIGDBID := int64(11)
@@ -86,6 +88,7 @@ func TestGetGameWithPlaythroughs(t *testing.T) {
 }
 
 func TestGetGameWishlist(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 
@@ -114,6 +117,7 @@ func TestGetGameWishlist(t *testing.T) {
 }
 
 func TestGetGameNotInCatalog(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 
 	_, err := store.GetGame(t.Context(), 1, 999)
@@ -123,6 +127,7 @@ func TestGetGameNotInCatalog(t *testing.T) {
 }
 
 func TestGetGameCatalogOnly(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 
@@ -165,6 +170,7 @@ func TestGetGameCatalogOnly(t *testing.T) {
 }
 
 func TestGetGameOwnedDLCNotInLibrary(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 	setupDLCOwnership(t, store)
 	if err := store.SetDLCOwned(t.Context(), 1, 100, 6, 201, true); err != nil {
@@ -179,6 +185,7 @@ func TestGetGameOwnedDLCNotInLibrary(t *testing.T) {
 }
 
 func TestUpdateGameDetails(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 
@@ -207,6 +214,7 @@ func TestUpdateGameDetails(t *testing.T) {
 }
 
 func TestUpdateGameDetailsInvalidStatus(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 
@@ -236,6 +244,7 @@ func TestUpdateGameDetailsInvalidStatus(t *testing.T) {
 }
 
 func TestUpdateGameDetailsClearRating(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 
@@ -268,6 +277,7 @@ func TestUpdateGameDetailsClearRating(t *testing.T) {
 }
 
 func TestUpdateGameDetailsNotes(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 
@@ -304,6 +314,7 @@ func TestUpdateGameDetailsNotes(t *testing.T) {
 }
 
 func TestUpdateGameDetailsWishlistedGame(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 
@@ -343,6 +354,7 @@ func setupRemoveUserGame(t *testing.T, store *Store) {
 }
 
 func TestEditLibraryGames(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 
@@ -400,6 +412,7 @@ func TestEditLibraryGames(t *testing.T) {
 }
 
 func TestEditLibraryGamesNoChange(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		igdbIDs []int64
@@ -433,6 +446,7 @@ func TestEditLibraryGamesNoChange(t *testing.T) {
 // TestEditLibraryGamesGameList checks that a mass edit with a list adds only the library games of the user, that a
 // game already in the list keeps its first date, and that the status does not change.
 func TestEditLibraryGamesGameList(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	t1 := gameListT1
@@ -491,6 +505,7 @@ func TestEditLibraryGamesGameList(t *testing.T) {
 
 // TestEditLibraryGamesStatusAndGameList checks that one mass edit changes the status and adds the game to the list.
 func TestEditLibraryGamesStatusAndGameList(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	addOwnedGame(t, store, 100)
@@ -516,6 +531,7 @@ func TestEditLibraryGamesStatusAndGameList(t *testing.T) {
 // TestEditLibraryGamesGameListNotFound checks that a list of another user or an unknown list changes nothing, also not
 // the status.
 func TestEditLibraryGamesGameListNotFound(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		listID  int64
@@ -557,6 +573,7 @@ func TestEditLibraryGamesGameListNotFound(t *testing.T) {
 }
 
 func TestRemoveUserGame(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	setupRemoveUserGame(t, store)
@@ -581,6 +598,7 @@ func TestRemoveUserGame(t *testing.T) {
 }
 
 func TestRemoveUserGameReAdd(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	setupRemoveUserGame(t, store)
@@ -609,6 +627,7 @@ func TestRemoveUserGameReAdd(t *testing.T) {
 }
 
 func TestRemoveUserGameLibraryDLC(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	setupRemoveUserGame(t, store)
@@ -624,6 +643,7 @@ func TestRemoveUserGameLibraryDLC(t *testing.T) {
 }
 
 func TestRemoveUserGameWishlisted(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	if err := store.AddToWishlist(ctx, CatalogGame{Game: newGameParams(500, "Wishlisted Game")}, 1, time.Now().UTC()); err != nil {
@@ -644,6 +664,7 @@ func TestRemoveUserGameWishlisted(t *testing.T) {
 }
 
 func TestRemoveUserGameKeepsStandaloneExpansion(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	setupLibraryDLCs(t, store)
@@ -662,6 +683,7 @@ func TestRemoveUserGameKeepsStandaloneExpansion(t *testing.T) {
 }
 
 func TestRemoveUserGameNotFound(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 
 	err := store.RemoveUserGame(t.Context(), 1, 999, false)
@@ -671,6 +693,7 @@ func TestRemoveUserGameNotFound(t *testing.T) {
 }
 
 func TestRemoveUserGameLibraryGameAsWishlisted(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 	addOwnedGame(t, store, 100)
 
@@ -687,6 +710,7 @@ func TestRemoveUserGameLibraryGameAsWishlisted(t *testing.T) {
 }
 
 func TestUpdateGameDetailsNotInLibrary(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 
@@ -698,6 +722,7 @@ func TestUpdateGameDetailsNotInLibrary(t *testing.T) {
 }
 
 func TestListLibraryOrder(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	setupLibraryDLCs(t, store)
@@ -750,6 +775,7 @@ func TestListLibraryOrder(t *testing.T) {
 }
 
 func TestListLibraryEntry(t *testing.T) {
+	t.Parallel()
 	date := func(month time.Month, day int) time.Time { return time.Date(2026, month, day, 0, 0, 0, 0, time.UTC) }
 
 	tests := []struct {
@@ -857,6 +883,7 @@ func equalTimePtr(a, b *time.Time) bool {
 }
 
 func TestAddToLibraryClearsWishlist(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	game := newGameParams(100, "Test Game")
@@ -880,6 +907,7 @@ func TestAddToLibraryClearsWishlist(t *testing.T) {
 }
 
 func TestAddToLibraryNotOwned(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	game := newGameParams(100, "Test Game")
@@ -911,6 +939,7 @@ func TestAddToLibraryNotOwned(t *testing.T) {
 }
 
 func TestAddToLibraryNotOwnedThenOwned(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	game := newGameParams(100, "Test Game")
@@ -936,6 +965,7 @@ func TestAddToLibraryNotOwnedThenOwned(t *testing.T) {
 }
 
 func TestAddToLibraryNotOwnedClearsWishlist(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	game := newGameParams(100, "Test Game")
@@ -957,6 +987,7 @@ func TestAddToLibraryNotOwnedClearsWishlist(t *testing.T) {
 }
 
 func TestAddToLibrarySameGameDifferentPlatforms(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	game := newGameParams(100, "Test Game")
@@ -972,6 +1003,7 @@ func TestAddToLibrarySameGameDifferentPlatforms(t *testing.T) {
 }
 
 func TestAddToLibraryDifferentGamesSamePlatform(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	platform := newPlatformParams(6, "PC")
@@ -989,6 +1021,7 @@ func TestAddToLibraryDifferentGamesSamePlatform(t *testing.T) {
 }
 
 func TestAddToLibrarySameGameSamePlatform(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	game := newGameParams(100, "Test Game")
@@ -1005,6 +1038,7 @@ func TestAddToLibrarySameGameSamePlatform(t *testing.T) {
 }
 
 func TestAddToLibraryPreservesStatus(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	game := newGameParams(100, "Test Game")
@@ -1032,6 +1066,7 @@ func TestAddToLibraryPreservesStatus(t *testing.T) {
 }
 
 func TestAddToLibraryUpdatesGameInfo(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 

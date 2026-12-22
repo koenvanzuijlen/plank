@@ -10,6 +10,7 @@ import (
 
 // TestSetupNeeded checks that setup is needed until CompleteSetup runs.
 func TestSetupNeeded(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 	ctx := t.Context()
 
@@ -37,6 +38,7 @@ func TestSetupNeeded(t *testing.T) {
 // TestCompleteSetup checks that setup works once and that a second setup does not create a user. The User that
 // CompleteSetup returns has no theme. The stored user has the default theme.
 func TestCompleteSetup(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 	ctx := t.Context()
 	want := User{ID: 1, Username: "koen", Role: "admin"}
@@ -74,6 +76,7 @@ func TestCompleteSetup(t *testing.T) {
 
 // TestCompleteSetupKeepsLibrary checks that setup keeps the library of the seeded user.
 func TestCompleteSetupKeepsLibrary(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 	ctx := t.Context()
 
@@ -99,6 +102,7 @@ func TestCompleteSetupKeepsLibrary(t *testing.T) {
 
 // TestUserByUsernameNotFound checks that an unknown username returns ErrUserNotFound.
 func TestUserByUsernameNotFound(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 
 	_, _, err := store.UserByUsername(t.Context(), "nobody")
@@ -125,6 +129,7 @@ func newTwoUserStore(t *testing.T) *Store {
 
 // TestRenameUser checks which renames succeed. The own username counts as success.
 func TestRenameUser(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name     string
 		userID   int64
@@ -151,6 +156,7 @@ func TestRenameUser(t *testing.T) {
 
 // TestRenameUserStoresUsername checks that the user has the new username after a rename.
 func TestRenameUserStoresUsername(t *testing.T) {
+	t.Parallel()
 	store := newTwoUserStore(t)
 	ctx := t.Context()
 
@@ -170,6 +176,7 @@ func TestRenameUserStoresUsername(t *testing.T) {
 // TestChangePassword checks that a password change stores the new hash and deletes only the other sessions of
 // the user.
 func TestChangePassword(t *testing.T) {
+	t.Parallel()
 	store := newTwoUserStore(t)
 	ctx := t.Context()
 	t0 := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
@@ -220,6 +227,7 @@ func TestChangePassword(t *testing.T) {
 
 // TestChangePasswordAllSessions checks that an empty keepTokenHash deletes all sessions of the user.
 func TestChangePasswordAllSessions(t *testing.T) {
+	t.Parallel()
 	store := newTwoUserStore(t)
 	ctx := t.Context()
 	t0 := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
@@ -239,6 +247,7 @@ func TestChangePasswordAllSessions(t *testing.T) {
 
 // TestChangePasswordUnknownUser checks that a password change of an unknown user returns ErrUserNotFound.
 func TestChangePasswordUnknownUser(t *testing.T) {
+	t.Parallel()
 	store := newTwoUserStore(t)
 
 	err := store.ChangePassword(t.Context(), 99, "h", "")
@@ -249,6 +258,7 @@ func TestChangePasswordUnknownUser(t *testing.T) {
 
 // TestPasswordHashUnknownUser checks that the password hash of an unknown user returns ErrUserNotFound.
 func TestPasswordHashUnknownUser(t *testing.T) {
+	t.Parallel()
 	store := newTwoUserStore(t)
 
 	_, err := store.PasswordHash(t.Context(), 99)
@@ -259,6 +269,7 @@ func TestPasswordHashUnknownUser(t *testing.T) {
 
 // TestCreateUser checks which users can be created. The rows run in order on one store.
 func TestCreateUser(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 	ctx := t.Context()
 	if _, err := store.CompleteSetup(ctx, "koen", "hash"); err != nil {
@@ -306,6 +317,7 @@ func TestCreateUser(t *testing.T) {
 
 // TestListUsers checks that ListUsers returns all users, sorted by username.
 func TestListUsers(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 	ctx := t.Context()
 	if _, err := store.CompleteSetup(ctx, "koen", "hash"); err != nil {
@@ -333,6 +345,7 @@ func TestListUsers(t *testing.T) {
 
 // TestSetUserRole checks which role changes succeed.
 func TestSetUserRole(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		userID  int64
@@ -371,6 +384,7 @@ func TestSetUserRole(t *testing.T) {
 
 // TestSetUserTimeZone checks that a time zone is stored, read back and cleared again.
 func TestSetUserTimeZone(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 	ctx := t.Context()
 	if _, err := store.CompleteSetup(ctx, "koen", "hash"); err != nil {
@@ -417,6 +431,7 @@ func timeZoneText(timeZone *string) string {
 
 // TestSetUserTimeZoneUnknownUser checks that an unknown user ID returns ErrUserNotFound.
 func TestSetUserTimeZoneUnknownUser(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 
 	err := store.SetUserTimeZone(t.Context(), 99, nil)
@@ -427,6 +442,7 @@ func TestSetUserTimeZoneUnknownUser(t *testing.T) {
 
 // TestThemeValid checks which values are valid themes. The check is case-sensitive.
 func TestThemeValid(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		theme Theme
 		want  bool
@@ -447,6 +463,7 @@ func TestThemeValid(t *testing.T) {
 
 // TestSetUserTheme checks the default theme of a user and that each theme is stored and read back.
 func TestSetUserTheme(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 	ctx := t.Context()
 	if _, err := store.CompleteSetup(ctx, "koen", "hash"); err != nil {
@@ -485,6 +502,7 @@ func TestSetUserTheme(t *testing.T) {
 
 // TestSetUserThemeErrors checks the errors of SetUserTheme, and that a failed change keeps the stored theme.
 func TestSetUserThemeErrors(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name       string
 		userID     int64
@@ -522,6 +540,7 @@ func TestSetUserThemeErrors(t *testing.T) {
 // TestDeleteUser checks that a delete removes all data of the user and keeps the data of the other users and the
 // catalog.
 func TestDeleteUser(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 	ctx := t.Context()
 	now := time.Now().UTC()
@@ -583,6 +602,7 @@ func TestDeleteUser(t *testing.T) {
 // TestDeleteUserDeletesGameLists checks that deleting a user deletes the lists of the user. SQLite gives the next user
 // the free ID, so without the cascade that user would get the old lists.
 func TestDeleteUserDeletesGameLists(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 	ctx := t.Context()
 	if _, err := store.CompleteSetup(ctx, "koen", "hash"); err != nil {

@@ -13,6 +13,7 @@ var throttleT0 = time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC)
 
 // TestSignInLockDuration tests the lock period for each number of attempts.
 func TestSignInLockDuration(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		count int
 		want  time.Duration
@@ -43,6 +44,7 @@ type throttleStep struct {
 
 // TestSignInThrottle tests the count, the lock, the reset and forgetting of sign-in attempts.
 func TestSignInThrottle(t *testing.T) {
+	t.Parallel()
 	var fiveFree []throttleStep
 	for i := range 5 {
 		fiveFree = append(fiveFree, throttleStep{username: "admin", at: time.Duration(i) * time.Second})
@@ -101,6 +103,7 @@ func TestSignInThrottle(t *testing.T) {
 
 // TestSignInThrottleConcurrent tests that parallel attempts cannot pass the number of free attempts.
 func TestSignInThrottleConcurrent(t *testing.T) {
+	t.Parallel()
 	throttle := newSignInThrottle()
 	var allowed atomic.Int32
 	var wg sync.WaitGroup
@@ -120,6 +123,7 @@ func TestSignInThrottleConcurrent(t *testing.T) {
 
 // TestSignInThrottleSweep tests that an attempt removes the counts that are older than signInForgetAfter.
 func TestSignInThrottleSweep(t *testing.T) {
+	t.Parallel()
 	throttle := newSignInThrottle()
 	throttle.attempt("admin", throttleT0)
 	throttle.attempt("koen", throttleT0.Add(time.Hour))
@@ -134,6 +138,7 @@ func TestSignInThrottleSweep(t *testing.T) {
 
 // TestSignInLockedMessage tests that the lock message rounds the wait up to whole minutes.
 func TestSignInLockedMessage(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		wait time.Duration
 		want string

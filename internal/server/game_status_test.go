@@ -8,6 +8,7 @@ import (
 
 // TestGameStatusIconFiles checks that every status has an icon file.
 func TestGameStatusIconFiles(t *testing.T) {
+	t.Parallel()
 	for _, status := range database.GameStatuses {
 		name := gameStatusIcon(status)
 		path := "icons/" + name + ".svg"
@@ -19,6 +20,7 @@ func TestGameStatusIconFiles(t *testing.T) {
 
 // TestGameStatusIconUnknown checks that an unknown status has no icon.
 func TestGameStatusIconUnknown(t *testing.T) {
+	t.Parallel()
 	if got := gameStatusIcon(database.GameStatus("unknown")); got != "" {
 		t.Errorf("gameStatusIcon(unknown) = %q, want %q", got, "")
 	}
@@ -26,6 +28,7 @@ func TestGameStatusIconUnknown(t *testing.T) {
 
 // TestGameStatusLabel checks that the label starts with a capital letter and that an empty status does not panic.
 func TestGameStatusLabel(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		status database.GameStatus
 		want   string

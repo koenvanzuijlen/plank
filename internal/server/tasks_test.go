@@ -13,6 +13,7 @@ import (
 // TestRunOnSchedule checks that runOnSchedule calls the job at each time of the schedule and not before, and returns
 // nil when the context ends.
 func TestRunOnSchedule(t *testing.T) {
+	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		// In the bubble of synctest, the clock starts at 2000-01-01 00:00:00 UTC.
 		ctx, cancel := context.WithCancel(t.Context())
@@ -68,6 +69,7 @@ func TestRunOnSchedule(t *testing.T) {
 // TestRunOnScheduleInvalid checks that runOnSchedule returns an error for a schedule that gronx rejects, and never
 // calls the job.
 func TestRunOnScheduleInvalid(t *testing.T) {
+	t.Parallel()
 	var runs int
 	err := runOnSchedule(t.Context(), "61 4 * * *", time.Now, nil, func(context.Context) { runs++ })
 	if err == nil {
@@ -81,6 +83,7 @@ func TestRunOnScheduleInvalid(t *testing.T) {
 // TestRunOnScheduleRunNow checks that runOnSchedule with an empty schedule runs the job once for each value on runNow,
 // and never on its own.
 func TestRunOnScheduleRunNow(t *testing.T) {
+	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		// In the bubble of synctest, the clock starts at 2000-01-01 00:00:00 UTC.
 		ctx, cancel := context.WithCancel(t.Context())
@@ -130,6 +133,7 @@ func onlyTaskRun(t *testing.T, server *Server, name string) dbgen.TaskRun {
 
 // TestRunTask checks what runTask stores for a run that succeeds and for a run that fails.
 func TestRunTask(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name       string
 		runErr     error
@@ -164,6 +168,7 @@ func TestRunTask(t *testing.T) {
 // TestRunTaskCanceled checks that a run that stops because its context ended stays running in the database, so the
 // next start can mark it as interrupted.
 func TestRunTaskCanceled(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	server.now = func() time.Time { return refreshTime }
 	ctx, cancel := context.WithCancel(t.Context())
@@ -186,6 +191,7 @@ func TestRunTaskCanceled(t *testing.T) {
 // TestRunTasksInterrupts checks that RunTasks marks the runs that were still running as interrupted before it starts
 // the tasks.
 func TestRunTasksInterrupts(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	if err := server.store.StartTaskRun(t.Context(), "old", refreshTime); err != nil {
 		t.Fatalf("StartTaskRun() failed: %v", err)
@@ -202,6 +208,7 @@ func TestRunTasksInterrupts(t *testing.T) {
 // TestRunTasksRunsAtStart checks that RunTasks runs a task with RunAtStart once at the start, and does not run a task
 // without it.
 func TestRunTasksRunsAtStart(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	runs := make(chan string, 2)
 	newTask := func(name string, runAtStart bool) *task {
@@ -243,6 +250,7 @@ func TestRunTasksRunsAtStart(t *testing.T) {
 // TestStartTask checks what startTask reports for an unknown task, for a task without a loop, and for a task whose loop
 // waits.
 func TestStartTask(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name        string
 		task        string

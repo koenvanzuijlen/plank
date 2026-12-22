@@ -7,6 +7,7 @@ import (
 )
 
 func TestAddToWishlist(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	game := newGameParams(100, "Test Game")
@@ -32,6 +33,7 @@ func TestAddToWishlist(t *testing.T) {
 }
 
 func TestAddToWishlistDuplicate(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	game := newGameParams(100, "Test Game")
@@ -44,6 +46,7 @@ func TestAddToWishlistDuplicate(t *testing.T) {
 }
 
 func TestAddToWishlistOwnedGame(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	game := newGameParams(100, "Test Game")

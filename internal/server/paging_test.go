@@ -7,6 +7,7 @@ import (
 
 // TestPageCount checks that a partial page counts as a page and that 0 items give 0 pages.
 func TestPageCount(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		total, size int
 		want        int
@@ -27,6 +28,7 @@ func TestPageCount(t *testing.T) {
 
 // TestPageItems checks the items of full pages, of the last partial page and of a page after the last page.
 func TestPageItems(t *testing.T) {
+	t.Parallel()
 	items := []int{1, 2, 3, 4, 5}
 	tests := []struct {
 		page int

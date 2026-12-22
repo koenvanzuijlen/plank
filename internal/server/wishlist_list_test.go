@@ -25,6 +25,7 @@ func wishlistRowBuilder() func(title string, released, added *time.Time) dbgen.L
 }
 
 func TestWishlistQueryURL(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name  string
 		query wishlistQuery
@@ -53,6 +54,7 @@ func wishlistTitles(rows []dbgen.ListWishlistedUserGamesRow) []string {
 }
 
 func TestSortWishlist(t *testing.T) {
+	t.Parallel()
 	released := func() []dbgen.ListWishlistedUserGamesRow {
 		r := wishlistRowBuilder()
 		return []dbgen.ListWishlistedUserGamesRow{

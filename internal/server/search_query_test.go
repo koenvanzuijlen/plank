@@ -7,6 +7,7 @@ import (
 
 // TestParseSearchQuery checks the default page and that a page that isn't a positive integer is rejected.
 func TestParseSearchQuery(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		query  string
 		want   searchQuery
@@ -40,6 +41,7 @@ func TestParseSearchQuery(t *testing.T) {
 
 // TestSearchURL checks that page 1 has no page value and that the text is escaped.
 func TestSearchURL(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		text string
 		page int

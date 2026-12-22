@@ -10,6 +10,7 @@ import (
 )
 
 func TestSaveGame(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 
@@ -29,6 +30,7 @@ func TestSaveGame(t *testing.T) {
 }
 
 func TestSaveGameReplacesPlatforms(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 
@@ -46,6 +48,7 @@ func TestSaveGameReplacesPlatforms(t *testing.T) {
 }
 
 func TestSaveGamePlatformReleases(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 
@@ -93,6 +96,7 @@ func TestSaveGamePlatformReleases(t *testing.T) {
 }
 
 func TestSaveGameKeepsDLCsFetchedAt(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 
@@ -117,6 +121,7 @@ func TestSaveGameKeepsDLCsFetchedAt(t *testing.T) {
 }
 
 func TestListCatalogIGDBIDs(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name  string
 		setup func(t *testing.T, store *Store)
@@ -149,6 +154,7 @@ func TestListCatalogIGDBIDs(t *testing.T) {
 }
 
 func TestDeleteUnusedGames(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	now := time.Now().UTC()
@@ -215,6 +221,7 @@ func TestDeleteUnusedGames(t *testing.T) {
 }
 
 func TestDeleteUnusedGamesEmpty(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 
 	deleted, err := store.DeleteUnusedGames(t.Context())
@@ -227,6 +234,7 @@ func TestDeleteUnusedGamesEmpty(t *testing.T) {
 }
 
 func TestSaveGameGenres(t *testing.T) {
+	t.Parallel()
 	rpg := newGenreParams(12, "Role-playing (RPG)")
 	tests := []struct {
 		name   string
@@ -273,6 +281,7 @@ func TestSaveGameGenres(t *testing.T) {
 }
 
 func TestSaveGameCatalogData(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name   string
 		first  CatalogGame
@@ -354,6 +363,7 @@ func TestSaveGameCatalogData(t *testing.T) {
 }
 
 func TestGetGameCompanyRoles(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 
@@ -381,6 +391,7 @@ func TestGetGameCompanyRoles(t *testing.T) {
 }
 
 func TestSaveGameCompanyWithoutRole(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 
@@ -398,6 +409,7 @@ func TestSaveGameCompanyWithoutRole(t *testing.T) {
 }
 
 func TestDeleteUnusedGamesWithCatalogData(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 
@@ -424,6 +436,7 @@ func TestDeleteUnusedGamesWithCatalogData(t *testing.T) {
 }
 
 func TestAddSavesCatalogData(t *testing.T) {
+	t.Parallel()
 	game := CatalogGame{
 		Game:      newGameParams(100, "Test Game"),
 		Platforms: []dbgen.UpsertPlatformParams{newPlatformParams(6, "PC"), newPlatformParams(48, "PS4")},

@@ -24,6 +24,7 @@ func newSessionStore(t *testing.T) *Store {
 
 // TestSessionUser checks expiry, renewal and lookup of sessions.
 func TestSessionUser(t *testing.T) {
+	t.Parallel()
 	t0 := sessionT0
 	tests := []struct {
 		name        string
@@ -79,6 +80,7 @@ func TestSessionUser(t *testing.T) {
 
 // TestSessionRenewalDue checks the renewal threshold.
 func TestSessionRenewalDue(t *testing.T) {
+	t.Parallel()
 	now := sessionT0
 	tests := []struct {
 		name      string
@@ -102,6 +104,7 @@ func TestSessionRenewalDue(t *testing.T) {
 
 // TestCreateSessionDeletesExpired checks that CreateSession removes expired sessions.
 func TestCreateSessionDeletesExpired(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 	ctx := t.Context()
 	if _, err := store.CompleteSetup(ctx, "koen", "hash"); err != nil {
@@ -125,6 +128,7 @@ func TestCreateSessionDeletesExpired(t *testing.T) {
 
 // TestDeleteSession checks that DeleteSession removes a session and that deleting again succeeds.
 func TestDeleteSession(t *testing.T) {
+	t.Parallel()
 	store := newSessionStore(t)
 	ctx := t.Context()
 
@@ -142,6 +146,7 @@ func TestDeleteSession(t *testing.T) {
 
 // TestSessionNonUTC checks that session times in other zones compare by instant, not by text.
 func TestSessionNonUTC(t *testing.T) {
+	t.Parallel()
 	zone := time.FixedZone("x", 14*3600)
 	store := newTestStore(t)
 	ctx := t.Context()

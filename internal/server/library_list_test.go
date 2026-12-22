@@ -46,6 +46,7 @@ func titles(entries []database.LibraryEntry) []string {
 }
 
 func TestFilterLibrary(t *testing.T) {
+	t.Parallel()
 	entries := func() []database.LibraryEntry {
 		e := entryBuilder()
 		return []database.LibraryEntry{
@@ -82,6 +83,7 @@ func TestFilterLibrary(t *testing.T) {
 }
 
 func TestLibraryQueryStatusToggles(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name       string
 		query      libraryQuery
@@ -163,6 +165,7 @@ func TestLibraryQueryStatusToggles(t *testing.T) {
 }
 
 func TestLibraryQueryOrderToggleURL(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name  string
 		query libraryQuery
@@ -194,6 +197,7 @@ func TestLibraryQueryOrderToggleURL(t *testing.T) {
 }
 
 func TestLibraryQueryURL(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name  string
 		query libraryQuery
@@ -241,6 +245,7 @@ func TestLibraryQueryURL(t *testing.T) {
 }
 
 func TestLibraryQuerySelectToggleURL(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name  string
 		query libraryQuery
@@ -277,6 +282,7 @@ func TestLibraryQuerySelectToggleURL(t *testing.T) {
 }
 
 func TestLibraryQueryEditURL(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name  string
 		query libraryQuery
@@ -309,6 +315,7 @@ func TestLibraryQueryEditURL(t *testing.T) {
 }
 
 func TestLibraryQueryStatusTogglesKeepsQuery(t *testing.T) {
+	t.Parallel()
 	// The query slice has room for one more status, so an append without a copy writes into backing[1].
 	backing := []database.GameStatus{database.GameStatusShelved, database.GameStatusCompleted}
 	libraryQuery{Statuses: backing[:1], Sort: librarySortTitle}.StatusToggles()
@@ -320,6 +327,7 @@ func TestLibraryQueryStatusTogglesKeepsQuery(t *testing.T) {
 }
 
 func TestParseLibraryQuery(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name          string
 		query         string
@@ -415,6 +423,7 @@ func TestParseLibraryQuery(t *testing.T) {
 }
 
 func TestRandomSample(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		entries []int
@@ -451,6 +460,7 @@ func TestRandomSample(t *testing.T) {
 }
 
 func TestSortLibrary(t *testing.T) {
+	t.Parallel()
 	e := entryBuilder()
 	tests := []struct {
 		name    string

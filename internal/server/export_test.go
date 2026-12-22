@@ -11,6 +11,7 @@ import (
 // TestExportJSON checks the exact format of the export file: time zone and truncation, null values, empty lists,
 // embedded fields, HTML characters, key names and the lists.
 func TestExportJSON(t *testing.T) {
+	t.Parallel()
 	exportedAt := time.Date(2026, 11, 15, 9, 50, 1, 500_000_000, time.FixedZone("CET", 3600))
 	date := func(year int, month time.Month, day int) *time.Time {
 		d := time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
@@ -214,6 +215,7 @@ func TestExportJSON(t *testing.T) {
 // TestNewExportListsEmpty checks that a user without games gets empty lists, not nil lists, so the export file holds []
 // and not null.
 func TestNewExportListsEmpty(t *testing.T) {
+	t.Parallel()
 	library, wishlist := newExportLists(database.ExportData{})
 
 	if library == nil || len(library) != 0 {
@@ -227,6 +229,7 @@ func TestNewExportListsEmpty(t *testing.T) {
 // TestNewExportGameListsEmpty checks that a user without lists gets an empty list, not a nil list, so the export file
 // holds [] and not null.
 func TestNewExportGameListsEmpty(t *testing.T) {
+	t.Parallel()
 	got := newExportGameLists(nil)
 
 	if got == nil || len(got) != 0 {
@@ -236,6 +239,7 @@ func TestNewExportGameListsEmpty(t *testing.T) {
 
 // TestExportFilename checks that the file name uses the date in the time zone of the export time.
 func TestExportFilename(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name       string
 		exportedAt time.Time
@@ -258,6 +262,7 @@ func TestExportFilename(t *testing.T) {
 // TestExportAllFilename checks that the file name of the export of all users uses the date in the time zone of the
 // export time, not the date in UTC.
 func TestExportAllFilename(t *testing.T) {
+	t.Parallel()
 	cet := time.FixedZone("CET", 3600)
 	tests := []struct {
 		name       string

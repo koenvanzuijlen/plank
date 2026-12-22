@@ -42,6 +42,7 @@ func releaseDateCases() []struct {
 }
 
 func TestReleaseDateLabel(t *testing.T) {
+	t.Parallel()
 	for _, tt := range releaseDateCases() {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := releaseDateLabel(tt.releasedAt, tt.format); got != tt.wantLabel {
@@ -52,6 +53,7 @@ func TestReleaseDateLabel(t *testing.T) {
 }
 
 func TestReleaseDateTime(t *testing.T) {
+	t.Parallel()
 	for _, tt := range releaseDateCases() {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := releaseDateTime(tt.releasedAt, tt.format); got != tt.wantDateTime {
@@ -62,6 +64,7 @@ func TestReleaseDateTime(t *testing.T) {
 }
 
 func TestReleaseGroups(t *testing.T) {
+	t.Parallel()
 	may19 := time.Date(2015, 5, 19, 0, 0, 0, 0, time.UTC)
 	oct15 := time.Date(2019, 10, 15, 0, 0, 0, 0, time.UTC)
 	jan1 := time.Date(2022, 1, 1, 0, 0, 0, 0, time.UTC)

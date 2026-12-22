@@ -9,6 +9,7 @@ import (
 // TestListUserGameStates checks the state of a library game and a wishlist game, and that games of another user and
 // unknown games are not in the map.
 func TestListUserGameStates(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 	ctx := t.Context()
 	now := time.Now().UTC()
@@ -44,6 +45,7 @@ func TestListUserGameStates(t *testing.T) {
 
 // TestListUserGameStatesEmpty checks that no IGDB IDs give an empty map and no error.
 func TestListUserGameStatesEmpty(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 
 	got, err := store.ListUserGameStates(t.Context(), 1, nil)

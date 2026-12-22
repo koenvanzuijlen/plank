@@ -7,6 +7,7 @@ import (
 )
 
 func TestStartPlaythrough(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	platformIGDBID := int64(11)
@@ -52,6 +53,7 @@ func TestStartPlaythrough(t *testing.T) {
 }
 
 func TestStartPlaythroughWithoutPlatformAndName(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 
@@ -71,6 +73,7 @@ func TestStartPlaythroughWithoutPlatformAndName(t *testing.T) {
 }
 
 func TestStartPlaythroughNotInLibrary(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 
@@ -81,6 +84,7 @@ func TestStartPlaythroughNotInLibrary(t *testing.T) {
 }
 
 func TestStartPlaythroughWishlistedGame(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 
@@ -96,6 +100,7 @@ func TestStartPlaythroughWishlistedGame(t *testing.T) {
 }
 
 func TestStartPlaythroughUnknownPlatform(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 
@@ -109,6 +114,7 @@ func TestStartPlaythroughUnknownPlatform(t *testing.T) {
 }
 
 func TestStartPlaythroughStatus(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name       string
 		status     GameStatus
@@ -144,6 +150,7 @@ func TestStartPlaythroughStatus(t *testing.T) {
 }
 
 func TestSetPlaythroughOutcome(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		outcome    PlaythroughOutcome
 		wantStatus GameStatus
@@ -190,6 +197,7 @@ func TestSetPlaythroughOutcome(t *testing.T) {
 }
 
 func TestSetPlaythroughOutcomeOtherPlaying(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	addOwnedGame(t, store, 100)
@@ -215,6 +223,7 @@ func TestSetPlaythroughOutcomeOtherPlaying(t *testing.T) {
 }
 
 func TestSetPlaythroughOutcomeReopen(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	addOwnedGame(t, store, 100)
@@ -245,6 +254,7 @@ func TestSetPlaythroughOutcomeReopen(t *testing.T) {
 }
 
 func TestSetPlaythroughOutcomeSameOutcomeTwice(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	addOwnedGame(t, store, 100)
@@ -276,6 +286,7 @@ func TestSetPlaythroughOutcomeSameOutcomeTwice(t *testing.T) {
 }
 
 func TestSetPlaythroughOutcomeErrors(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		igdbID  int64
@@ -308,6 +319,7 @@ func TestSetPlaythroughOutcomeErrors(t *testing.T) {
 }
 
 func TestUpdatePlaythroughDetails(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	addOwnedGame(t, store, 100)
@@ -352,6 +364,7 @@ func TestUpdatePlaythroughDetails(t *testing.T) {
 }
 
 func TestUpdatePlaythroughDetailsClearFields(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	addOwnedGame(t, store, 100)
@@ -383,6 +396,7 @@ func TestUpdatePlaythroughDetailsClearFields(t *testing.T) {
 }
 
 func TestUpdatePlaythroughDetailsErrors(t *testing.T) {
+	t.Parallel()
 	unknownPlatformID := int64(999)
 	startedAt := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	finishedAt := time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)
@@ -420,6 +434,7 @@ func TestUpdatePlaythroughDetailsErrors(t *testing.T) {
 }
 
 func TestDeletePlaythrough(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 
@@ -450,6 +465,7 @@ func TestDeletePlaythrough(t *testing.T) {
 }
 
 func TestDeletePlaythroughTwice(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 
@@ -472,6 +488,7 @@ func TestDeletePlaythroughTwice(t *testing.T) {
 }
 
 func TestDeletePlaythroughOtherGame(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	platform := newPlatformParams(11, "Xbox")
@@ -497,6 +514,7 @@ func TestDeletePlaythroughOtherGame(t *testing.T) {
 }
 
 func TestDeletePlaythroughNotInLibrary(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 
@@ -507,6 +525,7 @@ func TestDeletePlaythroughNotInLibrary(t *testing.T) {
 }
 
 func TestDateOf(t *testing.T) {
+	t.Parallel()
 	plus2 := time.FixedZone("+02:00", 2*60*60)
 
 	tests := []struct {
@@ -531,6 +550,7 @@ func TestDateOf(t *testing.T) {
 }
 
 func TestValidPlaythroughDates(t *testing.T) {
+	t.Parallel()
 	day1 := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	day2 := time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)
 

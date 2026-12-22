@@ -18,6 +18,7 @@ import (
 
 // TestSplitGameLists checks that the lists that hold the game and the other lists keep the order of the rows.
 func TestSplitGameLists(t *testing.T) {
+	t.Parallel()
 	ids := func(lists []dbgen.GameList) []int64 {
 		got := []int64{}
 		for _, l := range lists {
@@ -60,6 +61,7 @@ func TestSplitGameLists(t *testing.T) {
 // TestHandleGameListsSection checks what the section "Your lists" of the game page shows without lists, with a list
 // that does not hold the game, and with a list that holds it.
 func TestHandleGameListsSection(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name       string
 		createList bool
@@ -110,6 +112,7 @@ func TestHandleGameListsSection(t *testing.T) {
 }
 
 func TestHandleGameValidation(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		path string
@@ -134,6 +137,7 @@ func TestHandleGameValidation(t *testing.T) {
 }
 
 func TestHandleGameFromIGDB(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	server.igdbClient = &fakeIGDB{game: loadIGDBGame(t, "game_by_id.json")}
 
@@ -145,6 +149,7 @@ func TestHandleGameFromIGDB(t *testing.T) {
 }
 
 func TestHandleGameWithoutReleaseDate(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	game := loadIGDBGame(t, "game_by_id.json")
 	game.FirstReleaseDate = 0
@@ -157,6 +162,7 @@ func TestHandleGameWithoutReleaseDate(t *testing.T) {
 }
 
 func TestHandleGameCached(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	fake := &fakeIGDB{game: loadIGDBGame(t, "game_by_id.json")}
 	server.igdbClient = fake
@@ -174,6 +180,7 @@ func TestHandleGameCached(t *testing.T) {
 }
 
 func TestHandleGameUncachedIGDBError(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	server.igdbClient = &fakeIGDB{gameErr: errors.New("down")}
 
@@ -185,6 +192,7 @@ func TestHandleGameUncachedIGDBError(t *testing.T) {
 }
 
 func TestHandleRefreshGame(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name         string
 		path         string
@@ -219,6 +227,7 @@ func TestHandleRefreshGame(t *testing.T) {
 }
 
 func TestHandleRefreshGameSaves(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	fake := addStaleTestGame(t, server)
 	fake.dlcs = loadIGDBGames(t, "dlcs.json")
@@ -249,6 +258,7 @@ func TestHandleRefreshGameSaves(t *testing.T) {
 }
 
 func TestHandleRefreshGameDLC(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	fake := addStaleTestGame(t, server)
 	fake.game = loadIGDBGame(t, "game_by_id_dlc.json")
@@ -264,6 +274,7 @@ func TestHandleRefreshGameDLC(t *testing.T) {
 }
 
 func TestHandleGameUpdatedAt(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	addStaleTestGame(t, server)
 	zone := "Europe/Amsterdam"
@@ -279,6 +290,7 @@ func TestHandleGameUpdatedAt(t *testing.T) {
 }
 
 func TestHandleGameDLCParentInLibrary(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	fake := addTestGame(t, server)
 	fake.game = loadIGDBGame(t, "game_by_id_dlc.json")
@@ -289,6 +301,7 @@ func TestHandleGameDLCParentInLibrary(t *testing.T) {
 }
 
 func TestHandleGameDLCParentNotInLibrary(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	fake := &fakeIGDB{game: loadIGDBGame(t, "game_by_id.json")}
 	server.igdbClient = fake
@@ -302,6 +315,7 @@ func TestHandleGameDLCParentNotInLibrary(t *testing.T) {
 }
 
 func TestHandleGameNotInIGDB(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	server.igdbClient = &fakeIGDB{gameErr: igdb.ErrGameNotFound}
 
@@ -315,6 +329,7 @@ func TestHandleGameNotInIGDB(t *testing.T) {
 }
 
 func TestHandleGameInLibrary(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	addTestGame(t, server)
 
@@ -331,6 +346,7 @@ func TestHandleGameInLibrary(t *testing.T) {
 
 // TestHandleGameRatingInputChecked checks that the rating input of the game page checks the saved rating.
 func TestHandleGameRatingInputChecked(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name   string
 		rating string
@@ -356,6 +372,7 @@ func TestHandleGameRatingInputChecked(t *testing.T) {
 }
 
 func TestHandleGameInLibraryWishlisted(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	wishlistTestGame(t, server)
 
@@ -370,6 +387,7 @@ func TestHandleGameInLibraryWishlisted(t *testing.T) {
 }
 
 func TestHandleGameNotInLibraryForms(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	server.igdbClient = &fakeIGDB{game: loadIGDBGame(t, "game_by_id.json")}
 
@@ -380,6 +398,7 @@ func TestHandleGameNotInLibraryForms(t *testing.T) {
 }
 
 func TestHandleAddWishlistedGameToLibrary(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	wishlistTestGame(t, server)
 
@@ -402,6 +421,7 @@ func TestHandleAddWishlistedGameToLibrary(t *testing.T) {
 }
 
 func TestHandleGameActivePlaythrough(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	startTestPlaythrough(t, server, "Hard mode run", "6")
 
@@ -425,6 +445,7 @@ func TestHandleGameActivePlaythrough(t *testing.T) {
 }
 
 func TestHandleGameCompletedPlaythrough(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	playthroughID := startTestPlaythrough(t, server, "Hard mode run", "6")
 
@@ -444,6 +465,7 @@ func TestHandleGameCompletedPlaythrough(t *testing.T) {
 }
 
 func TestHandleGameDLCs(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	fake := addTestGame(t, server)
 	fake.dlcs = loadIGDBGames(t, "dlcs.json")
@@ -463,6 +485,7 @@ func TestHandleGameDLCs(t *testing.T) {
 }
 
 func TestHandleGameCopyDLCs(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	fake := addTestGame(t, server)
 	fake.dlcs = loadIGDBGames(t, "dlcs.json")
@@ -474,6 +497,7 @@ func TestHandleGameCopyDLCs(t *testing.T) {
 }
 
 func TestHandleGameDLCsNotInLibrary(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	fake := &fakeIGDB{game: loadIGDBGame(t, "game_by_id.json")}
 	fake.dlcs = loadIGDBGames(t, "dlcs.json")
@@ -486,6 +510,7 @@ func TestHandleGameDLCsNotInLibrary(t *testing.T) {
 }
 
 func TestHandleGameDLCsIncludeCopyDLC(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	addTestGameWithDLCs(t, server)
 
@@ -496,6 +521,7 @@ func TestHandleGameDLCsIncludeCopyDLC(t *testing.T) {
 }
 
 func TestHandleGameDLCsError(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	fake := addTestGame(t, server)
 	fake.dlcsErr = errors.New("igdb unavailable")
@@ -513,6 +539,7 @@ func TestHandleGameDLCsError(t *testing.T) {
 }
 
 func TestHandleGameNoDLCs(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	fake := addTestGame(t, server)
 
@@ -529,6 +556,7 @@ func TestHandleGameNoDLCs(t *testing.T) {
 }
 
 func TestHandleUpdateGameValidation(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		path string
@@ -555,6 +583,7 @@ func TestHandleUpdateGameValidation(t *testing.T) {
 }
 
 func TestHandleUpdateGame(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	addTestGame(t, server)
 
@@ -573,6 +602,7 @@ func TestHandleUpdateGame(t *testing.T) {
 }
 
 func TestHandleUpdateGameNoRating(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	addTestGame(t, server)
 
@@ -591,6 +621,7 @@ func TestHandleUpdateGameNoRating(t *testing.T) {
 }
 
 func TestHandleUpdateGameNotes(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name  string
 		notes string
@@ -620,6 +651,7 @@ func TestHandleUpdateGameNotes(t *testing.T) {
 }
 
 func TestHandleUpdateGameNotesLength(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name  string
 		notes string
@@ -645,6 +677,7 @@ func TestHandleUpdateGameNotesLength(t *testing.T) {
 }
 
 func TestHandleGameNotesPrefill(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	addTestGame(t, server)
 
@@ -659,6 +692,7 @@ func TestHandleGameNotesPrefill(t *testing.T) {
 }
 
 func TestHandleUpdateGameWishlisted(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	wishlistTestGame(t, server)
 
@@ -669,6 +703,7 @@ func TestHandleUpdateGameWishlisted(t *testing.T) {
 }
 
 func TestHandleGamePlaythroughEditFormSelectedPlatform(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	addTestGamePS4(t, server)
 	if w := postForm(t, server, "/games/1942/playthroughs", "platform=48"); w.Code != http.StatusSeeOther {
@@ -690,6 +725,7 @@ func TestHandleGamePlaythroughEditFormSelectedPlatform(t *testing.T) {
 }
 
 func TestHandleGamePlaythroughEditFormNoPlatform(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	playthroughID := startTestPlaythrough(t, server, "", "")
 
@@ -704,6 +740,7 @@ func TestHandleGamePlaythroughEditFormNoPlatform(t *testing.T) {
 }
 
 func TestHandleGamePlaythroughOutcomeAriaPressed(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	playthroughID := startTestPlaythrough(t, server, "", "")
 	action := fmt.Sprintf("/games/1942/playthroughs/%d/outcome", playthroughID)
@@ -733,6 +770,7 @@ func TestHandleGamePlaythroughOutcomeAriaPressed(t *testing.T) {
 
 // TestGameFacts checks which rows the fact list has, and their order.
 func TestGameFacts(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		details database.GameOverview
@@ -793,6 +831,7 @@ func TestGameFacts(t *testing.T) {
 
 // TestHandleGameFacts checks what the header of the game page shows in the fact list.
 func TestHandleGameFacts(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name           string
 		get            func(t *testing.T, server *Server) *httptest.ResponseRecorder

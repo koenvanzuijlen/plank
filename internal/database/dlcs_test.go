@@ -25,6 +25,7 @@ func countGamePlatforms(t *testing.T, store *Store, igdbID int64) int {
 }
 
 func TestSaveDLCs(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	addOwnedGame(t, store, 100)
@@ -55,6 +56,7 @@ func TestSaveDLCs(t *testing.T) {
 }
 
 func TestSaveDLCsPlatforms(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	addOwnedGame(t, store, 100)
@@ -76,6 +78,7 @@ func TestSaveDLCsPlatforms(t *testing.T) {
 }
 
 func TestSaveDLCsReplacesPlatforms(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	addOwnedGame(t, store, 100)
@@ -96,6 +99,7 @@ func TestSaveDLCsReplacesPlatforms(t *testing.T) {
 }
 
 func TestSaveDLCsEmpty(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	addOwnedGame(t, store, 100)
@@ -114,6 +118,7 @@ func TestSaveDLCsEmpty(t *testing.T) {
 }
 
 func TestSaveDLCsMissingParent(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	releasedAt := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -138,6 +143,7 @@ func TestSaveDLCsMissingParent(t *testing.T) {
 }
 
 func TestSaveDLCsTwice(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	addOwnedGame(t, store, 100)
@@ -172,6 +178,7 @@ func TestSaveDLCsTwice(t *testing.T) {
 }
 
 func TestSaveDLCsExcludesStandaloneExpansion(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	addOwnedGame(t, store, 100)
@@ -196,6 +203,7 @@ func TestSaveDLCsExcludesStandaloneExpansion(t *testing.T) {
 }
 
 func TestGetGameCopyDLCs(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	game := newGameParams(100, "Test Game")
@@ -229,6 +237,7 @@ func TestGetGameCopyDLCs(t *testing.T) {
 }
 
 func TestSetDLCOwned(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	setupDLCOwnership(t, store)
@@ -243,6 +252,7 @@ func TestSetDLCOwned(t *testing.T) {
 }
 
 func TestSetDLCOwnedTwice(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	setupDLCOwnership(t, store)
@@ -257,6 +267,7 @@ func TestSetDLCOwnedTwice(t *testing.T) {
 }
 
 func TestSetDLCOwnedUnown(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	setupDLCOwnership(t, store)
@@ -272,6 +283,7 @@ func TestSetDLCOwnedUnown(t *testing.T) {
 }
 
 func TestSetDLCOwnedUnownNotOwned(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	setupDLCOwnership(t, store)
@@ -284,6 +296,7 @@ func TestSetDLCOwnedUnownNotOwned(t *testing.T) {
 }
 
 func TestSetDLCOwnedCopyDLCNotFound(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name           string
 		platformIGDBID int64
@@ -308,6 +321,7 @@ func TestSetDLCOwnedCopyDLCNotFound(t *testing.T) {
 }
 
 func TestSetDLCOwnedUserGameNotFound(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name   string
 		igdbID int64
@@ -333,6 +347,7 @@ func TestSetDLCOwnedUserGameNotFound(t *testing.T) {
 }
 
 func TestAddDLCToLibrary(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 	setupDLCOwnership(t, store)
 
@@ -348,6 +363,7 @@ func TestAddDLCToLibrary(t *testing.T) {
 }
 
 func TestAddDLCToLibraryTwice(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	setupDLCOwnership(t, store)
@@ -366,6 +382,7 @@ func TestAddDLCToLibraryTwice(t *testing.T) {
 }
 
 func TestAddDLCToLibraryKeepsOwnership(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	setupDLCOwnership(t, store)
@@ -381,6 +398,7 @@ func TestAddDLCToLibraryKeepsOwnership(t *testing.T) {
 }
 
 func TestAddDLCToLibraryNotFound(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name      string
 		dlcIGDBID int64
@@ -410,6 +428,7 @@ func TestAddDLCToLibraryNotFound(t *testing.T) {
 }
 
 func TestAddDLCToLibraryUserGameNotFound(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name   string
 		igdbID int64
@@ -435,6 +454,7 @@ func TestAddDLCToLibraryUserGameNotFound(t *testing.T) {
 }
 
 func TestGetGameOwnedDLC(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 	setupLibraryDLCs(t, store)
 
@@ -446,6 +466,7 @@ func TestGetGameOwnedDLC(t *testing.T) {
 }
 
 func TestGetGameUnownedLibraryDLC(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 	setupLibraryDLCs(t, store)
 
@@ -457,6 +478,7 @@ func TestGetGameUnownedLibraryDLC(t *testing.T) {
 }
 
 func TestGetGameParentOfLibraryDLC(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 	setupLibraryDLCs(t, store)
 
@@ -468,6 +490,7 @@ func TestGetGameParentOfLibraryDLC(t *testing.T) {
 }
 
 func TestGetGameStandaloneExpansion(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	setupLibraryDLCs(t, store)
@@ -486,6 +509,7 @@ func TestGetGameStandaloneExpansion(t *testing.T) {
 }
 
 func TestGetGameDLCParentInLibrary(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 	setupLibraryDLCs(t, store)
 
@@ -496,6 +520,7 @@ func TestGetGameDLCParentInLibrary(t *testing.T) {
 }
 
 func TestGetGameDLCParentWishlisted(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 
@@ -517,6 +542,7 @@ func TestGetGameDLCParentWishlisted(t *testing.T) {
 }
 
 func TestGetGameDLCParentNotInCatalog(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 
 	dlc := newDLC(201, 100, "Orphan DLC", time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)).Game
@@ -534,6 +560,7 @@ func TestGetGameDLCParentNotInCatalog(t *testing.T) {
 }
 
 func TestAddToLibraryKeepsDLCsFetchedAt(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	addOwnedGame(t, store, 100)

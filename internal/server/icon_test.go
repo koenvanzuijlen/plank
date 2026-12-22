@@ -12,6 +12,7 @@ import (
 
 // TestIconRendersSVG checks that a known icon renders its SVG markup.
 func TestIconRendersSVG(t *testing.T) {
+	t.Parallel()
 	var sb strings.Builder
 	if err := icon("search").Render(context.Background(), &sb); err != nil {
 		t.Fatalf("icon(\"search\").Render() error = %v, want nil", err)
@@ -23,6 +24,7 @@ func TestIconRendersSVG(t *testing.T) {
 
 // TestIconUnknownName checks that an unknown icon name returns an error.
 func TestIconUnknownName(t *testing.T) {
+	t.Parallel()
 	var sb strings.Builder
 	if err := icon("does-not-exist").Render(context.Background(), &sb); err == nil {
 		t.Errorf("icon(\"does-not-exist\").Render() error = nil, want an error")
@@ -31,6 +33,7 @@ func TestIconUnknownName(t *testing.T) {
 
 // TestIconListMatchesEmbeddedFiles checks that icons.txt lists each embedded SVG file exactly once, and no other names.
 func TestIconListMatchesEmbeddedFiles(t *testing.T) {
+	t.Parallel()
 	data, err := os.ReadFile("icons/icons.txt")
 	if err != nil {
 		t.Fatalf("os.ReadFile(icons.txt) error = %v, want nil", err)

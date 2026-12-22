@@ -11,6 +11,7 @@ import (
 
 // TestGameCountLabel checks the singular and the plural of the game count of a list.
 func TestGameCountLabel(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		count int
 		want  string
@@ -29,6 +30,7 @@ func TestGameCountLabel(t *testing.T) {
 
 // TestSearchResultID checks the id of a search result.
 func TestSearchResultID(t *testing.T) {
+	t.Parallel()
 	if got := searchResultID(1942); got != "result-1942" {
 		t.Errorf("searchResultID(1942) = %q, want %q", got, "result-1942")
 	}
@@ -36,6 +38,7 @@ func TestSearchResultID(t *testing.T) {
 
 // TestSearchPanelID checks the id of a popover of a search result.
 func TestSearchPanelID(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		panel  string
 		igdbID int
@@ -52,6 +55,7 @@ func TestSearchPanelID(t *testing.T) {
 }
 
 func TestDLCTitle(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name        string
 		parentTitle string
@@ -77,6 +81,7 @@ func TestDLCTitle(t *testing.T) {
 }
 
 func TestCopySummary(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		dlcs []database.CopyDLC
@@ -98,6 +103,7 @@ func TestCopySummary(t *testing.T) {
 
 // TestDateInputValue checks that a nil date gives an empty string and a date gives the format of a date input.
 func TestDateInputValue(t *testing.T) {
+	t.Parallel()
 	date := time.Date(2026, time.January, 2, 15, 4, 5, 0, time.UTC)
 	tests := []struct {
 		name string
@@ -118,6 +124,7 @@ func TestDateInputValue(t *testing.T) {
 }
 
 func TestDateTimeLabel(t *testing.T) {
+	t.Parallel()
 	amsterdam, err := time.LoadLocation("Europe/Amsterdam")
 	if err != nil {
 		t.Fatalf("time.LoadLocation() failed: %v", err)
@@ -142,6 +149,7 @@ func TestDateTimeLabel(t *testing.T) {
 
 // TestRatingScore checks that the score shows half stars and drops the trailing zeros of whole stars.
 func TestRatingScore(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		rating int64
 		want   string
@@ -162,6 +170,7 @@ func TestRatingScore(t *testing.T) {
 }
 
 func TestOutcomeLabel(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		outcome string
 		want    string
@@ -182,6 +191,7 @@ func TestOutcomeLabel(t *testing.T) {
 }
 
 func TestRatingLabel(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name   string
 		rating int64
@@ -221,6 +231,7 @@ func platformEntry(p dbgen.Platform) dbgen.ListPlaythroughsForUserGameIDRow {
 // TestPlaythroughPlatformOptions checks that the platform options are the owned platforms, plus the platform of the
 // playthrough if it is not owned.
 func TestPlaythroughPlatformOptions(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name  string
 		owned []dbgen.Platform
@@ -268,6 +279,7 @@ func TestPlaythroughPlatformOptions(t *testing.T) {
 
 // TestThemeLabel checks the text of each theme in the theme setting.
 func TestThemeLabel(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		theme database.Theme
 		want  string
@@ -286,6 +298,7 @@ func TestThemeLabel(t *testing.T) {
 // TestPlaythroughPlatformOptionsKeepsOwned checks that a call does not change the result of an earlier call when owned
 // has spare capacity. Without a copy, both results share the backing array of owned.
 func TestPlaythroughPlatformOptionsKeepsOwned(t *testing.T) {
+	t.Parallel()
 	owned := make([]dbgen.Platform, 1, 2)
 	owned[0] = testPlatformPC
 

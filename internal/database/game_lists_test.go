@@ -12,6 +12,7 @@ import (
 
 // TestCreateGameList checks that a new list stores its name, its description and its owner.
 func TestCreateGameList(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 	ctx := t.Context()
 
@@ -47,6 +48,7 @@ func TestCreateGameList(t *testing.T) {
 // TestCreateGameListNameTaken checks that the names of the lists of one user are unique without case, and that other
 // users can use the same name.
 func TestCreateGameListNameTaken(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		userID  int64
@@ -74,6 +76,7 @@ func TestCreateGameListNameTaken(t *testing.T) {
 
 // TestGetGameListNotFound checks that a list of another user and an unknown ID both give ErrGameListNotFound.
 func TestGetGameListNotFound(t *testing.T) {
+	t.Parallel()
 	store := newTwoUserStore(t)
 	list := createGameList(t, store, 1, "RPGs")
 	if list.ID != 1 {
@@ -102,6 +105,7 @@ func TestGetGameListNotFound(t *testing.T) {
 
 // TestUpdateGameList checks which updates succeed, and that a failed update keeps the stored values.
 func TestUpdateGameList(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name     string
 		userID   int64
@@ -191,6 +195,7 @@ func TestUpdateGameList(t *testing.T) {
 // TestDeleteGameList checks that a delete removes the list, that a repeated delete counts as success, and that a
 // delete never removes a list of another user.
 func TestDeleteGameList(t *testing.T) {
+	t.Parallel()
 	store := newTwoUserStore(t)
 	ctx := t.Context()
 	rpgs := createGameList(t, store, 1, "RPGs")
@@ -257,6 +262,7 @@ func gameListIGDBIDs(t *testing.T, store *Store, userID, listID int64) []int64 {
 
 // TestAddToGameList checks that an add stores the game in the list, and that a repeated add keeps the first date.
 func TestAddToGameList(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 	ctx := t.Context()
 	list := createGameList(t, store, 1, "RPGs")
@@ -286,6 +292,7 @@ func TestAddToGameList(t *testing.T) {
 // TestAddToGameListErrors checks that an add to a list that the user does not have fails, and leaves the catalog
 // unchanged.
 func TestAddToGameListErrors(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		userID  int64
@@ -318,6 +325,7 @@ func TestAddToGameListErrors(t *testing.T) {
 // TestListGameListEntriesStatus checks that the status and the rating come only from the library of the owner of the
 // list, and stay nil for a wishlisted game and a game outside the library.
 func TestListGameListEntriesStatus(t *testing.T) {
+	t.Parallel()
 	store := newTwoUserStore(t)
 	ctx := t.Context()
 	list := createGameList(t, store, 1, "Mixed")
@@ -379,6 +387,7 @@ func TestListGameListEntriesStatus(t *testing.T) {
 
 // TestListGameListEntriesOtherUser checks that another user reads no games from a list of the user.
 func TestListGameListEntriesOtherUser(t *testing.T) {
+	t.Parallel()
 	store := newTwoUserStore(t)
 	list := createGameList(t, store, 1, "RPGs")
 	addToGameList(t, store, 1, list.ID, newGameParams(100, "Halo"), gameListT1)
@@ -395,6 +404,7 @@ func TestListGameListEntriesOtherUser(t *testing.T) {
 // TestRemoveFromGameList checks that a remove takes one or several games out of the list, that a repeated remove, an
 // unknown game and no games count as success, and that another user cannot remove a game.
 func TestRemoveFromGameList(t *testing.T) {
+	t.Parallel()
 	store := newTwoUserStore(t)
 	ctx := t.Context()
 	list := createGameList(t, store, 1, "RPGs")
@@ -428,6 +438,7 @@ func TestRemoveFromGameList(t *testing.T) {
 // TestRemoveUserGameKeepsGameListItem checks that a game removed from the library stays in its lists, without a
 // status.
 func TestRemoveUserGameKeepsGameListItem(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 	ctx := t.Context()
 	addOwnedGame(t, store, 100)
@@ -453,6 +464,7 @@ func TestRemoveUserGameKeepsGameListItem(t *testing.T) {
 // TestListGameLists checks the order of the lists, the game count, and the covers: the newest first, at most 4, and
 // only games with a cover. A list of another user does not appear.
 func TestListGameLists(t *testing.T) {
+	t.Parallel()
 	store := newTwoUserStore(t)
 	rpgs := createGameList(t, store, 1, "RPGs")
 	createGameList(t, store, 1, "co-op")
@@ -513,6 +525,7 @@ func TestListGameLists(t *testing.T) {
 
 // TestListGameListsWithoutGames checks that only the lists of the user appear, sorted by name.
 func TestListGameListsWithoutGames(t *testing.T) {
+	t.Parallel()
 	store := newTwoUserStore(t)
 	createGameList(t, store, 1, "RPGs")
 	createGameList(t, store, 1, "co-op")
@@ -536,6 +549,7 @@ func TestListGameListsWithoutGames(t *testing.T) {
 // TestListGameListsForGame checks that every list of the user appears, marked when it holds the game, and that the
 // lists of another user do not appear.
 func TestListGameListsForGame(t *testing.T) {
+	t.Parallel()
 	store := newTwoUserStore(t)
 	a := createGameList(t, store, 1, "A")
 	createGameList(t, store, 1, "B")

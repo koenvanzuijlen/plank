@@ -11,6 +11,7 @@ import (
 )
 
 func TestPathID(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name  string
 		value string
@@ -36,6 +37,7 @@ func TestPathID(t *testing.T) {
 }
 
 func TestFormOptionalPositiveInt(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name  string
 		value string
@@ -70,6 +72,7 @@ func TestFormOptionalPositiveInt(t *testing.T) {
 }
 
 func TestFormPositiveInts(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name   string
 		body   string
@@ -105,6 +108,7 @@ func TestFormPositiveInts(t *testing.T) {
 }
 
 func TestFormOptionalDate(t *testing.T) {
+	t.Parallel()
 	want := time.Date(2026, 10, 24, 0, 0, 0, 0, time.UTC)
 
 	tests := []struct {

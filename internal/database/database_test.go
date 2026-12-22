@@ -15,6 +15,7 @@ import (
 )
 
 func TestPragmasApplied(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 
@@ -61,6 +62,7 @@ func backupFiles(t *testing.T, path string) []string {
 }
 
 func TestMigrateBackup(t *testing.T) {
+	t.Parallel()
 	bothFS := fstest.MapFS{"00001_a.sql": migrationA, "00002_b.sql": migrationB}
 	onlyAFS := fstest.MapFS{"00001_a.sql": migrationA}
 
@@ -137,6 +139,7 @@ func TestMigrateBackup(t *testing.T) {
 }
 
 func TestMigrateUpDownUp(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 
 	// Initial migration with some data
@@ -213,6 +216,7 @@ func TestMigrateUpDownUp(t *testing.T) {
 }
 
 func TestPlaythroughChecks(t *testing.T) {
+	t.Parallel()
 	day1 := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	day2 := time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)
 
@@ -249,6 +253,7 @@ func TestPlaythroughChecks(t *testing.T) {
 }
 
 func TestTypeRoundTrip(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 

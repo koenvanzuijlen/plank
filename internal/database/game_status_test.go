@@ -3,6 +3,7 @@ package database
 import "testing"
 
 func TestGameStatusValid(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name   string
 		status GameStatus
@@ -31,6 +32,7 @@ func TestGameStatusValid(t *testing.T) {
 }
 
 func TestGameStatusNotStarted(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name   string
 		status GameStatus

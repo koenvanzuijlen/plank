@@ -22,6 +22,7 @@ func newYearReviewTestServer(t *testing.T) *Server {
 
 // TestHandleYearReviewStatus checks the status of the year in review for valid, future and invalid years.
 func TestHandleYearReviewStatus(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		path string
 		want int
@@ -48,6 +49,7 @@ func TestHandleYearReviewStatus(t *testing.T) {
 // TestHandleYearReviewNumbers checks the stat tiles after one game is added and one playthrough is completed, and the
 // message of a year without data.
 func TestHandleYearReviewNumbers(t *testing.T) {
+	t.Parallel()
 	server := newYearReviewTestServer(t)
 	playthroughID := startTestPlaythrough(t, server, "", "")
 	path := fmt.Sprintf("/games/1942/playthroughs/%d/outcome", playthroughID)
@@ -74,6 +76,7 @@ func TestHandleYearReviewNumbers(t *testing.T) {
 // 2025 and 2026. The tile of 2026 compares with 2025, not with the first year. The first bar, 2024, has no comparison,
 // and 2023 has no data and no chart.
 func TestHandleYearReviewCompletionsChart(t *testing.T) {
+	t.Parallel()
 	server := newYearReviewTestServer(t)
 	for i, year := range []int{2024, 2025, 2026} {
 		server.now = func() time.Time { return time.Date(year, 6, 1, 12, 0, 0, 0, time.UTC) }
@@ -116,6 +119,7 @@ func TestHandleYearReviewCompletionsChart(t *testing.T) {
 // TestHandleYearReviewTopRated checks that the section "Highest rated" shows a rated game with a playthrough in the
 // year, and does not show without a rating.
 func TestHandleYearReviewTopRated(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name       string
 		rating     string
@@ -169,6 +173,7 @@ func completeTestPlaythrough(t *testing.T, server *Server, playthroughID int64) 
 
 // TestHandleYearReviewPager checks the links of the pager to the previous and the next year.
 func TestHandleYearReviewPager(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		path       string
 		contains   []string
@@ -194,6 +199,7 @@ func TestHandleYearReviewPager(t *testing.T) {
 // TestCurrentYearFollowsUserTimeZone checks that the current year is the year in the time zone of the user: at
 // 23:30 UTC on 31 December 2026, it is already 2027 in Amsterdam.
 func TestCurrentYearFollowsUserTimeZone(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	server.now = func() time.Time { return time.Date(2026, 12, 31, 23, 30, 0, 0, time.UTC) }
 	timeZone := "Europe/Amsterdam"
@@ -208,6 +214,7 @@ func TestCurrentYearFollowsUserTimeZone(t *testing.T) {
 // TestHandleYearReviewTimeline checks that the year in review shows a playthrough in progress in the timeline, with its
 // legend and the line for today, and that a year without data has no timeline.
 func TestHandleYearReviewTimeline(t *testing.T) {
+	t.Parallel()
 	server := newYearReviewTestServer(t)
 	startTestPlaythrough(t, server, "", "")
 
@@ -229,6 +236,7 @@ func TestHandleYearReviewTimeline(t *testing.T) {
 // TestHandleYearReviewFinishTimes checks that the year in review shows the section "Time to finish in days" with links
 // to the game after a completed playthrough, and does not show the section for a playthrough in progress.
 func TestHandleYearReviewFinishTimes(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name       string
 		complete   bool
@@ -268,6 +276,7 @@ func TestHandleYearReviewFinishTimes(t *testing.T) {
 // TestHandleYearReviewMonthsAndOutcomes checks that the year in review shows the completions per month and the outcomes
 // after a completed playthrough, only the outcomes for a playthrough in progress, and neither in a year without data.
 func TestHandleYearReviewMonthsAndOutcomes(t *testing.T) {
+	t.Parallel()
 	server := newYearReviewTestServer(t)
 	startTestPlaythrough(t, server, "", "")
 
@@ -295,6 +304,7 @@ func TestHandleYearReviewMonthsAndOutcomes(t *testing.T) {
 // TestHandleYearReviewPlatformsAndGenres checks that the year in review shows the platform of a playthrough and each
 // genre of its game.
 func TestHandleYearReviewPlatformsAndGenres(t *testing.T) {
+	t.Parallel()
 	server := newYearReviewTestServer(t)
 	startTestPlaythrough(t, server, "", "6")
 
@@ -313,6 +323,7 @@ func TestHandleYearReviewPlatformsAndGenres(t *testing.T) {
 // TestHandleYearReviewUnknownPlatformAndGenre checks the rows for a playthrough without a platform and a game without a
 // genre.
 func TestHandleYearReviewUnknownPlatformAndGenre(t *testing.T) {
+	t.Parallel()
 	server := newYearReviewTestServer(t)
 	game := loadIGDBGames(t, "game_by_id.json")[0]
 	game.Genres = nil
@@ -331,6 +342,7 @@ func TestHandleYearReviewUnknownPlatformAndGenre(t *testing.T) {
 // TestHandleYearReviewSections checks the order of the sections and the number of chart cards in 2026: with a completion
 // in the year, without any completion, and with a completion only in the year before.
 func TestHandleYearReviewSections(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name         string
 		completedIn  int // 0 means no completed playthrough

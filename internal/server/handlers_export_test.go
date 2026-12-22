@@ -10,6 +10,7 @@ import (
 
 // TestHandleExportJSON checks that the download contains the library, the wishlist and the lists of the user.
 func TestHandleExportJSON(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	server.igdbClient = &fakeIGDB{game: loadIGDBGames(t, "games_search.json")[0]}
 	w := postForm(t, server, "/games/194662/wishlist", "")
@@ -81,6 +82,7 @@ func TestHandleExportJSON(t *testing.T) {
 
 // TestHandleExportJSONDatabaseError checks that a database failure gives the 500 page.
 func TestHandleExportJSONDatabaseError(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 
 	// Simulate a database failure by closing the database connection.
@@ -97,6 +99,7 @@ func TestHandleExportJSONDatabaseError(t *testing.T) {
 // TestHandleExportAllJSON checks that the download of all users holds every user with the own data, and no password
 // hash.
 func TestHandleExportAllJSON(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	addTestGame(t, server)
 	addSignedInUser(t, server, "anna")
@@ -149,6 +152,7 @@ func TestHandleExportAllJSON(t *testing.T) {
 // TestHandleSettingsExport checks that every signed-in user can open the export page of the settings, and that the
 // page links to the download of the own export.
 func TestHandleSettingsExport(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name       string
 		asUser     bool
@@ -179,6 +183,7 @@ func TestHandleSettingsExport(t *testing.T) {
 
 // TestHandleAdminExport checks that the export page links to the download of all users.
 func TestHandleAdminExport(t *testing.T) {
+	t.Parallel()
 	w := getPage(t, newTestServer(t), "/admin/export")
 
 	if w.Code != http.StatusOK {
@@ -189,6 +194,7 @@ func TestHandleAdminExport(t *testing.T) {
 
 // TestAdminExportForbidden checks that a user who is not an admin gets a 403 on the export routes of the admin.
 func TestAdminExportForbidden(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		path       string
 		wantStatus int

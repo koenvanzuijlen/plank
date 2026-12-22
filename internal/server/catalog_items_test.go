@@ -31,6 +31,7 @@ func listGenres(t *testing.T, server *Server) []dbgen.Genre {
 }
 
 func TestRefreshCatalogItems(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	fake := newCatalogItemsIGDB()
 	server.igdbClient = fake
@@ -60,6 +61,7 @@ func TestRefreshCatalogItems(t *testing.T) {
 
 // TestRefreshCatalogItemsErrors checks that a failure returns an error, and that a failed IGDB request saves nothing.
 func TestRefreshCatalogItemsErrors(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name          string
 		setup         func(t *testing.T, server *Server, fake *fakeIGDB)

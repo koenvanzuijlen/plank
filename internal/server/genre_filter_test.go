@@ -8,6 +8,7 @@ import (
 )
 
 func TestParseGenreID(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		value  string
 		wantID int64
@@ -32,6 +33,7 @@ func TestParseGenreID(t *testing.T) {
 }
 
 func TestKnownGenre(t *testing.T) {
+	t.Parallel()
 	genres := []dbgen.Genre{{IgdbID: 12}, {IgdbID: 31}}
 
 	tests := []struct {
@@ -51,6 +53,7 @@ func TestKnownGenre(t *testing.T) {
 }
 
 func TestLibraryGenreURL(t *testing.T) {
+	t.Parallel()
 	want := "/library?genre=12&order=asc&sort=title"
 	if got := libraryGenreURL(12); got != want {
 		t.Errorf("libraryGenreURL(12) = %q, want %q", got, want)
@@ -58,6 +61,7 @@ func TestLibraryGenreURL(t *testing.T) {
 }
 
 func TestFilterByGenre(t *testing.T) {
+	t.Parallel()
 	identity := func(id int64) int64 { return id }
 
 	tests := []struct {
