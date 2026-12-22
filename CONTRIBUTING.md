@@ -131,6 +131,7 @@ Use these components before you write a new rule.
 | `select-form`     |                                | The game grid and the sticky bar of select mode.                                                                        |
 | `pager`           |                                | Links to the previous and the next page, with an optional status between them.                                          |
 | `centered-column` | `--wide`                       | A narrow centered column, such as sign-in.                                                                              |
+| `column-pair`     |                                | Two columns side by side that wrap to one column.                                                                       |
 | `visually-hidden` |                                | Utility: hides text on screen but keeps it for screen readers.                                                          |
 | `text-muted`      |                                | Utility: the muted text color.                                                                                          |
 

@@ -3,8 +3,8 @@ package server
 import "github.com/koenvanzuijlen/plank/internal/database"
 
 // yearReviewView renders the year in review: the heading with the year, the pager to the neighbouring years, and the
-// stat tiles, the chart of completions per year, the highest rated games, the timeline and the time to finish, or a
-// message when the year has no data.
+// stat tiles, the chart of completions per year, the highest rated games, the timeline, the time to finish, the
+// completions per month and the outcomes, or a message when the year has no data.
 templ yearReviewView(page yearReviewPage) {
 	@layout("") {
 		<h1>{ page.Year } in review</h1>
@@ -39,6 +39,9 @@ templ yearReviewView(page yearReviewPage) {
 			}
 			if page.HasFinishTimes {
 				@yearReviewFinishTimes(page.FinishTimes)
+			}
+			if page.HasCompletions || page.HasPlaythroughs {
+				@yearReviewMonthsAndOutcomes(page)
 			}
 		}
 	}
@@ -113,6 +116,25 @@ templ yearReviewFinishTimes(times finishTimes) {
 			</li>
 		</ul>
 	</section>
+}
+
+// yearReviewMonthsAndOutcomes renders the sections "Completions per month" and "Outcomes" side by side. A section
+// without data is left out.
+templ yearReviewMonthsAndOutcomes(page yearReviewPage) {
+	<div class="column-pair">
+		if page.HasCompletions {
+			<section class="page-section">
+				<h2>Completions per month</h2>
+				@columnChart(page.MonthsChart)
+			</section>
+		}
+		if page.HasPlaythroughs {
+			<section class="page-section">
+				<h2>Outcomes</h2>
+				@barChart(page.OutcomesChart)
+			</section>
+		}
+	</div>
 }
 
 // yearReviewPager renders the links to the previous and the next year. A link that the page does not have is left out.

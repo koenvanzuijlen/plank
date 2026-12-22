@@ -463,6 +463,13 @@
     align-self: flex-end;
   }
 
+  /* Two columns side by side that wrap to one column. A column is at least 32rem, the minimum width of a chart. */
+  .column-pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 32rem), 1fr));
+    gap: 2rem;
+  }
+
   /* The error page centers one short block in the free space between the menu bar and the footer. */
   .error-page {
     display: flex;

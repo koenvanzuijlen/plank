@@ -262,3 +262,30 @@ func TestHandleYearReviewFinishTimes(t *testing.T) {
 		})
 	}
 }
+
+// TestHandleYearReviewMonthsAndOutcomes checks that the year in review shows the completions per month and the outcomes
+// after a completed playthrough, only the outcomes for a playthrough in progress, and neither in a year without data.
+func TestHandleYearReviewMonthsAndOutcomes(t *testing.T) {
+	server := newYearReviewTestServer(t)
+	startTestPlaythrough(t, server, "", "")
+
+	w := getPage(t, server, "/stats/2026")
+	assertBodyContains(t, w, `<h2>Outcomes</h2>`)
+	assertBodyContains(t, w, `aria-label="In progress, 1 playthrough"`)
+	assertBodyNotContains(t, w, `Completions per month`)
+
+	completeTestPlaythrough(t, server, playingTestPlaythrough(t, server))
+	w = getPage(t, server, "/stats/2026")
+	for _, want := range []string{
+		`<h2>Completions per month</h2>`,
+		`aria-label="December 2026, 1 playthrough completed"`,
+		`<h2>Outcomes</h2>`,
+		`aria-label="Completed, 1 playthrough"`,
+		`aria-label="Abandoned, 0 playthroughs"`,
+	} {
+		assertBodyContains(t, w, want)
+	}
+
+	w = getPage(t, server, "/stats/2025")
+	assertBodyNotContains(t, w, `class="column-pair"`)
+}
