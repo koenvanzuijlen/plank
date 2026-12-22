@@ -87,11 +87,14 @@ func (g Game) ReleaseYear() int {
 	return time.Unix(int64(g.FirstReleaseDate), 0).UTC().Year()
 }
 
+// queryStringEscaper escapes the characters that end or change a quoted string in an IGDB query.
+var queryStringEscaper = strings.NewReplacer(`"`, `\"`, `\`, `\\`)
+
 // SearchGames searches IGDB for standalone games with a platform that match query. It returns at most 500 games,
 // most rated first. Games with the same number of ratings, such as unrated games, keep the order of the IGDB text
 // search. The text search also finds names whose words aren't next to each other and names with accents.
 func (c *Client) SearchGames(ctx context.Context, query string) ([]Game, error) {
-	escaped := strings.ReplaceAll(query, `"`, `\"`)
+	escaped := queryStringEscaper.Replace(query)
 
 	body := fmt.Sprintf(
 		`search "%s"; where platforms != null & game_type = (%s); fields %s; limit %d;`,
