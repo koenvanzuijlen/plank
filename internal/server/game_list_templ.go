@@ -17,8 +17,8 @@ import (
 
 // gameListView renders the page of a list: the name, the description, the actions, the sort form and the games of
 // the list as game cards with their status, their rating and a control that removes the game from the list. In
-// select mode, the games are checkboxes in a form, with the count, "Remove from list" and Cancel in a bar at the
-// bottom of the window.
+// select mode, the games are checkboxes in a form, with the count, "Remove from list" and Cancel in a bar that
+// sticks to the bottom of the window, or that is below the games on a phone.
 func gameListView(page gameListPage) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context

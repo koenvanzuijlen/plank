@@ -1697,6 +1697,15 @@
     box-shadow: var(--shadow-bar);
   }
 
+  /* On a phone, the controls wrap to many rows and a sticky bar would cover the cards. The bar sits below the grid
+     instead, without the shadow of a floating box. */
+  @media (max-width: 40rem) {
+    .select-form__bar {
+      position: static;
+      box-shadow: none;
+    }
+  }
+
   /* The selection tools take the full first row of the bar; the fields and the actions share the next row. */
   .select-form__selection {
     flex-basis: 100%;
@@ -1714,9 +1723,11 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* The auto margin keeps the actions on the right, also on their own row. */
+  /* The auto margin keeps the actions on the right, also on their own row. On a phone, "Cancel" wraps to a new line when
+     "Really remove" is open. */
   .select-form__actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.75rem;
     margin-inline-start: auto;
