@@ -6,6 +6,15 @@ node = "26.13.0"
 _.file = ".env"
 _.path = ["{{config_root}}/node_modules/.bin"]
 
+[tasks.check]
+description = "Run all checks: generated code, format, lint and tests"
+run = [
+	"mise run gen-check",
+	"mise run fmt-check",
+	"mise run lint",
+	"mise run test",
+]
+
 [tasks.build]
 description = "Build the binary"
 run = "go build -o plank ./cmd/plank"

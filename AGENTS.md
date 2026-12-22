@@ -6,15 +6,7 @@ If the file `AGENTS.local.md` exists, read it too. It holds personal instruction
 
 ## Checks
 
-Run these checks before you finish a change:
-
-- `go vet ./...`
-- `go test -race ./...`
-- `go tool golangci-lint run`
-- `go tool templ generate` (the working tree must show no diff)
-- `go tool templ fmt -fail -prettier-required .`
-- `go tool sqlc diff`
-- `mise run fmt-check`
+Run `mise run check` before you finish a change. It checks the generated code, the format, the lint rules and the tests.
 
 Never run a server that keeps running. Never run `git stash` or other commands that change the state of the repository, unless the user asks for it.
 

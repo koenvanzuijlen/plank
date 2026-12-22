@@ -27,6 +27,7 @@ docker build --build-arg VERSION=1.2.3 -t plank .
 
 | Task                      | What it does                                                      |
 | ------------------------- | ----------------------------------------------------------------- |
+| `mise run check`          | Runs all checks: generated code, format, lint and tests.          |
 | `mise run test`           | Runs all tests with the race detector.                            |
 | `mise run lint`           | Runs golangci-lint.                                               |
 | `mise run vulncheck`      | Checks for known vulnerabilities with govulncheck.                |
@@ -42,7 +43,7 @@ docker build --build-arg VERSION=1.2.3 -t plank .
 | `mise run migrate-status` | Shows which migrations ran on `plank.db` (or `DATABASE_PATH`).    |
 | `mise run migrate-down`   | Rolls back the last migration on `plank.db` (or `DATABASE_PATH`). |
 
-CI runs the tests, lint, `templ generate`, `templ fmt`, `sqlc diff`, Prettier and govulncheck on every pull request. Run them before you push.
+CI runs these checks and govulncheck on every pull request. Run `mise run check` before you push.
 
 ## Pull requests
 
