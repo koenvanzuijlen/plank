@@ -407,12 +407,9 @@ func (s *Store) EditLibraryGames(
 
 	return s.inTx(ctx, func(q *dbgen.Queries) error {
 		if edit.GameListID != nil {
-			_, err := q.GetGameList(ctx, dbgen.GetGameListParams{ID: *edit.GameListID, UserID: userID})
+			_, err := getGameList(ctx, q, userID, *edit.GameListID)
 			if err != nil {
-				if errors.Is(err, sql.ErrNoRows) {
-					return ErrGameListNotFound
-				}
-				return fmt.Errorf("get game list: %w", err)
+				return fmt.Errorf("check list owner: %w", err)
 			}
 		}
 

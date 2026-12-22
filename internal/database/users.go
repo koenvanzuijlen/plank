@@ -101,11 +101,11 @@ func userFrom(row dbgen.User) User {
 
 // SetupNeeded reports whether no admin exists yet. Until an admin exists, the setup page creates the first admin.
 func (s *Store) SetupNeeded(ctx context.Context) (bool, error) {
-	admincount, err := s.queries.CountUsersWithRole(ctx, string(UserRoleAdmin))
+	exists, err := adminExists(ctx, s.queries)
 	if err != nil {
-		return false, fmt.Errorf("count admins: %w", err)
+		return false, fmt.Errorf("check for admin: %w", err)
 	}
-	return admincount == 0, nil
+	return !exists, nil
 }
 
 // CompleteSetup turns the seeded user into the first admin, with username and passwordHash.
@@ -113,11 +113,11 @@ func (s *Store) SetupNeeded(ctx context.Context) (bool, error) {
 // Returns ErrSetupDone if an admin already exists.
 func (s *Store) CompleteSetup(ctx context.Context, username, passwordHash string) (User, error) {
 	err := s.inTx(ctx, func(q *dbgen.Queries) error {
-		admincount, err := q.CountUsersWithRole(ctx, string(UserRoleAdmin))
+		exists, err := adminExists(ctx, q)
 		if err != nil {
-			return fmt.Errorf("count admins: %w", err)
+			return fmt.Errorf("check for admin: %w", err)
 		}
-		if admincount > 0 {
+		if exists {
 			return ErrSetupDone
 		}
 
@@ -140,6 +140,15 @@ func (s *Store) CompleteSetup(ctx context.Context, username, passwordHash string
 	}
 
 	return User{ID: setupUserID, Username: username, Role: UserRoleAdmin}, nil
+}
+
+// adminExists reports whether at least one user has the admin role.
+func adminExists(ctx context.Context, q *dbgen.Queries) (bool, error) {
+	count, err := q.CountUsersWithRole(ctx, string(UserRoleAdmin))
+	if err != nil {
+		return false, fmt.Errorf("count admins: %w", err)
+	}
+	return count > 0, nil
 }
 
 // ListUsers returns all users, sorted by username.

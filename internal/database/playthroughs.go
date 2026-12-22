@@ -92,15 +92,9 @@ func (s *Store) SetPlaythroughOutcome(
 			return fmt.Errorf("get library user game: %w", err)
 		}
 
-		playthrough, err := q.GetPlaythrough(ctx, dbgen.GetPlaythroughParams{
-			ID:         playthroughID,
-			UserGameID: userGame.ID,
-		})
+		playthrough, err := getPlaythrough(ctx, q, userGame.ID, playthroughID)
 		if err != nil {
-			if errors.Is(err, sql.ErrNoRows) {
-				return ErrPlaythroughNotFound
-			}
-			return fmt.Errorf("get playthrough: %w", err)
+			return fmt.Errorf("find playthrough: %w", err)
 		}
 
 		currentOutcome := PlaythroughOutcome(playthrough.Outcome)
@@ -156,15 +150,9 @@ func (s *Store) UpdatePlaythroughDetails(ctx context.Context, userID, igdbID, pl
 			return fmt.Errorf("get library user game: %w", err)
 		}
 
-		playthrough, err := q.GetPlaythrough(ctx, dbgen.GetPlaythroughParams{
-			ID:         playthroughID,
-			UserGameID: userGame.ID,
-		})
+		playthrough, err := getPlaythrough(ctx, q, userGame.ID, playthroughID)
 		if err != nil {
-			if errors.Is(err, sql.ErrNoRows) {
-				return ErrPlaythroughNotFound
-			}
-			return fmt.Errorf("get playthrough: %w", err)
+			return fmt.Errorf("find playthrough: %w", err)
 		}
 
 		startedAtDate := optionalDateOf(details.StartedAt)
@@ -219,6 +207,22 @@ func (s *Store) DeletePlaythrough(
 	}
 
 	return nil
+}
+
+// getPlaythrough retrieves the playthrough with the ID playthroughID of the library entry with the ID userGameID.
+// Returns ErrPlaythroughNotFound if the playthrough does not exist or belongs to another entry.
+func getPlaythrough(ctx context.Context, q *dbgen.Queries, userGameID, playthroughID int64) (dbgen.Playthrough, error) {
+	playthrough, err := q.GetPlaythrough(ctx, dbgen.GetPlaythroughParams{
+		ID:         playthroughID,
+		UserGameID: userGameID,
+	})
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return dbgen.Playthrough{}, ErrPlaythroughNotFound
+		}
+		return dbgen.Playthrough{}, fmt.Errorf("get playthrough: %w", err)
+	}
+	return playthrough, nil
 }
 
 // dateOf returns the calendar date of t in its own location, as midnight UTC

@@ -44,17 +44,7 @@ func (s *Store) CreateGameList(ctx context.Context, userID int64, details GameLi
 // GetGameList returns the list of the user with the ID listID. Returns ErrGameListNotFound if the user has no list
 // with that ID, also when the list belongs to another user.
 func (s *Store) GetGameList(ctx context.Context, userID, listID int64) (dbgen.GameList, error) {
-	row, err := s.queries.GetGameList(ctx, dbgen.GetGameListParams{
-		UserID: userID,
-		ID:     listID,
-	})
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return dbgen.GameList{}, ErrGameListNotFound
-		}
-		return dbgen.GameList{}, fmt.Errorf("get game list: %w", err)
-	}
-	return row, nil
+	return getGameList(ctx, s.queries, userID, listID)
 }
 
 // UpdateGameList overwrites the name and the description of the list of the user with the ID listID. The caller
@@ -188,12 +178,9 @@ func (s *Store) AddToGameList(
 	addedAt time.Time,
 ) error {
 	return s.inTx(ctx, func(q *dbgen.Queries) error {
-		_, err := q.GetGameList(ctx, dbgen.GetGameListParams{ID: listID, UserID: userID})
+		_, err := getGameList(ctx, q, userID, listID)
 		if err != nil {
-			if errors.Is(err, sql.ErrNoRows) {
-				return ErrGameListNotFound
-			}
-			return fmt.Errorf("get game list: %w", err)
+			return fmt.Errorf("check list owner: %w", err)
 		}
 
 		storedGame, err := saveCatalogGame(ctx, q, game)
@@ -229,4 +216,17 @@ func (s *Store) RemoveFromGameList(ctx context.Context, userID, listID int64, ig
 		return fmt.Errorf("delete game list items: %w", err)
 	}
 	return nil
+}
+
+// getGameList retrieves the list of the user with the ID listID. Returns ErrGameListNotFound if the user has no list
+// with that ID, also when the list belongs to another user.
+func getGameList(ctx context.Context, q *dbgen.Queries, userID, listID int64) (dbgen.GameList, error) {
+	row, err := q.GetGameList(ctx, dbgen.GetGameListParams{ID: listID, UserID: userID})
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return dbgen.GameList{}, ErrGameListNotFound
+		}
+		return dbgen.GameList{}, fmt.Errorf("get game list: %w", err)
+	}
+	return row, nil
 }
