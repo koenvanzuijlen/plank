@@ -1,5 +1,24 @@
 # Changelog
 
+## [2.1.0](https://github.com/koenvanzuijlen/plank/compare/v2.0.1...v2.1.0) (2026-12-22)
+
+
+### Features
+
+* fit every page to a phone width ([#106](https://github.com/koenvanzuijlen/plank/issues/106)) ([049287f](https://github.com/koenvanzuijlen/plank/commit/049287f13db038e45c6cb5568d42b94faca502ae))
+* **stats:** add the year-in-review page with the key numbers ([#95](https://github.com/koenvanzuijlen/plank/issues/95)) ([faa0e62](https://github.com/koenvanzuijlen/plank/commit/faa0e62d239296c9401134c2e25c55e342edc8ba))
+* **stats:** show the completions per month and the outcomes in the year in review ([#103](https://github.com/koenvanzuijlen/plank/issues/103)) ([d03ec84](https://github.com/koenvanzuijlen/plank/commit/d03ec84d1931b6723c2298c9c8d76d412acaad3f))
+* **stats:** show the highest rated games of the year ([#98](https://github.com/koenvanzuijlen/plank/issues/98)) ([0a6de12](https://github.com/koenvanzuijlen/plank/commit/0a6de12a1a9a29655577d50530242c42fc8785aa))
+* **stats:** show the platforms and the genres in the year in review ([#104](https://github.com/koenvanzuijlen/plank/issues/104)) ([0cdab07](https://github.com/koenvanzuijlen/plank/commit/0cdab079ddb65bc661c316a88eaf60bc1dd09995))
+* **stats:** show the playthroughs completed per year in the year in review ([#97](https://github.com/koenvanzuijlen/plank/issues/97)) ([8985039](https://github.com/koenvanzuijlen/plank/commit/89850398ba1f2b98d37afd487e893b98948f64ba))
+* **stats:** show the time to finish in the year in review ([#102](https://github.com/koenvanzuijlen/plank/issues/102)) ([583a131](https://github.com/koenvanzuijlen/plank/commit/583a131242d7701a9fb5f62618562eedd276a363))
+* **stats:** show the timeline of the year in the year in review ([#101](https://github.com/koenvanzuijlen/plank/issues/101)) ([e2cd2b7](https://github.com/koenvanzuijlen/plank/commit/e2cd2b705909a6860bd7f2d74264d124c773efda))
+
+
+### Dependencies
+
+* bump the go-dependencies group across 1 directory with 4 updates ([#100](https://github.com/koenvanzuijlen/plank/issues/100)) ([50f5736](https://github.com/koenvanzuijlen/plank/commit/50f573629e13b324c2fdc2d3801609b5bd6d6792))
+
 ## [2.0.1](https://github.com/koenvanzuijlen/plank/compare/v2.0.0...v2.0.1) (2026-12-14)
 
 
