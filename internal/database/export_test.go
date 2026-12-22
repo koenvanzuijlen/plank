@@ -59,6 +59,7 @@ func findExportGame(t *testing.T, games []ExportGame, igdbID int64) ExportGame {
 }
 
 func TestExportLists(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 	setupExport(t, store)
 
@@ -79,6 +80,7 @@ func TestExportLists(t *testing.T) {
 }
 
 func TestExportCopies(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 	setupExport(t, store)
 
@@ -119,6 +121,7 @@ func TestExportCopies(t *testing.T) {
 }
 
 func TestExportPlaythroughs(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 	setupExport(t, store)
 
@@ -161,6 +164,7 @@ func TestExportPlaythroughs(t *testing.T) {
 // TestExportGameLists checks that the export holds the lists of the user sorted by name, with the games of each list
 // sorted by title and their dates, and without the lists of other users.
 func TestExportGameLists(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 	ctx := t.Context()
 	t1 := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
@@ -230,6 +234,7 @@ func exportTitles(games []ExportGame) []string {
 
 // TestExportAll checks that each user gets the own library, wishlist and lists, and that the users are sorted by username.
 func TestExportAll(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 	ctx := t.Context()
 	now := time.Now().UTC()

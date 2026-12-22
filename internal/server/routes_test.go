@@ -7,6 +7,7 @@ import (
 )
 
 func TestBasicRouting(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 
 	tests := []struct {

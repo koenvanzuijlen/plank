@@ -7,6 +7,7 @@ import (
 )
 
 func TestHandleHomeRendersLibraryAndWishlist(t *testing.T) {
+	t.Parallel()
 	searchResponse := loadIGDBGames(t, "games_search.json")
 	server := newTestServer(t)
 	server.igdbClient = &fakeIGDB{game: searchResponse[0]}
@@ -27,6 +28,7 @@ func TestHandleHomeRendersLibraryAndWishlist(t *testing.T) {
 }
 
 func TestHandleHomeShowsPlayingGames(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	addTestGame(t, server)
 	if w := postForm(t, server, "/games/1942/details", "status=playing"); w.Code != http.StatusSeeOther {
@@ -58,6 +60,7 @@ func TestHandleHomeShowsPlayingGames(t *testing.T) {
 }
 
 func TestHandleHomeLinks(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	w := getPage(t, server, "/")
 
@@ -67,6 +70,7 @@ func TestHandleHomeLinks(t *testing.T) {
 }
 
 func TestHandleHomeRendersUnownedDLC(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	fake := addTestGameWithDLCs(t, server)
 	if w := postAddTestDLC(t, server, fake); w.Code != http.StatusSeeOther {

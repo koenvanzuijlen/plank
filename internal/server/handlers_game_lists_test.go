@@ -15,6 +15,7 @@ import (
 
 // TestHandleGameList checks the status of the list page for valid and invalid requests.
 func TestHandleGameList(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name       string
 		path       string
@@ -50,6 +51,7 @@ func TestHandleGameList(t *testing.T) {
 // TestHandleGameListShowsGames checks that the list page shows the games, the description and the link that
 // reverses the order.
 func TestHandleGameListShowsGames(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	list, err := server.store.CreateGameList(t.Context(), testUserID, database.GameListDetails{
 		Name:        "RPGs",
@@ -68,6 +70,7 @@ func TestHandleGameListShowsGames(t *testing.T) {
 
 // TestHandleUpdateGameList checks which edits of a list succeed, and that a failed edit keeps the stored name.
 func TestHandleUpdateGameList(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name         string
 		path         string
@@ -138,6 +141,7 @@ func TestHandleUpdateGameList(t *testing.T) {
 // TestHandleUpdateGameListNameTaken checks that a name of another list shows the edit form open, with the message and
 // the typed name.
 func TestHandleUpdateGameListNameTaken(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	createTestGameList(t, server, "RPGs")
 	createTestGameList(t, server, "Co-op")
@@ -154,6 +158,7 @@ func TestHandleUpdateGameListNameTaken(t *testing.T) {
 // TestHandleDeleteGameList checks that a delete removes the list, that a repeated delete counts as success, and that a
 // delete never removes a list of another user.
 func TestHandleDeleteGameList(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	ctx := t.Context()
 	createTestGameList(t, server, "RPGs")
@@ -189,6 +194,7 @@ func TestHandleDeleteGameList(t *testing.T) {
 
 // TestHandleCreateGameList checks which new lists are created, and that a failed create adds no list.
 func TestHandleCreateGameList(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name         string
 		existing     string
@@ -270,6 +276,7 @@ func TestHandleCreateGameList(t *testing.T) {
 
 // TestHandleCreateGameListDescription checks that a new list stores its description.
 func TestHandleCreateGameListDescription(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 
 	w := postForm(t, server, "/lists", "name=RPGs&description=Long+games")
@@ -288,6 +295,7 @@ func TestHandleCreateGameListDescription(t *testing.T) {
 
 // TestHandleCreateGameListNameTaken checks that a name of another list shows the message and the typed name.
 func TestHandleCreateGameListNameTaken(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	createTestGameList(t, server, "RPGs")
 
@@ -301,6 +309,7 @@ func TestHandleCreateGameListNameTaken(t *testing.T) {
 
 // TestHandleGameListsRendersCards checks that the overview shows a card per list with its link and its game count.
 func TestHandleGameListsRendersCards(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	rpgs := createTestGameList(t, server, "RPGs")
 	addToTestGameList(t, server, rpgs)
@@ -316,6 +325,7 @@ func TestHandleGameListsRendersCards(t *testing.T) {
 
 // TestHandleGameListsEmpty checks the text of the overview for a user without lists.
 func TestHandleGameListsEmpty(t *testing.T) {
+	t.Parallel()
 	w := getPage(t, newTestServer(t), "/lists")
 	assertBodyContains(t, w, `You have no lists yet.`)
 }
@@ -334,6 +344,7 @@ func countTestGameListEntries(t *testing.T, server *Server, listID int64) int {
 // TestHandleAddToGameList checks which adds succeed, that a failed add puts no game in the list, and the redirect
 // with and without next, where next never leaves the site.
 func TestHandleAddToGameList(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name         string
 		path         string
@@ -408,6 +419,7 @@ func TestHandleAddToGameList(t *testing.T) {
 
 // TestHandleAddToGameListTwice checks that adding a game that is already in the list counts as success.
 func TestHandleAddToGameListTwice(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	server.igdbClient = &fakeIGDB{game: loadIGDBGame(t, "game_by_id.json")}
 	createTestGameList(t, server, "RPGs")
@@ -426,6 +438,7 @@ func TestHandleAddToGameListTwice(t *testing.T) {
 // TestHandleRemoveFromGameList checks the redirect after a remove, with and without next, and that next never leaves
 // the site.
 func TestHandleRemoveFromGameList(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name         string
 		inList       bool
@@ -496,6 +509,7 @@ func TestHandleRemoveFromGameList(t *testing.T) {
 // TestHandleRemoveGamesFromGameList checks the remove of the selected games: the status, the redirect to the list
 // page with the same sort outside select mode, and the games that stay in the list.
 func TestHandleRemoveGamesFromGameList(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name         string
 		otherUser    bool
@@ -617,6 +631,7 @@ func TestHandleRemoveGamesFromGameList(t *testing.T) {
 // TestHandleGameListSelectMode checks that the list page links to select mode, and that select mode shows the
 // checkboxes in the remove form, keeps select mode in the sort form, and returns to the same sort on Cancel.
 func TestHandleGameListSelectMode(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name     string
 		path     string
@@ -669,6 +684,7 @@ func TestHandleGameListSelectMode(t *testing.T) {
 // TestHandleGameListSelectModeEmpty checks that an empty list has no "Select" link, and that select mode of an empty
 // list shows the empty message without the remove form.
 func TestHandleGameListSelectModeEmpty(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	createTestGameList(t, server, "RPGs")
 
@@ -688,6 +704,7 @@ func TestHandleGameListSelectModeEmpty(t *testing.T) {
 
 // TestHandleGameListRemoveForm checks that the remove form of a card sends the URL of the page with its sort as next.
 func TestHandleGameListRemoveForm(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	listID := createTestGameList(t, server, "RPGs")
 	addToTestGameList(t, server, listID)

@@ -9,6 +9,7 @@ import (
 // TestNewColumnChart checks the placement of the bars and their tooltips in a chart with four values. The highest
 // value fills the plot, and the bars are centered in equal slots.
 func TestNewColumnChart(t *testing.T) {
+	t.Parallel()
 	items := []columnChartItem{
 		{Label: "a", Value: 0},
 		{Label: "b", Value: 5},
@@ -56,6 +57,7 @@ func TestNewColumnChart(t *testing.T) {
 
 // TestNewColumnChartEdgeCases checks a chart without items, a chart where every value is 0, and a chart with one item.
 func TestNewColumnChartEdgeCases(t *testing.T) {
+	t.Parallel()
 	t.Run("no items", func(t *testing.T) {
 		chart := newColumnChart("Empty", nil)
 		if len(chart.Bars) != 0 {
@@ -93,6 +95,7 @@ func TestNewColumnChartEdgeCases(t *testing.T) {
 // change, that the tooltip gets the change, and that the tooltip lines of the caller stay unchanged. The lines have
 // spare capacity, so an append without a copy would write into the array of the caller.
 func TestNewColumnChartDescription(t *testing.T) {
+	t.Parallel()
 	lines := make([]string, 2, 3)
 	lines[0], lines[1] = "2025", "14 playthroughs completed"
 	change := &statChange{Diff: 5, Previous: "2024"}
@@ -120,6 +123,7 @@ func TestNewColumnChartDescription(t *testing.T) {
 // TestColumnChartRenders checks that columnChart renders the accessible name, the highlight, the tooltip classes, the
 // focusable bars and the change in the tooltip, and that a bar without tooltip lines renders without a panic.
 func TestColumnChartRenders(t *testing.T) {
+	t.Parallel()
 	items := []columnChartItem{
 		{Label: "2024", Value: 9, Tooltip: []string{"2024", "9 playthroughs completed"}},
 		{

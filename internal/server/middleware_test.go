@@ -16,6 +16,7 @@ import (
 )
 
 func TestChainMiddleware(t *testing.T) {
+	t.Parallel()
 	var calls []string
 	appending := func(name string) func(http.Handler) http.Handler {
 		return func(next http.Handler) http.Handler {
@@ -40,6 +41,7 @@ func TestChainMiddleware(t *testing.T) {
 }
 
 func TestRecoverPanic(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	handler := server.recoverPanic(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
 		panic("test panic")
@@ -58,6 +60,7 @@ func TestRecoverPanic(t *testing.T) {
 }
 
 func TestSuccessfulHealthCheck(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name   string
 		path   string
@@ -81,6 +84,7 @@ func TestSuccessfulHealthCheck(t *testing.T) {
 }
 
 func TestRequestLoggingSkipsSuccessfulHealthCheck(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name       string
 		method     string
@@ -107,6 +111,7 @@ func TestRequestLoggingSkipsSuccessfulHealthCheck(t *testing.T) {
 }
 
 func TestContentSecurityPolicy(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		path string
@@ -138,6 +143,7 @@ func TestContentSecurityPolicy(t *testing.T) {
 // TestContentSecurityPolicyAllowsFaviconStyle checks that the policy holds the hash of the <style> element of the
 // favicon, so the dark variant of the favicon loads.
 func TestContentSecurityPolicyAllowsFaviconStyle(t *testing.T) {
+	t.Parallel()
 	svg, err := staticFiles.ReadFile("static/images/favicon.svg")
 	if err != nil {
 		t.Fatalf("ReadFile() error = %v", err)
@@ -156,6 +162,7 @@ func TestContentSecurityPolicyAllowsFaviconStyle(t *testing.T) {
 }
 
 func TestCSRFProtection(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name          string
 		method        string
@@ -187,6 +194,7 @@ func TestCSRFProtection(t *testing.T) {
 
 // TestRequireUser tests which requests reach the page.
 func TestRequireUser(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name         string
 		newServer    func(*testing.T) *Server
@@ -243,6 +251,7 @@ func TestRequireUser(t *testing.T) {
 
 // TestRequireUserFetch tests the answer to a request without a valid session, by the Sec-Fetch-Mode header.
 func TestRequireUserFetch(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name         string
 		newServer    func(*testing.T) *Server
@@ -313,6 +322,7 @@ func TestRequireUserFetch(t *testing.T) {
 
 // TestRequireUserRenewsSession tests when the response sends the session cookie again.
 func TestRequireUserRenewsSession(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name        string
 		createdAt   time.Time
@@ -351,6 +361,7 @@ func TestRequireUserRenewsSession(t *testing.T) {
 
 // TestRequireAdmin checks who can open an admin page: an admin can, a user who is not an admin gets a 403.
 func TestRequireAdmin(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name       string
 		asUser     bool

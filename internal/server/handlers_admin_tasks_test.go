@@ -13,6 +13,7 @@ import (
 // TestAdminTaskRows checks which next run and last run a row of the tasks page shows, and that the times are in the
 // time zone of the admin.
 func TestAdminTaskRows(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
 	loc, err := time.LoadLocation("Europe/Amsterdam")
 	if err != nil {
@@ -106,6 +107,7 @@ func assertTimeIn(t *testing.T, name string, got, want *time.Time, loc *time.Loc
 
 // TestAdminTasksMessage checks which notice the query values of the tasks page give.
 func TestAdminTasksMessage(t *testing.T) {
+	t.Parallel()
 	tasks := []*task{{Name: "refresh-game-data", Label: "Refresh game data"}}
 
 	tests := []struct {
@@ -134,6 +136,7 @@ func TestAdminTasksMessage(t *testing.T) {
 
 // TestTaskRunStatusLabel checks the UI text of each task run status.
 func TestTaskRunStatusLabel(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		status string
 		want   string
@@ -156,6 +159,7 @@ func TestTaskRunStatusLabel(t *testing.T) {
 
 // TestTaskRunDuration checks the duration of a finished run and of a run that didn't end.
 func TestTaskRunDuration(t *testing.T) {
+	t.Parallel()
 	started := time.Date(2026, 12, 2, 4, 0, 0, 0, time.UTC)
 	finished := started.Add(72*time.Second + 400*time.Millisecond)
 
@@ -179,6 +183,7 @@ func TestTaskRunDuration(t *testing.T) {
 
 // TestHandleRunTask checks how "Run now" answers for an unknown task and for a task whose loop doesn't run.
 func TestHandleRunTask(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name         string
 		path         string
@@ -210,6 +215,7 @@ func TestHandleRunTask(t *testing.T) {
 // TestHandleAdminTasks checks what the tasks page shows for a task that never ran, a failed run, a running run and a
 // scheduled task.
 func TestHandleAdminTasks(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name  string
 		setup func(t *testing.T, server *Server)
@@ -285,6 +291,7 @@ func TestHandleAdminTasks(t *testing.T) {
 
 // TestAdminTasksForbidden checks that a user who is not an admin gets a 403 on the task routes of the admin.
 func TestAdminTasksForbidden(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		method string
 		path   string

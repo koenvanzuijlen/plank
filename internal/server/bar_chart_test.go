@@ -11,6 +11,7 @@ import (
 // TestNewBarChart checks the placement of the rows and their tooltips in a chart with four values. The highest value
 // fills the plot, and the tooltips open below the row, or above it near the bottom of the chart.
 func TestNewBarChart(t *testing.T) {
+	t.Parallel()
 	items := []barChartItem{
 		{Label: "a", Value: 12, Tooltip: []string{"a", "12 playthroughs"}},
 		{Label: "b", Value: 3, Tooltip: []string{"b", "3 playthroughs"}},
@@ -76,6 +77,7 @@ func TestNewBarChart(t *testing.T) {
 // TestNewBarChartEdgeCases checks a chart without items, a chart with one row, which is still high enough for its
 // tooltip, a chart where every value is 0, and a label that is too long for its column.
 func TestNewBarChartEdgeCases(t *testing.T) {
+	t.Parallel()
 	t.Run("no items", func(t *testing.T) {
 		chart := newBarChart("Empty", nil)
 		if len(chart.Rows) != 0 || svgNumber(chart.Height) != "72" {
@@ -121,6 +123,7 @@ func TestNewBarChartEdgeCases(t *testing.T) {
 
 // TestBarChartBarClass checks the color classes of a bar. The color of an outcome goes before the muted color.
 func TestBarChartBarClass(t *testing.T) {
+	t.Parallel()
 	const completed = "chart__bar chart__bar--outcome outcome-color outcome-color--completed"
 	tests := []struct {
 		name string
@@ -144,6 +147,7 @@ func TestBarChartBarClass(t *testing.T) {
 // TestBarChartRenders checks that barChart renders the accessible name, the cut label, the value of an empty bar, the
 // tooltips, and one focusable hit area over the full width of each row.
 func TestBarChartRenders(t *testing.T) {
+	t.Parallel()
 	items := []barChartItem{
 		{Label: strings.Repeat("a", 30), Value: 2, Tooltip: []string{"Long name", "2 playthroughs"}},
 		{Label: "b", Value: 0, Muted: true, Tooltip: []string{"b", "0 playthroughs"}},

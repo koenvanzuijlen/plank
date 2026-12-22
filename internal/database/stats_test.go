@@ -70,6 +70,7 @@ func addOtherUserGame(t *testing.T, store *Store, igdbID int64) int64 {
 // TestListPlaythroughsInYear checks which playthroughs ListPlaythroughsInYear returns for 2026, for each combination
 // of start date, finish date and outcome, and that it leaves out the playthroughs of another user.
 func TestListPlaythroughsInYear(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	addOwnedGame(t, store, 100)
@@ -121,6 +122,7 @@ func TestListPlaythroughsInYear(t *testing.T) {
 // TestListCompletionDates checks that ListCompletionDates returns only the finish dates of completed playthroughs of
 // the user, earliest first. The later playthrough is added first, so the order comes from the query.
 func TestListCompletionDates(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 	addOwnedGame(t, store, 100)
 	userGameID := getUserGame(t, store, 100).ID
@@ -156,6 +158,7 @@ func TestListCompletionDates(t *testing.T) {
 // TestCountGamesAdded checks that CountGamesAdded counts the library and wishlist games of the user that were added in
 // the period, and that it compares a period in another time zone correctly.
 func TestCountGamesAdded(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	other, err := store.CreateUser(ctx, "other", "hash", UserRoleUser)

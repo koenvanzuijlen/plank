@@ -7,6 +7,7 @@ import (
 
 // TestSettingsNav checks which tab of the settings submenu is marked as the current page on each settings page.
 func TestSettingsNav(t *testing.T) {
+	t.Parallel()
 	tabs := []string{"/settings/account", "/settings/preferences", "/settings/export"}
 
 	tests := []struct {

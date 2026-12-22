@@ -10,6 +10,7 @@ import (
 )
 
 func TestGameIDsWithGenre(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 
@@ -50,6 +51,7 @@ func TestGameIDsWithGenre(t *testing.T) {
 }
 
 func TestGenresOfGames(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 

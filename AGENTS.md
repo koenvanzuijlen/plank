@@ -63,6 +63,8 @@ Every function, type, handler and templ component has a doc comment, exported or
 - Name failure messages `X() = %v, want %v`. Use `Fatal` for setup and `Errorf` for assertions.
 - Send test requests through `server.ServeHTTP`, not by calling a handler directly.
 - Handler tests check the status and the `Location` header.
+- Start each top-level test in `internal/server` and `internal/database` with `t.Parallel()`. Do not change
+  package-level variables in these tests.
 
 ## Writing style
 

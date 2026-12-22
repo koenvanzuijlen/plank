@@ -9,6 +9,7 @@ import (
 
 // TestSearchResultCan checks which add forms change something for each state of a game.
 func TestSearchResultCan(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name     string
 		state    database.UserGameState
@@ -35,6 +36,7 @@ func TestSearchResultCan(t *testing.T) {
 // TestSearchResults checks that the results keep the order of the games, and that a game without a state gets the zero
 // state.
 func TestSearchResults(t *testing.T) {
+	t.Parallel()
 	games := []igdb.Game{{ID: 1942, Name: "A"}, {ID: 80, Name: "B"}}
 	states := map[int64]database.UserGameState{1942: {InLibrary: true}}
 

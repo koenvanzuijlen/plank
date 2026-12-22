@@ -9,6 +9,7 @@ import (
 
 // TestSignInURL tests which requests carry the requested page as next.
 func TestSignInURL(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name   string
 		method string
@@ -35,6 +36,7 @@ func TestSignInURL(t *testing.T) {
 
 // TestNextPath tests which next values are accepted as local paths.
 func TestNextPath(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		raw  string
@@ -62,6 +64,7 @@ func TestNextPath(t *testing.T) {
 
 // TestFormNextPath tests which form values next give the fallback, a local path or the home page.
 func TestFormNextPath(t *testing.T) {
+	t.Parallel()
 	const fallback = "/games/1942#lists"
 	tests := []struct {
 		name string

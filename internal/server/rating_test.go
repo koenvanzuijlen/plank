@@ -8,6 +8,7 @@ import (
 
 // TestRatingStarFills checks the fill of each star for ratings at the boundaries of empty, half and full stars.
 func TestRatingStarFills(t *testing.T) {
+	t.Parallel()
 	const (
 		F = ratingStarFull
 		H = ratingStarHalf
@@ -40,6 +41,7 @@ func TestRatingStarFills(t *testing.T) {
 // TestRatingInputOptions checks the number of rating input options and the value, label and side of the options at the
 // start and end of the range.
 func TestRatingInputOptions(t *testing.T) {
+	t.Parallel()
 	got := ratingInputOptions()
 	if len(got) != 10 {
 		t.Fatalf("len(ratingInputOptions()) = %d, want 10", len(got))
@@ -64,6 +66,7 @@ func TestRatingInputOptions(t *testing.T) {
 // TestRatingStars checks that the full variant has the star class of a half star and that the compact variant shows
 // the score.
 func TestRatingStars(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		rating  int64

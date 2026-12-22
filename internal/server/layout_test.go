@@ -9,6 +9,7 @@ import (
 // TestLayoutTheme checks the data-theme attribute of the html element. A signed-in user gets the stored theme on every
 // page. A page without a user gets the theme "system".
 func TestLayoutTheme(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name      string
 		signedOut bool

@@ -8,6 +8,7 @@ import (
 )
 
 func TestErrorPage(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		method  string

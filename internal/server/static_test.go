@@ -7,6 +7,7 @@ import (
 )
 
 func TestStaticFiles(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 
 	tests := []struct {

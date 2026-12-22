@@ -1,9 +1,13 @@
 package database
 
 import (
+	"context"
+	"fmt"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -98,11 +102,43 @@ func itemNames[T any](items []T, name func(T) string) []string {
 	return names
 }
 
-// newTestStore creates a new test database store with a temporary database file. It fails the test if the store cannot
-// be opened.
+// migratedDatabase returns the content of a database file with all migrations applied and no other data. It runs the
+// migrations once per test run. Returns an error if the database cannot be created or read.
+var migratedDatabase = sync.OnceValues(func() ([]byte, error) {
+	dir, err := os.MkdirTemp("", "plank-test")
+	if err != nil {
+		return nil, fmt.Errorf("create directory: %w", err)
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+
+	path := filepath.Join(dir, "migrated.db")
+	store, err := Open(context.Background(), slog.New(slog.DiscardHandler), path)
+	if err != nil {
+		return nil, fmt.Errorf("open database: %w", err)
+	}
+	// Close moves the write-ahead log into the database file, so the file is complete when ReadFile reads it.
+	if err := store.Close(); err != nil {
+		return nil, fmt.Errorf("close database: %w", err)
+	}
+	content, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("read database: %w", err)
+	}
+	return content, nil
+})
+
+// newTestStore returns a Store for a copy of migratedDatabase in a temporary directory. It fails the test if the store
+// cannot be opened.
 func newTestStore(t *testing.T) *Store {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "test.db")
+	content, err := migratedDatabase()
+	if err != nil {
+		t.Fatalf("migratedDatabase() failed: %v", err)
+	}
+	if err := os.WriteFile(path, content, 0o600); err != nil {
+		t.Fatalf("os.WriteFile() failed: %v", err)
+	}
 	db, err := Open(t.Context(), slog.New(slog.DiscardHandler), path)
 	if err != nil {
 		t.Fatalf("Open() failed: %v", err)

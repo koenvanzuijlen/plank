@@ -4,6 +4,7 @@ import "testing"
 
 // TestSvgNumber checks that svgNumber rounds to one decimal and leaves out trailing zeros.
 func TestSvgNumber(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		value float64
 		want  string
@@ -24,6 +25,7 @@ func TestSvgNumber(t *testing.T) {
 // TestPlaceChartTooltip checks that placeChartTooltip centers the tooltip on its bar, lines it up with the bar near an
 // edge of the chart, and keeps it inside the top of the chart.
 func TestPlaceChartTooltip(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name      string
 		barX      float64
@@ -54,6 +56,7 @@ func TestPlaceChartTooltip(t *testing.T) {
 // TestPlaceRowTooltip checks each placement of the tooltip of a chart row: at the start or the end of the bar, and
 // below the row, above it, or filling the chart from the side with more room when neither side fits.
 func TestPlaceRowTooltip(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name        string
 		chartHeight float64

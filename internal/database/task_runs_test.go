@@ -15,6 +15,7 @@ var (
 // TestTaskRunLifecycle checks what ListTaskRuns returns after each start and finish of one task. A new start replaces
 // the last run and clears its end.
 func TestTaskRunLifecycle(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 	ctx := t.Context()
 	const task = "refresh-game-data"
@@ -85,6 +86,7 @@ func TestTaskRunLifecycle(t *testing.T) {
 // TestInterruptTaskRuns checks that InterruptTaskRuns marks only running runs as interrupted, and leaves their end
 // empty.
 func TestInterruptTaskRuns(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 	ctx := t.Context()
 
@@ -119,6 +121,7 @@ func TestInterruptTaskRuns(t *testing.T) {
 
 // TestFinishTaskRunErrors checks which finishes FinishTaskRun refuses.
 func TestFinishTaskRunErrors(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		start   bool
@@ -157,6 +160,7 @@ func TestFinishTaskRunErrors(t *testing.T) {
 
 // TestListTaskRunsEmpty checks that a new store has no task runs.
 func TestListTaskRunsEmpty(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 
 	runs, err := store.ListTaskRuns(t.Context())

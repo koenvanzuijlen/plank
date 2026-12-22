@@ -12,6 +12,7 @@ import (
 
 // TestGameCardZeroValues checks that the status badge, the rating and the cover show only for non-zero values.
 func TestGameCardZeroValues(t *testing.T) {
+	t.Parallel()
 	cover := "https://example.com/cover.jpg"
 	released := time.Date(2015, 5, 19, 0, 0, 0, 0, time.UTC)
 

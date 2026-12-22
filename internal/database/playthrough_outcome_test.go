@@ -6,6 +6,7 @@ import (
 )
 
 func TestPlaythroughOutcomeValid(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		outcome PlaythroughOutcome
@@ -33,6 +34,7 @@ func TestPlaythroughOutcomeValid(t *testing.T) {
 }
 
 func TestPlaythroughOutcomeSubsetOfGameStatus(t *testing.T) {
+	t.Parallel()
 	for _, o := range PlaythroughOutcomes {
 		t.Run(string(o), func(t *testing.T) {
 			got := GameStatus(o).Valid()
@@ -44,6 +46,7 @@ func TestPlaythroughOutcomeSubsetOfGameStatus(t *testing.T) {
 }
 
 func TestFinishedAtFor(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 10, 23, 12, 0, 0, 0, time.UTC)
 	current := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 
@@ -79,6 +82,7 @@ func TestFinishedAtFor(t *testing.T) {
 }
 
 func TestStatusAfterOutcomeChange(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name         string
 		from         PlaythroughOutcome

@@ -7,6 +7,7 @@ import (
 
 // TestAdminNav checks which tab of the admin submenu is marked as the current page on each admin page.
 func TestAdminNav(t *testing.T) {
+	t.Parallel()
 	tabs := []string{"/admin/users", "/admin/export", "/admin/tasks"}
 
 	tests := []struct {

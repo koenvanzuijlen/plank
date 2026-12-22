@@ -18,6 +18,7 @@ const (
 
 // TestHandleSetup tests that the setup validates its input and creates the first admin with a session.
 func TestHandleSetup(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name         string
 		body         string
@@ -74,6 +75,7 @@ func TestHandleSetup(t *testing.T) {
 
 // TestHandleSetupDone tests that the setup pages answer 404 after the setup is done.
 func TestHandleSetupDone(t *testing.T) {
+	t.Parallel()
 	server := newSignedOutTestServer(t)
 	tests := []struct {
 		name, method, body string
@@ -93,6 +95,7 @@ func TestHandleSetupDone(t *testing.T) {
 
 // TestHandleSignInPage tests that the sign-in page redirects to the setup until the setup is done.
 func TestHandleSignInPage(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name         string
 		newServer    func(*testing.T) *Server
@@ -115,6 +118,7 @@ func TestHandleSignInPage(t *testing.T) {
 
 // TestHandleSignIn tests that sign-in starts a session only for a correct username and password.
 func TestHandleSignIn(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name         string
 		body         string
@@ -165,6 +169,7 @@ func repeatSignIn(n int, body string, want int) []signInStep {
 
 // TestHandleSignInThrottle tests that sign-in locks a username after too many attempts without success.
 func TestHandleSignInThrottle(t *testing.T) {
+	t.Parallel()
 	const (
 		wrong   = "username=admin&password=wrong+password+123"
 		right   = validSignInBody
@@ -231,6 +236,7 @@ func TestHandleSignInThrottle(t *testing.T) {
 
 // TestHandleSignInPageNext tests that the sign-in form keeps only a local next page in its hidden field.
 func TestHandleSignInPageNext(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		path string
@@ -254,6 +260,7 @@ func TestHandleSignInPageNext(t *testing.T) {
 // TestHandleSignInPageSignedIn tests that a signed-in user goes from the sign-in page to the next page, and that an
 // unknown session sees the form with a cleared cookie.
 func TestHandleSignInPageSignedIn(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name              string
 		newServer         func(*testing.T) *Server
@@ -288,6 +295,7 @@ func TestHandleSignInPageSignedIn(t *testing.T) {
 
 // TestHandleSignInNext tests that sign-in redirects to a local next page, and that a failed attempt keeps next.
 func TestHandleSignInNext(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name         string
 		body         string
@@ -324,6 +332,7 @@ func TestHandleSignInNext(t *testing.T) {
 // TestHandleSignInBeforeSetup tests that the seeded user cannot sign in before the setup, because its password hash
 // matches no password.
 func TestHandleSignInBeforeSetup(t *testing.T) {
+	t.Parallel()
 	server := newServerWithoutSetup(t)
 	w := serveWithCookie(t, server, http.MethodPost, "/sign-in", "username=default&password=correct+horse+battery", nil)
 	if w.Code != http.StatusUnauthorized {
@@ -333,6 +342,7 @@ func TestHandleSignInBeforeSetup(t *testing.T) {
 
 // TestHandleSignOut tests that sign-out deletes the session, clears the cookie and also works without a cookie.
 func TestHandleSignOut(t *testing.T) {
+	t.Parallel()
 	server := newSignedOutTestServer(t)
 	signedIn := serveWithCookie(t, server, http.MethodPost, "/sign-in", validSignInBody, nil)
 	cookie := sessionCookie(signedIn)
@@ -362,6 +372,7 @@ func TestHandleSignOut(t *testing.T) {
 
 // TestSessionCookieSecure tests that the session cookie has the Secure attribute when secureCookies is set.
 func TestSessionCookieSecure(t *testing.T) {
+	t.Parallel()
 	for _, secure := range []bool{false, true} {
 		t.Run(map[bool]string{false: "insecure", true: "secure"}[secure], func(t *testing.T) {
 			server := newSignedOutTestServer(t)

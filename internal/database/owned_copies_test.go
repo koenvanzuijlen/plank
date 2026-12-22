@@ -22,6 +22,7 @@ func setupGameOnPCAndPS4(t *testing.T, store *Store) {
 }
 
 func TestAddOwnedCopy(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 	setupGameOnPCAndPS4(t, store)
 
@@ -34,6 +35,7 @@ func TestAddOwnedCopy(t *testing.T) {
 }
 
 func TestAddOwnedCopyAlreadyOwned(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 	setupGameOnPCAndPS4(t, store)
 
@@ -44,6 +46,7 @@ func TestAddOwnedCopyAlreadyOwned(t *testing.T) {
 }
 
 func TestAddOwnedCopyWishlisted(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 	if err := store.AddToWishlist(t.Context(), CatalogGame{Game: newGameParams(500, "Wishlisted Game")}, 1, time.Now().UTC()); err != nil {
 		t.Fatalf("AddToWishlist() failed: %v", err)
@@ -56,6 +59,7 @@ func TestAddOwnedCopyWishlisted(t *testing.T) {
 }
 
 func TestAddOwnedCopyPlatformNotForGame(t *testing.T) {
+	t.Parallel()
 	store := newTestStore(t)
 	setupGameOnPCAndPS4(t, store)
 	if err := store.SaveGame(t.Context(), CatalogGame{Game: newGameParams(300, "Other"), Platforms: []dbgen.UpsertPlatformParams{newPlatformParams(130, "Switch")}}); err != nil {
@@ -69,6 +73,7 @@ func TestAddOwnedCopyPlatformNotForGame(t *testing.T) {
 }
 
 func TestRemoveOwnedCopy(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
 	setupDLCOwnership(t, store)
@@ -113,6 +118,7 @@ func TestRemoveOwnedCopy(t *testing.T) {
 }
 
 func TestRemoveOwnedCopyNotFound(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name           string
 		platformIGDBID int64
@@ -135,6 +141,7 @@ func TestRemoveOwnedCopyNotFound(t *testing.T) {
 }
 
 func TestRemoveOwnedCopyUserGameNotFound(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name   string
 		igdbID int64

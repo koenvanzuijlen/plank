@@ -31,6 +31,7 @@ func addStaleTestGame(t *testing.T, server *Server) *fakeIGDB {
 }
 
 func TestRefreshCatalogGames(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	fake := addStaleTestGame(t, server)
 	fake.games = []igdb.Game{loadIGDBGame(t, "game_by_id.json")}
@@ -64,6 +65,7 @@ func TestRefreshCatalogGames(t *testing.T) {
 }
 
 func TestRefreshCatalogDeletesUnusedGames(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	server := newTestServer(t)
 	fake := addStaleTestGame(t, server)
@@ -86,6 +88,7 @@ func TestRefreshCatalogDeletesUnusedGames(t *testing.T) {
 }
 
 func TestRefreshCatalogDLCs(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name        string
 		dlcsOfGames []igdb.Game
@@ -123,6 +126,7 @@ func TestRefreshCatalogDLCs(t *testing.T) {
 }
 
 func TestRefreshCatalogSkipsDLCLists(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	fake := addStaleTestGame(t, server)
 	fake.games = []igdb.Game{loadIGDBGame(t, "game_by_id.json"), loadIGDBGame(t, "game_by_id_dlc.json")}
@@ -137,6 +141,7 @@ func TestRefreshCatalogSkipsDLCLists(t *testing.T) {
 }
 
 func TestRefreshCatalogMissingGame(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	fake := addStaleTestGame(t, server)
 	fake.games = nil
@@ -154,6 +159,7 @@ func TestRefreshCatalogMissingGame(t *testing.T) {
 }
 
 func TestRefreshCatalogErrors(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name           string
 		withGame       bool
@@ -186,6 +192,7 @@ func TestRefreshCatalogErrors(t *testing.T) {
 }
 
 func TestRefreshCatalogEmpty(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	fake := &fakeIGDB{}
 	server.igdbClient = fake

@@ -11,6 +11,7 @@ import (
 )
 
 func TestUpsertGameParamsFromIGDB(t *testing.T) {
+	t.Parallel()
 	releasedAt := time.Date(2001, time.November, 15, 0, 0, 0, 0, time.UTC)
 	fetchedAt := time.Date(2026, time.October, 6, 12, 0, 0, 0, time.UTC)
 
@@ -56,6 +57,7 @@ func TestUpsertGameParamsFromIGDB(t *testing.T) {
 }
 
 func TestUpsertGameParamsFromIGDBMissingFields(t *testing.T) {
+	t.Parallel()
 	// Only the fields IGDB always returns. Everything else is its zero value.
 	game := igdb.Game{
 		ID:       740,
@@ -80,6 +82,7 @@ func TestUpsertGameParamsFromIGDBMissingFields(t *testing.T) {
 }
 
 func TestNamedItemParam(t *testing.T) {
+	t.Parallel()
 	item := igdb.NamedItem{ID: 11, Name: "Xbox"}
 	fetchedAt := time.Date(2026, time.October, 6, 12, 0, 0, 0, time.UTC)
 
@@ -92,6 +95,7 @@ func TestNamedItemParam(t *testing.T) {
 }
 
 func TestCompaniesFromIGDB(t *testing.T) {
+	t.Parallel()
 	fetchedAt := time.Date(2026, 12, 2, 4, 0, 0, 0, time.UTC)
 	involved := func(id int, name string, developer, publisher bool) igdb.InvolvedCompany {
 		return igdb.InvolvedCompany{Company: igdb.NamedItem{ID: id, Name: name}, Developer: developer, Publisher: publisher}
@@ -140,6 +144,7 @@ func TestCompaniesFromIGDB(t *testing.T) {
 }
 
 func TestCatalogGameFromIGDB(t *testing.T) {
+	t.Parallel()
 	game := igdb.Game{
 		ID:         1942,
 		Name:       "The Witcher 3: Wild Hunt",
@@ -184,6 +189,7 @@ func TestCatalogGameFromIGDB(t *testing.T) {
 }
 
 func TestNamedItemParamsEmpty(t *testing.T) {
+	t.Parallel()
 	fetchedAt := time.Date(2026, 12, 2, 4, 0, 0, 0, time.UTC)
 
 	got := namedItemParams[dbgen.UpsertGenreParams](nil, fetchedAt)
@@ -194,6 +200,7 @@ func TestNamedItemParamsEmpty(t *testing.T) {
 }
 
 func TestReleasesFromIGDB(t *testing.T) {
+	t.Parallel()
 	game := loadIGDBGame(t, "game_by_id.json")
 
 	got := releasesFromIGDB(game)
@@ -231,6 +238,7 @@ func TestReleasesFromIGDB(t *testing.T) {
 }
 
 func TestReleasesFromIGDBUnknownDate(t *testing.T) {
+	t.Parallel()
 	entry := igdb.ReleaseDate{Platform: 6}
 	entry.DateFormat.Format = igdb.DateFormatTBD
 

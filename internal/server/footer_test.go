@@ -9,6 +9,7 @@ import (
 
 // TestFooterShowsVersion checks that a rendered page shows the version, the source URL and the IGDB URL in the footer.
 func TestFooterShowsVersion(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 
 	rec := httptest.NewRecorder()

@@ -8,6 +8,7 @@ import (
 
 // TestMenuBar tests what the menu bar shows to a signed-in user and to a signed-out visitor.
 func TestMenuBar(t *testing.T) {
+	t.Parallel()
 	t.Run("signed in", func(t *testing.T) {
 		server := newTestServer(t)
 		server.now = func() time.Time { return time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC) }

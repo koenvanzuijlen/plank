@@ -13,6 +13,7 @@ import (
 
 // TestParseYear checks which path values parseYear accepts as a year.
 func TestParseYear(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		value  string
 		want   int
@@ -39,6 +40,7 @@ func TestParseYear(t *testing.T) {
 
 // TestCountCompleted checks that countCompleted counts only the completed playthroughs with a finish date in the year.
 func TestCountCompleted(t *testing.T) {
+	t.Parallel()
 	finished := func(y int, m time.Month, d int) *time.Time {
 		return new(time.Date(y, m, d, 0, 0, 0, 0, time.UTC))
 	}
@@ -68,6 +70,7 @@ func TestCountCompleted(t *testing.T) {
 // years after the page year, shows at most completionChartYears years, and returns nil without a completion up to the
 // page year.
 func TestCompletionsPerYear(t *testing.T) {
+	t.Parallel()
 	day := func(y int, m time.Month, d int) time.Time {
 		return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
 	}
@@ -113,6 +116,7 @@ func TestCompletionsPerYear(t *testing.T) {
 
 // TestCompletionChange checks the change of an increase, a decrease and no change.
 func TestCompletionChange(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		count         int
 		previousCount int
@@ -135,6 +139,7 @@ func TestCompletionChange(t *testing.T) {
 // TestCompletionChartItems checks the label, value, highlight, tooltip and change of each item. Only the bars after the
 // first have a change from the year before.
 func TestCompletionChartItems(t *testing.T) {
+	t.Parallel()
 	got := completionChartItems([]yearCount{{2024, 9}, {2025, 14}}, 2025)
 	want := []columnChartItem{
 		{Label: "2024", Value: 9, Highlight: false, Tooltip: []string{"2024", "9 playthroughs completed"}},
@@ -155,6 +160,7 @@ func TestCompletionChartItems(t *testing.T) {
 
 // TestCountNoun checks that countNoun uses the singular only for a count of 1.
 func TestCountNoun(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		count int
 		want  string
@@ -183,6 +189,7 @@ func topRatedRow(igdbID int64, title string, rating *int64, finished *time.Time)
 // TestTopRatedGames checks the order, the limit, one entry per game, finish dates after the year, the title as
 // tie-break, and games without a rating.
 func TestTopRatedGames(t *testing.T) {
+	t.Parallel()
 	date := func(y int, m time.Month, d int) *time.Time {
 		return new(time.Date(y, m, d, 0, 0, 0, 0, time.UTC))
 	}
@@ -256,6 +263,7 @@ func TestTopRatedGames(t *testing.T) {
 // TestTopRatedGamesLastFinishedAt checks that a game with several playthroughs keeps its latest finish date in the
 // year.
 func TestTopRatedGamesLastFinishedAt(t *testing.T) {
+	t.Parallel()
 	rows := []dbgen.ListPlaythroughsInPeriodRow{
 		topRatedRow(1, "A", new(int64(8)), new(time.Date(2026, 5, 1, 0, 0, 0, 0, time.UTC))),
 		topRatedRow(1, "A", new(int64(8)), new(time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC))),
@@ -274,6 +282,7 @@ func TestTopRatedGamesLastFinishedAt(t *testing.T) {
 // TestYearFinishTimes checks which playthroughs count for the time to finish, the rounding of the average, the ties
 // for the longest and the shortest, and a year without completions.
 func TestYearFinishTimes(t *testing.T) {
+	t.Parallel()
 	type side struct {
 		Label string
 		Days  int
@@ -364,6 +373,7 @@ func TestYearFinishTimes(t *testing.T) {
 
 // TestPlaythroughLabel checks the label of a playthrough with and without a name.
 func TestPlaythroughLabel(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		title string
 		name  *string
@@ -381,6 +391,7 @@ func TestPlaythroughLabel(t *testing.T) {
 
 // TestDaysInclusive checks that the first and the last day both count, also across a leap day.
 func TestDaysInclusive(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		start, end string
 		want       int
@@ -422,6 +433,7 @@ func timelineTestRow(
 
 // TestTimelineItems checks the dates, the diamonds and the tooltips of each kind of playthrough, and their order.
 func TestTimelineItems(t *testing.T) {
+	t.Parallel()
 	rows := []dbgen.ListPlaythroughsInPeriodRow{
 		timelineTestRow(t, "Hades II", nil, "playing", "2026-10-20", "", ""),
 		timelineTestRow(t, "Balatro", nil, "retired", "2026-05-01", "", ""),
@@ -469,6 +481,7 @@ func TestTimelineItems(t *testing.T) {
 
 // TestTimelineItemsOrder checks that playthroughs with the same start date are ordered by label.
 func TestTimelineItemsOrder(t *testing.T) {
+	t.Parallel()
 	rows := []dbgen.ListPlaythroughsInPeriodRow{
 		timelineTestRow(t, "Zelda", nil, "completed", "2026-03-01", "2026-03-05", ""),
 		timelineTestRow(t, "Astro", nil, "completed", "2026-03-01", "2026-03-02", ""),
@@ -482,6 +495,7 @@ func TestTimelineItemsOrder(t *testing.T) {
 
 // TestTimelineOutcomes checks that the legend lists each outcome once, in display order.
 func TestTimelineOutcomes(t *testing.T) {
+	t.Parallel()
 	items := []timelineItem{
 		{Outcome: database.PlaythroughOutcomeCompleted},
 		{Outcome: database.PlaythroughOutcomePlaying},
@@ -496,6 +510,7 @@ func TestTimelineOutcomes(t *testing.T) {
 // TestMonthCounts checks that monthCounts counts only the completed playthroughs with a finish date in the year, at the
 // month of the finish date.
 func TestMonthCounts(t *testing.T) {
+	t.Parallel()
 	rows := []dbgen.ListPlaythroughsInPeriodRow{
 		timelineTestRow(t, "A", nil, "completed", "", "2026-03-05", ""),
 		timelineTestRow(t, "B", nil, "completed", "", "2026-03-20", ""),
@@ -513,6 +528,7 @@ func TestMonthCounts(t *testing.T) {
 // TestMonthChartItems checks that every month has an item, and that only the months with the most completions are
 // highlighted, or none when no month has a completion.
 func TestMonthChartItems(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name            string
 		counts          [12]int
@@ -555,6 +571,7 @@ func TestMonthChartItems(t *testing.T) {
 // TestOutcomeCounts checks that outcomeCounts counts each playthrough once by its outcome, and counts a playthrough
 // that finished after the year as in progress.
 func TestOutcomeCounts(t *testing.T) {
+	t.Parallel()
 	rows := []dbgen.ListPlaythroughsInPeriodRow{
 		timelineTestRow(t, "A", nil, "playing", "2026-10-01", "", ""),
 		timelineTestRow(t, "B", nil, "completed", "2026-01-01", "2026-02-01", ""),
@@ -576,6 +593,7 @@ func TestOutcomeCounts(t *testing.T) {
 
 // TestOutcomeChartItems checks that every outcome has a row in display order, also with the count 0.
 func TestOutcomeChartItems(t *testing.T) {
+	t.Parallel()
 	want := []barChartItem{
 		{Label: "In progress", Value: 0, Outcome: "playing", Tooltip: []string{"In progress", "0 playthroughs"}},
 		{Label: "Completed", Value: 3, Outcome: "completed", Tooltip: []string{"Completed", "3 playthroughs"}},
@@ -594,6 +612,7 @@ func TestOutcomeChartItems(t *testing.T) {
 // TestSortCategoryCounts checks that the largest count comes first and that equal counts are sorted by name. It repeats
 // the call, because the order of a map differs per loop.
 func TestSortCategoryCounts(t *testing.T) {
+	t.Parallel()
 	counts := map[string]int{"PC": 3, "Switch": 5, "Xbox": 3}
 	want := []categoryCount{{"Switch", 5}, {"PC", 3}, {"Xbox", 3}}
 	for range 50 {
@@ -606,6 +625,7 @@ func TestSortCategoryCounts(t *testing.T) {
 // TestPlatformCounts checks that platformCounts counts the playthroughs per platform, and apart from them the
 // playthroughs without a platform.
 func TestPlatformCounts(t *testing.T) {
+	t.Parallel()
 	rows := []dbgen.ListPlaythroughsInPeriodRow{
 		{PlatformName: new("PC")},
 		{PlatformName: new("PC")},
@@ -622,6 +642,7 @@ func TestPlatformCounts(t *testing.T) {
 // TestGenreCounts checks that a playthrough counts once for each genre of its game, and that a game without a genre
 // counts apart from them.
 func TestGenreCounts(t *testing.T) {
+	t.Parallel()
 	genres := map[int64][]string{1: {"Adventure", "RPG"}, 2: {"Adventure"}}
 	rows := []dbgen.ListPlaythroughsInPeriodRow{
 		{Game: dbgen.Game{ID: 1}},
@@ -639,6 +660,7 @@ func TestGenreCounts(t *testing.T) {
 // TestSplitChartItems checks the rows of a platform or genre chart: the known names, then "Other" for the names after
 // the first 8, then the unknown row.
 func TestSplitChartItems(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		counts  []categoryCount

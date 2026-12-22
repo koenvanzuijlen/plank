@@ -23,6 +23,7 @@ func searchTestGames(n int) []igdb.Game {
 
 // TestHandleSearchPages checks the results, the list start and the pager links of each page of 50 results.
 func TestHandleSearchPages(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		path     string
 		want     []string
@@ -75,6 +76,7 @@ func TestHandleSearchPages(t *testing.T) {
 
 // TestHandleSearchSinglePage checks the result count and that one page of results has no pager.
 func TestHandleSearchSinglePage(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	server.igdbClient = &fakeIGDB{searchResults: searchTestGames(3)}
 	w := getPage(t, server, "/search?q=game")
@@ -89,6 +91,7 @@ func TestHandleSearchSinglePage(t *testing.T) {
 // TestHandleSearchStatus checks the status for bad pages, for a page after the last page, and for pages of a search
 // without results.
 func TestHandleSearchStatus(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		fake *fakeIGDB
@@ -118,6 +121,7 @@ func TestHandleSearchStatus(t *testing.T) {
 }
 
 func TestHandleSearchResults(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	first := loadIGDBGame(t, "games_search.json")
 	server.igdbClient = &fakeIGDB{searchResults: loadIGDBGames(t, "games_search.json")}
@@ -130,6 +134,7 @@ func TestHandleSearchResults(t *testing.T) {
 // TestHandleSearchGameLists checks that each result has the form that adds the game to a list, with the lists of the
 // user and the search page as next, and that a user without lists sees no such form.
 func TestHandleSearchGameLists(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name     string
 		games    []igdb.Game
@@ -190,6 +195,7 @@ func TestHandleSearchGameLists(t *testing.T) {
 // TestHandleSearchNext checks that every add form of a result sends the search page with the anchor of the result as
 // next: the library form, the wishlist form and, when the user has lists, the list form.
 func TestHandleSearchNext(t *testing.T) {
+	t.Parallel()
 	const next = `name="next" value="/search?q=witcher#result-194662"`
 	tests := []struct {
 		name  string
@@ -226,6 +232,7 @@ var popoverAttribute = regexp.MustCompile(`\spopover[\s>=]`)
 // library form, and the wishlist form, that every popover has the attribute popover, and that the old inline forms
 // are gone.
 func TestHandleSearchActions(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	server.igdbClient = &fakeIGDB{searchResults: loadIGDBGames(t, "games_search.json")}
 	createTestGameList(t, server, "RPGs")
@@ -277,6 +284,7 @@ func wishlistBadgeShown(body string) bool {
 // TestHandleSearchUserGameState checks the status badge of a library game and the badge of a wishlist game, and that
 // a result shows only the add buttons and forms that change something.
 func TestHandleSearchUserGameState(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name         string
 		setup        func(t *testing.T, server *Server) *fakeIGDB

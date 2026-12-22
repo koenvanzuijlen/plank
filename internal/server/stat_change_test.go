@@ -8,6 +8,7 @@ import (
 
 // TestStatChange checks the direction, the amount and the label of an increase, a decrease and no change.
 func TestStatChange(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		diff          int
 		wantDirection string
@@ -35,6 +36,7 @@ func TestStatChange(t *testing.T) {
 // TestStatChangeTextRenders checks that an increase and a decrease render a colored trend arrow, the amount without a
 // sign and the label for screen readers, and that no change renders as plain text.
 func TestStatChangeTextRenders(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name       string
 		diff       int

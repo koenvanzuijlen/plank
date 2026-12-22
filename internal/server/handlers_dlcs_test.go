@@ -9,6 +9,7 @@ import (
 const testDLCPath = "/games/1942/copies/6/dlcs/12503"
 
 func TestHandleSetDLCOwnedStatus(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	addTestGameWithDLCs(t, server)
 
@@ -25,6 +26,7 @@ func TestHandleSetDLCOwnedStatus(t *testing.T) {
 }
 
 func TestHandleSetDLCOwnedValidation(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		path string

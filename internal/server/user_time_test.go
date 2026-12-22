@@ -10,6 +10,7 @@ import (
 // TestUserLocation checks that a user without a time zone, or with a name that does not load, gets the server time
 // zone.
 func TestUserLocation(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name     string
 		timeZone *string

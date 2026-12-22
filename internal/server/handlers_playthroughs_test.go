@@ -10,6 +10,7 @@ import (
 )
 
 func TestHandleStartPlaythrough(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	addTestGame(t, server)
 
@@ -41,6 +42,7 @@ func TestHandleStartPlaythrough(t *testing.T) {
 // TestHandleStartPlaythroughUserDate checks that the start date is "today" in the time zone of the user. The server
 // clock is fixed at 11:30 UTC, so the zones on both sides of the date line get a different date.
 func TestHandleStartPlaythroughUserDate(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		timeZone string
 		want     string
@@ -76,6 +78,7 @@ func TestHandleStartPlaythroughUserDate(t *testing.T) {
 }
 
 func TestHandleStartPlaythroughBlankName(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	addTestGame(t, server)
 
@@ -91,6 +94,7 @@ func TestHandleStartPlaythroughBlankName(t *testing.T) {
 }
 
 func TestHandleStartPlaythroughValidation(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		body string
@@ -113,6 +117,7 @@ func TestHandleStartPlaythroughValidation(t *testing.T) {
 }
 
 func TestHandleStartPlaythroughNotInLibrary(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	w := postForm(t, server, "/games/1942/playthroughs", "")
 	if w.Code != http.StatusNotFound {
@@ -121,6 +126,7 @@ func TestHandleStartPlaythroughNotInLibrary(t *testing.T) {
 }
 
 func TestHandleStartPlaythroughDLC(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	fake := addTestGameWithDLCs(t, server)
 
@@ -148,6 +154,7 @@ func TestHandleStartPlaythroughDLC(t *testing.T) {
 }
 
 func TestHandleStartPlaythroughWishlisted(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	wishlistTestGame(t, server)
 
@@ -158,6 +165,7 @@ func TestHandleStartPlaythroughWishlisted(t *testing.T) {
 }
 
 func TestHandleSetPlaythroughOutcome(t *testing.T) {
+	t.Parallel()
 	tests := []string{"completed", "abandoned", "retired"}
 
 	for _, outcome := range tests {
@@ -184,6 +192,7 @@ func TestHandleSetPlaythroughOutcome(t *testing.T) {
 }
 
 func TestHandleSetPlaythroughOutcomeBackToPlaying(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	playthroughID := startTestPlaythrough(t, server, "", "")
 
@@ -202,6 +211,7 @@ func TestHandleSetPlaythroughOutcomeBackToPlaying(t *testing.T) {
 }
 
 func TestHandleSetPlaythroughOutcomeValidation(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		path string
@@ -226,6 +236,7 @@ func TestHandleSetPlaythroughOutcomeValidation(t *testing.T) {
 }
 
 func TestHandleSetPlaythroughOutcomeUnknownPlaythrough(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	playthroughID := startTestPlaythrough(t, server, "", "")
 
@@ -237,6 +248,7 @@ func TestHandleSetPlaythroughOutcomeUnknownPlaythrough(t *testing.T) {
 }
 
 func TestHandleUpdatePlaythrough(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	playthroughID := startTestPlaythrough(t, server, "", "")
 
@@ -278,6 +290,7 @@ func TestHandleUpdatePlaythrough(t *testing.T) {
 }
 
 func TestHandleUpdatePlaythroughClearsFields(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	playthroughID := startTestPlaythrough(t, server, "First run", "6")
 
@@ -301,6 +314,7 @@ func TestHandleUpdatePlaythroughClearsFields(t *testing.T) {
 }
 
 func TestHandleUpdatePlaythroughValidation(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		body string
@@ -326,6 +340,7 @@ func TestHandleUpdatePlaythroughValidation(t *testing.T) {
 }
 
 func TestHandleUpdatePlaythroughFinishedBeforeStarted(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	playthroughID := startTestPlaythrough(t, server, "", "")
 
@@ -342,6 +357,7 @@ func TestHandleUpdatePlaythroughFinishedBeforeStarted(t *testing.T) {
 }
 
 func TestHandleUpdatePlaythroughUnknownPlaythrough(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	playthroughID := startTestPlaythrough(t, server, "", "")
 
@@ -353,6 +369,7 @@ func TestHandleUpdatePlaythroughUnknownPlaythrough(t *testing.T) {
 }
 
 func TestHandleDeletePlaythrough(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	playthroughID := startTestPlaythrough(t, server, "", "")
 
@@ -370,6 +387,7 @@ func TestHandleDeletePlaythrough(t *testing.T) {
 }
 
 func TestHandleDeletePlaythroughUnknown(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	playthroughID := startTestPlaythrough(t, server, "", "")
 
@@ -387,6 +405,7 @@ func TestHandleDeletePlaythroughUnknown(t *testing.T) {
 }
 
 func TestHandleDeletePlaythroughInvalid(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	_ = startTestPlaythrough(t, server, "", "")
 

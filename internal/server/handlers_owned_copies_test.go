@@ -21,6 +21,7 @@ func addTestGamePS4(t *testing.T, server *Server) {
 }
 
 func TestHandleRemoveOwnedCopy(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	addTestGamePS4(t, server)
 
@@ -39,6 +40,7 @@ func TestHandleRemoveOwnedCopy(t *testing.T) {
 }
 
 func TestHandleRemoveOnlyCopy(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	addTestGame(t, server)
 
@@ -54,6 +56,7 @@ func TestHandleRemoveOnlyCopy(t *testing.T) {
 }
 
 func TestHandleRemoveOwnedCopyTwice(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	addTestGamePS4(t, server)
 
@@ -66,6 +69,7 @@ func TestHandleRemoveOwnedCopyTwice(t *testing.T) {
 }
 
 func TestHandleRemoveOwnedCopyValidation(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		path string
@@ -90,6 +94,7 @@ func TestHandleRemoveOwnedCopyValidation(t *testing.T) {
 }
 
 func TestHandleAddOwnedCopyForm(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	addTestGame(t, server)
 
@@ -108,6 +113,7 @@ func TestHandleAddOwnedCopyForm(t *testing.T) {
 }
 
 func TestHandleAddOwnedCopy(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	addTestGame(t, server)
 	getTestGamePage(t, server)
@@ -124,6 +130,7 @@ func TestHandleAddOwnedCopy(t *testing.T) {
 }
 
 func TestHandleAddOwnedCopyAlreadyOwned(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	addTestGame(t, server)
 	getTestGamePage(t, server)
@@ -136,6 +143,7 @@ func TestHandleAddOwnedCopyAlreadyOwned(t *testing.T) {
 }
 
 func TestHandleAddOwnedCopyValidation(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		path string

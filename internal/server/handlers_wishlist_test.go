@@ -22,6 +22,7 @@ func addTwoWishlistGames(t *testing.T, server *Server) {
 }
 
 func TestHandleWishlistSortOrder(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	addTwoWishlistGames(t, server)
 
@@ -49,6 +50,7 @@ func TestHandleWishlistSortOrder(t *testing.T) {
 }
 
 func TestHandleWishlistInvalidQuery(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		path string
@@ -73,6 +75,7 @@ func TestHandleWishlistInvalidQuery(t *testing.T) {
 }
 
 func TestHandleWishlistFiltersByGenre(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	fake := wishlistTestGame(t, server)
 	fake.game = igdb.Game{ID: 2000, Name: "No Genre Game"}
@@ -111,6 +114,7 @@ func TestHandleWishlistFiltersByGenre(t *testing.T) {
 }
 
 func TestHandleWishlistSelectedOptions(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		path         string
 		wantSelected string
@@ -133,6 +137,7 @@ func TestHandleWishlistSelectedOptions(t *testing.T) {
 }
 
 func TestHandleAddToWishlistValidation(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		path string
@@ -154,6 +159,7 @@ func TestHandleAddToWishlistValidation(t *testing.T) {
 }
 
 func TestHandleAddToWishlist(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	server.igdbClient = &fakeIGDB{game: loadIGDBGames(t, "game_by_id.json")[0]}
 	w := postForm(t, server, "/games/1942/wishlist", "")
@@ -167,6 +173,7 @@ func TestHandleAddToWishlist(t *testing.T) {
 // TestHandleAddToWishlistNext checks that adding to the wishlist redirects to form value next when it is a local path,
 // to the home page when it is not, and to the game page without next.
 func TestHandleAddToWishlistNext(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name     string
 		body     string
@@ -191,6 +198,7 @@ func TestHandleAddToWishlistNext(t *testing.T) {
 }
 
 func TestHandleWishlistsGames(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	wishlistTestGame(t, server)
 	w := getPage(t, server, "/wishlist")
@@ -199,6 +207,7 @@ func TestHandleWishlistsGames(t *testing.T) {
 }
 
 func TestHandleWishlistEmptyStates(t *testing.T) {
+	t.Parallel()
 	const (
 		empty   = `<p>Your wishlist is empty. <a href="/search">Search for a game</a></p>`
 		noMatch = "No games match the filter."
@@ -227,6 +236,7 @@ func TestHandleWishlistEmptyStates(t *testing.T) {
 }
 
 func TestHandleRemoveFromWishlist(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	wishlistTestGame(t, server)
 
@@ -241,6 +251,7 @@ func TestHandleRemoveFromWishlist(t *testing.T) {
 }
 
 func TestHandleRemoveFromWishlistKeepsLibraryGame(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	addTestGame(t, server)
 
@@ -254,6 +265,7 @@ func TestHandleRemoveFromWishlistKeepsLibraryGame(t *testing.T) {
 }
 
 func TestHandleAddToWishlistDLC(t *testing.T) {
+	t.Parallel()
 	server := newTestServer(t)
 	server.igdbClient = &fakeIGDB{game: loadIGDBGames(t, "game_by_id_dlc.json")[0]}
 	w := postForm(t, server, "/games/13166/wishlist", "")
