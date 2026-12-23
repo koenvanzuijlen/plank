@@ -107,9 +107,10 @@ func TestCompaniesFromIGDB(t *testing.T) {
 	}
 	catalog := func(id int64, name string, developer, publisher bool) database.CatalogCompany {
 		return database.CatalogCompany{
-			CatalogItem: database.CatalogItem{IGDBID: id, Name: name},
-			Developer:   developer,
-			Publisher:   publisher,
+			IGDBID:    id,
+			Name:      name,
+			Developer: developer,
+			Publisher: publisher,
 		}
 	}
 	tests := []struct {
@@ -167,7 +168,7 @@ func TestCatalogGameFromIGDB(t *testing.T) {
 		t.Errorf("IGDBID = %d, want %d", got.IGDBID, 1942)
 	}
 	wantPlatforms := []database.CatalogPlatform{
-		{CatalogItem: database.CatalogItem{IGDBID: 6, Name: "PC (Microsoft Windows)"}},
+		{IGDBID: 6, Name: "PC (Microsoft Windows)"},
 	}
 	if !slices.Equal(got.Platforms, wantPlatforms) {
 		t.Errorf("Platforms = %v, want %v", got.Platforms, wantPlatforms)

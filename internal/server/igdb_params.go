@@ -35,9 +35,10 @@ func companiesFromIGDB(involved []igdb.InvolvedCompany) []database.CatalogCompan
 			continue
 		}
 		companies = append(companies, database.CatalogCompany{
-			CatalogItem: database.CatalogItem{IGDBID: int64(company.Company.ID), Name: company.Company.Name},
-			Developer:   company.Developer,
-			Publisher:   company.Publisher,
+			IGDBID:    int64(company.Company.ID),
+			Name:      company.Company.Name,
+			Developer: company.Developer,
+			Publisher: company.Publisher,
 		})
 		index[company.Company.ID] = len(companies) - 1
 	}
@@ -57,7 +58,8 @@ func catalogPlatformsFromIGDB(game igdb.Game) []database.CatalogPlatform {
 			releasedAt = &t
 		}
 		platforms[i] = database.CatalogPlatform{
-			CatalogItem: database.CatalogItem{IGDBID: int64(platform.ID), Name: platform.Name},
+			IGDBID: int64(platform.ID),
+			Name:   platform.Name,
 			Release: database.PlatformRelease{
 				ReleasedAt:  releasedAt,
 				DateFormat:  ptrIfNonZero(release.DateFormat),

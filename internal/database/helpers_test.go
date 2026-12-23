@@ -22,15 +22,16 @@ func newCatalogGame(igdbID int64, title string, platforms ...CatalogPlatform) Ca
 
 // newCatalogPlatform returns a platform with the given IGDB ID and name, and an unknown release.
 func newCatalogPlatform(igdbID int64, name string) CatalogPlatform {
-	return CatalogPlatform{CatalogItem: CatalogItem{IGDBID: igdbID, Name: name}}
+	return CatalogPlatform{IGDBID: igdbID, Name: name}
 }
 
 // newCatalogCompany returns a catalog company with the given IGDB ID, name and roles.
 func newCatalogCompany(igdbID int64, name string, developer, publisher bool) CatalogCompany {
 	return CatalogCompany{
-		CatalogItem: CatalogItem{IGDBID: igdbID, Name: name},
-		Developer:   developer,
-		Publisher:   publisher,
+		IGDBID:    igdbID,
+		Name:      name,
+		Developer: developer,
+		Publisher: publisher,
 	}
 }
 
