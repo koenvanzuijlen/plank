@@ -184,6 +184,26 @@ func TestGetGameOwnedDLCNotInLibrary(t *testing.T) {
 	assertPlatformIDs(t, details.OwnedPlatforms, 6)
 }
 
+// TestGetGameDLCWithoutParent checks that GetGame returns a DLC that has no base game in IGDB.
+func TestGetGameDLCWithoutParent(t *testing.T) {
+	t.Parallel()
+	store := newTestStore(t)
+
+	dlc := newGameParams(500, "Episode")
+	dlc.GameType = 1
+	if err := store.SaveGame(t.Context(), CatalogGame{Game: dlc}); err != nil {
+		t.Fatalf("SaveGame() failed: %v", err)
+	}
+
+	details := getGame(t, store, 500)
+	if details.Parent != nil {
+		t.Errorf("Parent = %+v, want nil", *details.Parent)
+	}
+	if details.ParentInLibrary {
+		t.Error("ParentInLibrary = true, want false")
+	}
+}
+
 func TestUpdateGameDetails(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

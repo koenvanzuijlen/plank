@@ -314,6 +314,37 @@ func TestHandleGameDLCParentNotInLibrary(t *testing.T) {
 	assertBodyNotContains(t, w, "Add to library")
 }
 
+// TestHandleGameDLCWithoutBaseGame checks that the page of a DLC leaves out the section "DLC" when its base game is not
+// in the catalog, and when IGDB has no base game for it.
+func TestHandleGameDLCWithoutBaseGame(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name      string
+		game      igdb.Game
+		igdbID    int64
+		wantTitle string
+	}{
+		{
+			"base game not in the catalog",
+			loadIGDBGame(t, "game_by_id_dlc.json"),
+			13166,
+			"The Witcher 3: Wild Hunt - Blood and Wine",
+		},
+		{"no base game in IGDB", igdb.Game{ID: 500, Name: "Episode", GameType: 1}, 500, "Episode"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := newTestServer(t)
+			server.igdbClient = &fakeIGDB{game: tt.game}
+
+			w := getGamePage(t, server, tt.igdbID)
+			assertBodyContains(t, w, tt.wantTitle)
+			assertBodyNotContains(t, w, "<h2>DLC</h2>")
+		})
+	}
+}
+
 func TestHandleGameNotInIGDB(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)

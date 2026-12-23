@@ -53,7 +53,7 @@ func gameView(page gamePage) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			if page.Details.Parent == nil && (page.Details.Game.DlcsFetchedAt == nil || len(page.Details.DLCs) > 0) {
+			if !page.IsDLC && (page.Details.Game.DlcsFetchedAt == nil || len(page.Details.DLCs) > 0) {
 				templ_7745c5c3_Err = gameDLC(page).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err

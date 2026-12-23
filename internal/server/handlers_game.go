@@ -112,6 +112,7 @@ func gameFacts(details database.GameOverview) []gameFact {
 // gamePage represents the data needed to render the game detail page.
 type gamePage struct {
 	Details             database.GameOverview
+	IsDLC               bool      // the game is a DLC, also when its base game is not in the catalog
 	UpdatedAt           time.Time // the last update of the game from IGDB, in the time zone of the user
 	Facts               []gameFact
 	ReleaseGroups       []releaseGroup // the release dates per platform in the fact list, see releaseGroups
@@ -223,6 +224,7 @@ func (server *Server) handleGame(w http.ResponseWriter, r *http.Request) {
 
 	pageData := gamePage{
 		Details:             details,
+		IsDLC:               igdb.GameType(details.Game.GameType).DLC(),
 		UpdatedAt:           details.Game.FetchedAt.In(userLocation(currentUser(r))),
 		Facts:               gameFacts(details),
 		ReleaseGroups:       releaseGroups(details.PlatformReleases),
