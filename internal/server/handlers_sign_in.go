@@ -49,9 +49,9 @@ func (server *Server) handleSetupPage(w http.ResponseWriter, r *http.Request) {
 // before user accounts. It reads form values username, password and password_confirm, and redirects to the home page.
 // It renders a 404 when an admin already exists.
 func (server *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
-	username := normalizeUsername(r.FormValue("username"))
-	password := r.FormValue("password")
-	confirm := r.FormValue("password_confirm")
+	username := normalizeUsername(r.PostFormValue("username"))
+	password := r.PostFormValue("password")
+	confirm := r.PostFormValue("password_confirm")
 
 	if !validUsername(username) {
 		server.renderComponent(w, r, http.StatusBadRequest, setupView(setupPage{
@@ -135,8 +135,8 @@ func (server *Server) handleSignInPage(w http.ResponseWriter, r *http.Request) {
 // password (see signInThrottle). It reads form values username, password and next, and redirects to next. An invalid
 // or missing next gives the home page.
 func (server *Server) handleSignIn(w http.ResponseWriter, r *http.Request) {
-	username := normalizeUsername(r.FormValue("username"))
-	password := r.FormValue("password")
+	username := normalizeUsername(r.PostFormValue("username"))
+	password := r.PostFormValue("password")
 	next := nextPath(r.PostFormValue("next"))
 
 	if username == "" || password == "" {
