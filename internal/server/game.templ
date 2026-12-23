@@ -14,7 +14,7 @@ templ gameView(page gamePage) {
 	{{ inLibrary := page.Details.UserGame != nil && !page.Details.UserGame.Wishlisted }}
 	@layout("") {
 		@gameInfo(page)
-		if page.Details.Parent == nil && (page.Details.Game.DlcsFetchedAt == nil || len(page.Details.DLCs) > 0) {
+		if !page.IsDLC && (page.Details.Game.DlcsFetchedAt == nil || len(page.Details.DLCs) > 0) {
 			@gameDLC(page)
 		}
 		if inLibrary {
