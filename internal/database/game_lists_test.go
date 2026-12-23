@@ -327,17 +327,18 @@ func TestListGameListEntriesStatus(t *testing.T) {
 	ctx := t.Context()
 	list := createGameList(t, store, 1, "Mixed")
 
-	if err := store.AddToLibrary(ctx, newCatalogGame(100, "A"), new(newPlatformParams(11, "Xbox")), 1, gameListT1); err != nil {
+	owned := newCatalogGame(100, "A", newCatalogPlatform(11, "Xbox"))
+	if err := store.AddToLibrary(ctx, 1, owned, new(int64(11)), gameListT1); err != nil {
 		t.Fatalf("AddToLibrary(100) error = %v", err)
 	}
 	details := GameDetails{Status: GameStatusCompleted, Rating: new(int64(8))}
 	if err := store.UpdateGameDetails(ctx, 1, 100, details); err != nil {
 		t.Fatalf("UpdateGameDetails(100) error = %v", err)
 	}
-	if err := store.AddToWishlist(ctx, newCatalogGame(200, "B"), 1, gameListT1); err != nil {
+	if err := store.AddToWishlist(ctx, 1, newCatalogGame(200, "B"), gameListT1); err != nil {
 		t.Fatalf("AddToWishlist(200) error = %v", err)
 	}
-	if err := store.AddToLibrary(ctx, newCatalogGame(400, "D"), nil, 2, gameListT1); err != nil {
+	if err := store.AddToLibrary(ctx, 2, newCatalogGame(400, "D"), nil, gameListT1); err != nil {
 		t.Fatalf("AddToLibrary(400) error = %v", err)
 	}
 	for _, game := range []CatalogGame{

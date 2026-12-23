@@ -63,7 +63,7 @@ func TestGenresOfGames(t *testing.T) {
 		{IGDBID: 102, Title: "Game C"},
 	}
 	for _, game := range games {
-		if err := store.AddToLibrary(ctx, game, nil, 1, time.Now().UTC()); err != nil {
+		if err := store.AddToLibrary(ctx, 1, game, nil, time.Now().UTC()); err != nil {
 			t.Fatalf("AddToLibrary() failed: %v", err)
 		}
 	}

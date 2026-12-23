@@ -25,15 +25,6 @@ func newCatalogPlatform(igdbID int64, name string) CatalogPlatform {
 	return CatalogPlatform{CatalogItem: CatalogItem{IGDBID: igdbID, Name: name}}
 }
 
-// newPlatformParams returns UpsertPlatform parameters for a platform with the given IGDB ID and name.
-func newPlatformParams(igdbID int64, name string) dbgen.UpsertPlatformParams {
-	return dbgen.UpsertPlatformParams{
-		IgdbID:    igdbID,
-		FetchedAt: time.Now().UTC(),
-		Name:      name,
-	}
-}
-
 // newCatalogCompany returns a catalog company with the given IGDB ID, name and roles.
 func newCatalogCompany(igdbID int64, name string, developer, publisher bool) CatalogCompany {
 	return CatalogCompany{
@@ -108,7 +99,8 @@ func newTestStore(t *testing.T) *Store {
 // addOwnedGame adds a game to user 1's collection on a default platform. It fails the test if the game cannot be added.
 func addOwnedGame(t *testing.T, store *Store, igdbID int64) {
 	t.Helper()
-	err := store.AddToLibrary(t.Context(), newCatalogGame(igdbID, "Test Game"), new(newPlatformParams(11, "Xbox")), 1, time.Now().UTC())
+	game := newCatalogGame(igdbID, "Test Game", newCatalogPlatform(11, "Xbox"))
+	err := store.AddToLibrary(t.Context(), 1, game, new(int64(11)), time.Now().UTC())
 	if err != nil {
 		t.Fatalf("AddToLibrary() failed: %v", err)
 	}
@@ -179,16 +171,17 @@ func setupDLCOwnership(t *testing.T, store *Store) {
 	ctx := t.Context()
 	// Game 300 goes first so game 100's user game ID (2) differs from the user ID (1).
 	copies := []struct {
-		igdbID   int64
-		platform dbgen.UpsertPlatformParams
+		igdbID         int64
+		platformIGDBID int64
 	}{
-		{300, newPlatformParams(6, "PC")},
-		{100, newPlatformParams(6, "PC")},
-		{100, newPlatformParams(48, "PS4")},
+		{300, 6},
+		{100, 6},
+		{100, 48},
 	}
 	for _, c := range copies {
-		if err := store.AddToLibrary(ctx, newCatalogGame(c.igdbID, "Test Game"), &c.platform, 1, time.Now().UTC()); err != nil {
-			t.Fatalf("AddToLibrary(%d, %s) failed: %v", c.igdbID, c.platform.Name, err)
+		game := newCatalogGame(c.igdbID, "Test Game", newCatalogPlatform(6, "PC"), newCatalogPlatform(48, "PS4"))
+		if err := store.AddToLibrary(ctx, 1, game, &c.platformIGDBID, time.Now().UTC()); err != nil {
+			t.Fatalf("AddToLibrary(%d, platform %d) failed: %v", c.igdbID, c.platformIGDBID, err)
 		}
 	}
 

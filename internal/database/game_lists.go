@@ -168,14 +168,15 @@ func (s *Store) ListGameListsForGame(ctx context.Context, userID, gameID int64) 
 }
 
 // AddToGameList adds a game to the list of the user with the ID listID, and caches game in the catalog (see
-// saveCatalogGame). A game that is already in the list counts as success and keeps its first date. Returns
-// ErrGameListNotFound if the user has no list with that ID; the catalog is not changed then.
+// saveCatalogGame). now is the fetch time of the game and the date of the new entry. A game that is already in the list
+// counts as success and keeps its first date. Returns ErrGameListNotFound if the user has no list with that ID; the
+// catalog is not changed then.
 func (s *Store) AddToGameList(
 	ctx context.Context,
 	userID,
 	listID int64,
 	game CatalogGame,
-	addedAt time.Time,
+	now time.Time,
 ) error {
 	return s.inTx(ctx, func(q *dbgen.Queries) error {
 		_, err := getGameList(ctx, q, userID, listID)
@@ -183,7 +184,7 @@ func (s *Store) AddToGameList(
 			return fmt.Errorf("check list owner: %w", err)
 		}
 
-		storedGame, err := saveCatalogGame(ctx, q, game, addedAt)
+		storedGame, err := saveCatalogGame(ctx, q, game, now)
 		if err != nil {
 			return fmt.Errorf("save game: %w", err)
 		}
@@ -191,7 +192,7 @@ func (s *Store) AddToGameList(
 		err = q.CreateGameListItem(ctx, dbgen.CreateGameListItemParams{
 			GameListID: listID,
 			GameID:     storedGame.ID,
-			AddedAt:    addedAt,
+			AddedAt:    now,
 		})
 		if err != nil {
 			return fmt.Errorf("create game list item: %w", err)

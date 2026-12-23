@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/koenvanzuijlen/plank/internal/database"
-	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 	"github.com/koenvanzuijlen/plank/internal/igdb"
 )
 
@@ -98,19 +97,6 @@ func TestCatalogItemsFromIGDB(t *testing.T) {
 				t.Errorf("catalogItemsFromIGDB() = %#v, want %#v", got, tt.want)
 			}
 		})
-	}
-}
-
-func TestNamedItemParam(t *testing.T) {
-	t.Parallel()
-	item := igdb.NamedItem{ID: 11, Name: "Xbox"}
-	fetchedAt := time.Date(2026, time.October, 6, 12, 0, 0, 0, time.UTC)
-
-	got := namedItemParam[dbgen.UpsertPlatformParams](item, fetchedAt)
-
-	want := dbgen.UpsertPlatformParams{IgdbID: 11, FetchedAt: fetchedAt, Name: "Xbox"}
-	if got != want {
-		t.Errorf("namedItemParam() = %v, want %v", got, want)
 	}
 }
 

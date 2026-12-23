@@ -7,17 +7,6 @@ import (
 	"github.com/koenvanzuijlen/plank/internal/igdb"
 )
 
-// catalogItemParams is the type set of the sqlc parameters that upsert a named IGDB item, such as
-// dbgen.UpsertPlatformParams and dbgen.UpsertGenreParams. sqlc generates one struct per table, and these structs have
-// the same fields.
-type catalogItemParams interface {
-	~struct {
-		IgdbID    int64
-		FetchedAt time.Time
-		Name      string
-	}
-}
-
 // catalogItemsFromIGDB converts IGDB items to catalog items, in the same order.
 func catalogItemsFromIGDB(items []igdb.NamedItem) []database.CatalogItem {
 	result := make([]database.CatalogItem, len(items))
@@ -28,15 +17,6 @@ func catalogItemsFromIGDB(items []igdb.NamedItem) []database.CatalogItem {
 		}
 	}
 	return result
-}
-
-// namedItemParam converts an IGDB item to the upsert parameters P of its table, with fetchedAt.
-func namedItemParam[P catalogItemParams](item igdb.NamedItem, fetchedAt time.Time) P {
-	return P{
-		IgdbID:    int64(item.ID),
-		FetchedAt: fetchedAt,
-		Name:      item.Name,
-	}
 }
 
 // companiesFromIGDB returns the developers and the publishers of a game as catalog companies, each company once with

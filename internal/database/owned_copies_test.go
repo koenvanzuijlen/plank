@@ -10,7 +10,7 @@ import (
 func setupGameOnPCAndPS4(t *testing.T, store *Store) {
 	t.Helper()
 	game := newCatalogGame(100, "Test Game", newCatalogPlatform(6, "PC"), newCatalogPlatform(48, "PS4"))
-	if err := store.AddToLibrary(t.Context(), game, new(newPlatformParams(6, "PC")), 1, time.Now().UTC()); err != nil {
+	if err := store.AddToLibrary(t.Context(), 1, game, new(int64(6)), time.Now().UTC()); err != nil {
 		t.Fatalf("AddToLibrary() failed: %v", err)
 	}
 }
@@ -42,7 +42,7 @@ func TestAddOwnedCopyAlreadyOwned(t *testing.T) {
 func TestAddOwnedCopyWishlisted(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)
-	if err := store.AddToWishlist(t.Context(), newCatalogGame(500, "Wishlisted Game"), 1, time.Now().UTC()); err != nil {
+	if err := store.AddToWishlist(t.Context(), 1, newCatalogGame(500, "Wishlisted Game"), time.Now().UTC()); err != nil {
 		t.Fatalf("AddToWishlist() failed: %v", err)
 	}
 
@@ -149,7 +149,7 @@ func TestRemoveOwnedCopyUserGameNotFound(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			store := newTestStore(t)
 			setupDLCOwnership(t, store)
-			if err := store.AddToWishlist(t.Context(), newCatalogGame(500, "Wishlisted Game"), 1, time.Now().UTC()); err != nil {
+			if err := store.AddToWishlist(t.Context(), 1, newCatalogGame(500, "Wishlisted Game"), time.Now().UTC()); err != nil {
 				t.Fatalf("AddToWishlist() failed: %v", err)
 			}
 

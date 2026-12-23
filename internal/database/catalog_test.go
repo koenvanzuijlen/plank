@@ -194,7 +194,7 @@ func TestDeleteUnusedGames(t *testing.T) {
 		t.Fatalf("SaveDLCs(100) failed: %v", err)
 	}
 	// 101 is on the wishlist.
-	if err := store.AddToWishlist(ctx, newCatalogGame(101, "Wishlisted"), 1, now); err != nil {
+	if err := store.AddToWishlist(ctx, 1, newCatalogGame(101, "Wishlisted"), now); err != nil {
 		t.Fatalf("AddToWishlist() failed: %v", err)
 	}
 	// 102 is in a list.
@@ -501,10 +501,10 @@ func TestAddSavesCatalogData(t *testing.T) {
 		add  func(t *testing.T, store *Store, now time.Time) error
 	}{
 		{"library", func(t *testing.T, store *Store, now time.Time) error {
-			return store.AddToLibrary(t.Context(), game, nil, 1, now)
+			return store.AddToLibrary(t.Context(), 1, game, nil, now)
 		}},
 		{"wishlist", func(t *testing.T, store *Store, now time.Time) error {
-			return store.AddToWishlist(t.Context(), game, 1, now)
+			return store.AddToWishlist(t.Context(), 1, game, now)
 		}},
 		{"list", func(t *testing.T, store *Store, now time.Time) error {
 			list, err := store.CreateGameList(t.Context(), 1, GameListDetails{Name: "RPGs"})

@@ -3,7 +3,6 @@ package server
 import (
 	"errors"
 	"net/http"
-	"slices"
 
 	"github.com/koenvanzuijlen/plank/internal/database"
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
@@ -218,23 +217,17 @@ func (server *Server) handleAddToLibrary(w http.ResponseWriter, r *http.Request)
 
 	now := server.now().UTC()
 	if isStandalone {
-		var platform *dbgen.UpsertPlatformParams
-		if platformIGDBID != nil {
-			i := slices.IndexFunc(game.Platforms, func(p igdb.NamedItem) bool { return int64(p.ID) == *platformIGDBID })
-			if i == -1 {
-				server.renderError(w, r, http.StatusBadRequest, "Game not available for this platform")
-				return
-			}
-			platform = new(namedItemParam[dbgen.UpsertPlatformParams](game.Platforms[i], now))
-		}
-
 		err = server.store.AddToLibrary(
 			r.Context(),
-			catalogGameFromIGDB(game),
-			platform,
 			currentUser(r).ID,
+			catalogGameFromIGDB(game),
+			platformIGDBID,
 			now,
 		)
+		if errors.Is(err, database.ErrPlatformNotForGame) {
+			server.renderError(w, r, http.StatusBadRequest, "Game not available for this platform")
+			return
+		}
 		if err != nil && !errors.Is(err, database.ErrAlreadyOwnedOnPlatform) {
 			server.logger.Error("failed to add to library", "error", err)
 			server.renderServerError(w, r)
