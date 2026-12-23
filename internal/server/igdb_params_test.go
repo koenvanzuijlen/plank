@@ -6,57 +6,52 @@ import (
 	"time"
 
 	"github.com/koenvanzuijlen/plank/internal/database"
-	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 	"github.com/koenvanzuijlen/plank/internal/igdb"
 )
 
-func TestUpsertGameParamsFromIGDB(t *testing.T) {
+func TestCatalogGameFromIGDBFields(t *testing.T) {
 	t.Parallel()
 	releasedAt := time.Date(2001, time.November, 15, 0, 0, 0, 0, time.UTC)
-	fetchedAt := time.Date(2026, time.October, 6, 12, 0, 0, 0, time.UTC)
 
 	game := igdb.Game{
 		ID:               740,
 		ParentGameID:     456,
 		Name:             "Halo: Combat Evolved",
-		GameType:         igdb.GameTypeMain,
+		GameType:         igdb.GameTypeRemaster,
 		Cover:            igdb.Cover{URL: "//images.igdb.com/igdb/image/upload/t_thumb/co2r2r.jpg"},
 		FirstReleaseDate: int(releasedAt.Unix()),
 		Summary:          "The first game in the Halo series.",
 	}
 
-	params := upsertGameParamsFromIGDB(game, fetchedAt)
+	got := catalogGameFromIGDB(game)
 
-	if params.IgdbID != 740 {
-		t.Errorf("IgdbID = %d, want %d", params.IgdbID, 740)
+	if got.IGDBID != 740 {
+		t.Errorf("IGDBID = %d, want %d", got.IGDBID, 740)
 	}
-	if params.Title != "Halo: Combat Evolved" {
-		t.Errorf("Title = %q, want %q", params.Title, "Halo: Combat Evolved")
+	if got.Title != "Halo: Combat Evolved" {
+		t.Errorf("Title = %q, want %q", got.Title, "Halo: Combat Evolved")
 	}
-	if params.GameType != int64(igdb.GameTypeMain) {
-		t.Errorf("GameType = %d, want %d", params.GameType, igdb.GameTypeMain)
-	}
-	if !params.FetchedAt.Equal(fetchedAt) {
-		t.Errorf("FetchedAt = %v, want %v", params.FetchedAt, fetchedAt)
+	if got.GameType != igdb.GameTypeRemaster {
+		t.Errorf("GameType = %v, want %v", got.GameType, igdb.GameTypeRemaster)
 	}
 
-	if params.ParentIgdbID == nil || *params.ParentIgdbID != 456 {
-		t.Errorf("ParentIgdbID = %v, want 456", derefOrNil(params.ParentIgdbID))
+	if got.ParentIGDBID == nil || *got.ParentIGDBID != 456 {
+		t.Errorf("ParentIGDBID = %v, want 456", derefOrNil(got.ParentIGDBID))
 	}
-	if params.Summary == nil || *params.Summary != "The first game in the Halo series." {
-		t.Errorf("Summary = %v, want %q", derefOrNil(params.Summary), "The first game in the Halo series.")
+	if got.Summary == nil || *got.Summary != "The first game in the Halo series." {
+		t.Errorf("Summary = %v, want %q", derefOrNil(got.Summary), "The first game in the Halo series.")
 	}
 
 	wantCover := "https://images.igdb.com/igdb/image/upload/t_cover_big/co2r2r.jpg"
-	if params.CoverUrl == nil || *params.CoverUrl != wantCover {
-		t.Errorf("CoverUrl = %v, want %q", derefOrNil(params.CoverUrl), wantCover)
+	if got.CoverURL == nil || *got.CoverURL != wantCover {
+		t.Errorf("CoverURL = %v, want %q", derefOrNil(got.CoverURL), wantCover)
 	}
-	if params.ReleasedAt == nil || !params.ReleasedAt.Equal(releasedAt) {
-		t.Errorf("ReleasedAt = %v, want %v", derefOrNil(params.ReleasedAt), releasedAt)
+	if got.ReleasedAt == nil || !got.ReleasedAt.Equal(releasedAt) || got.ReleasedAt.Location() != time.UTC {
+		t.Errorf("ReleasedAt = %v, want %v", derefOrNil(got.ReleasedAt), releasedAt)
 	}
 }
 
-func TestUpsertGameParamsFromIGDBMissingFields(t *testing.T) {
+func TestCatalogGameFromIGDBMissingFields(t *testing.T) {
 	t.Parallel()
 	// Only the fields IGDB always returns. Everything else is its zero value.
 	game := igdb.Game{
@@ -65,44 +60,55 @@ func TestUpsertGameParamsFromIGDBMissingFields(t *testing.T) {
 		GameType: igdb.GameTypeMain,
 	}
 
-	params := upsertGameParamsFromIGDB(game, time.Date(2026, time.October, 6, 12, 0, 0, 0, time.UTC))
+	got := catalogGameFromIGDB(game)
 
-	if params.ParentIgdbID != nil {
-		t.Errorf("ParentIgdbID = %d, want nil", *params.ParentIgdbID)
+	if got.ParentIGDBID != nil {
+		t.Errorf("ParentIGDBID = %d, want nil", *got.ParentIGDBID)
 	}
-	if params.Summary != nil {
-		t.Errorf("Summary = %q, want nil", *params.Summary)
+	if got.Summary != nil {
+		t.Errorf("Summary = %q, want nil", *got.Summary)
 	}
-	if params.CoverUrl != nil {
-		t.Errorf("CoverUrl = %q, want nil", *params.CoverUrl)
+	if got.CoverURL != nil {
+		t.Errorf("CoverURL = %q, want nil", *got.CoverURL)
 	}
-	if params.ReleasedAt != nil {
-		t.Errorf("ReleasedAt = %v, want nil", *params.ReleasedAt)
+	if got.ReleasedAt != nil {
+		t.Errorf("ReleasedAt = %v, want nil", *got.ReleasedAt)
 	}
 }
 
-func TestNamedItemParam(t *testing.T) {
+func TestCatalogItemsFromIGDB(t *testing.T) {
 	t.Parallel()
-	item := igdb.NamedItem{ID: 11, Name: "Xbox"}
-	fetchedAt := time.Date(2026, time.October, 6, 12, 0, 0, 0, time.UTC)
-
-	got := namedItemParam[dbgen.UpsertPlatformParams](item, fetchedAt)
-
-	want := dbgen.UpsertPlatformParams{IgdbID: 11, FetchedAt: fetchedAt, Name: "Xbox"}
-	if got != want {
-		t.Errorf("namedItemParam() = %v, want %v", got, want)
+	tests := []struct {
+		name  string
+		items []igdb.NamedItem
+		want  []database.CatalogItem
+	}{
+		{
+			"two items",
+			[]igdb.NamedItem{{ID: 12, Name: "Role-playing (RPG)"}, {ID: 31, Name: "Adventure"}},
+			[]database.CatalogItem{{IGDBID: 12, Name: "Role-playing (RPG)"}, {IGDBID: 31, Name: "Adventure"}},
+		},
+		{"no items", nil, []database.CatalogItem{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := catalogItemsFromIGDB(tt.items)
+			if got == nil || !slices.Equal(got, tt.want) {
+				t.Errorf("catalogItemsFromIGDB() = %#v, want %#v", got, tt.want)
+			}
+		})
 	}
 }
 
 func TestCompaniesFromIGDB(t *testing.T) {
 	t.Parallel()
-	fetchedAt := time.Date(2026, 12, 2, 4, 0, 0, 0, time.UTC)
 	involved := func(id int, name string, developer, publisher bool) igdb.InvolvedCompany {
 		return igdb.InvolvedCompany{Company: igdb.NamedItem{ID: id, Name: name}, Developer: developer, Publisher: publisher}
 	}
 	catalog := func(id int64, name string, developer, publisher bool) database.CatalogCompany {
 		return database.CatalogCompany{
-			Company:   dbgen.UpsertCompanyParams{IgdbID: id, FetchedAt: fetchedAt, Name: name},
+			IGDBID:    id,
+			Name:      name,
 			Developer: developer,
 			Publisher: publisher,
 		}
@@ -135,7 +141,7 @@ func TestCompaniesFromIGDB(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := companiesFromIGDB(tt.involved, fetchedAt)
+			got := companiesFromIGDB(tt.involved)
 			if got == nil || !slices.Equal(got, tt.want) {
 				t.Errorf("companiesFromIGDB() = %v, want %v", got, tt.want)
 			}
@@ -155,100 +161,124 @@ func TestCatalogGameFromIGDB(t *testing.T) {
 		Series:     []igdb.NamedItem{{ID: 62, Name: "The Witcher"}},
 		Franchises: []igdb.NamedItem{{ID: 452, Name: "The Witcher"}},
 	}
-	fetchedAt := time.Date(2026, 12, 2, 4, 0, 0, 0, time.UTC)
 
-	got := catalogGameFromIGDB(game, fetchedAt)
+	got := catalogGameFromIGDB(game)
 
-	if got.Game.IgdbID != 1942 {
-		t.Errorf("Game.IgdbID = %d, want %d", got.Game.IgdbID, 1942)
+	if got.IGDBID != 1942 {
+		t.Errorf("IGDBID = %d, want %d", got.IGDBID, 1942)
 	}
-	wantPlatforms := []dbgen.UpsertPlatformParams{{IgdbID: 6, FetchedAt: fetchedAt, Name: "PC (Microsoft Windows)"}}
+	wantPlatforms := []database.CatalogPlatform{
+		{IGDBID: 6, Name: "PC (Microsoft Windows)"},
+	}
 	if !slices.Equal(got.Platforms, wantPlatforms) {
 		t.Errorf("Platforms = %v, want %v", got.Platforms, wantPlatforms)
 	}
-	wantGenres := []dbgen.UpsertGenreParams{{IgdbID: 12, FetchedAt: fetchedAt, Name: "Role-playing (RPG)"}}
+	wantGenres := []database.CatalogItem{{IGDBID: 12, Name: "Role-playing (RPG)"}}
 	if !slices.Equal(got.Genres, wantGenres) {
 		t.Errorf("Genres = %v, want %v", got.Genres, wantGenres)
 	}
-	wantThemes := []dbgen.UpsertThemeParams{{IgdbID: 17, FetchedAt: fetchedAt, Name: "Fantasy"}}
+	wantThemes := []database.CatalogItem{{IGDBID: 17, Name: "Fantasy"}}
 	if !slices.Equal(got.Themes, wantThemes) {
 		t.Errorf("Themes = %v, want %v", got.Themes, wantThemes)
 	}
-	wantModes := []dbgen.UpsertGameModeParams{{IgdbID: 1, FetchedAt: fetchedAt, Name: "Single player"}}
+	wantModes := []database.CatalogItem{{IGDBID: 1, Name: "Single player"}}
 	if !slices.Equal(got.GameModes, wantModes) {
 		t.Errorf("GameModes = %v, want %v", got.GameModes, wantModes)
 	}
-	wantSeries := []dbgen.UpsertSeriesParams{{IgdbID: 62, FetchedAt: fetchedAt, Name: "The Witcher"}}
+	wantSeries := []database.CatalogItem{{IGDBID: 62, Name: "The Witcher"}}
 	if !slices.Equal(got.Series, wantSeries) {
 		t.Errorf("Series = %v, want %v", got.Series, wantSeries)
 	}
-	wantFranchises := []dbgen.UpsertFranchiseParams{{IgdbID: 452, FetchedAt: fetchedAt, Name: "The Witcher"}}
+	wantFranchises := []database.CatalogItem{{IGDBID: 452, Name: "The Witcher"}}
 	if !slices.Equal(got.Franchises, wantFranchises) {
 		t.Errorf("Franchises = %v, want %v", got.Franchises, wantFranchises)
 	}
 }
 
-func TestNamedItemParamsEmpty(t *testing.T) {
+// TestCatalogPlatformsFromIGDB checks the release of a platform for each kind of IGDB release date.
+func TestCatalogPlatformsFromIGDB(t *testing.T) {
 	t.Parallel()
-	fetchedAt := time.Date(2026, 12, 2, 4, 0, 0, 0, time.UTC)
+	entry := func(date int, format, status string) igdb.ReleaseDate {
+		e := igdb.ReleaseDate{Platform: 6, Date: date}
+		e.DateFormat.Format = format
+		e.Status.Name = status
+		return e
+	}
+	tests := []struct {
+		name            string
+		releaseDates    []igdb.ReleaseDate
+		wantReleasedAt  any
+		wantDateFormat  any
+		wantEarlyAccess bool
+	}{
+		{
+			"full release",
+			[]igdb.ReleaseDate{entry(1431993600, "YYYYMMDD", "Full Release")},
+			time.Date(2015, 5, 19, 0, 0, 0, 0, time.UTC), "YYYYMMDD", false,
+		},
+		{
+			"early access",
+			[]igdb.ReleaseDate{entry(1431993600, "YYYYMM", "Early Access")},
+			time.Date(2015, 5, 19, 0, 0, 0, 0, time.UTC), "YYYYMM", true,
+		},
+		{"unknown date", []igdb.ReleaseDate{entry(0, "TBD", "")}, nil, "TBD", false},
+		{"platform without a release", nil, nil, nil, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := catalogPlatformsFromIGDB(igdb.Game{
+				Platforms:    []igdb.NamedItem{{ID: 6, Name: "PC"}},
+				ReleaseDates: tt.releaseDates,
+			})
 
-	got := namedItemParams[dbgen.UpsertGenreParams](nil, fetchedAt)
-
-	if len(got) != 0 {
-		t.Errorf("namedItemParams(nil) = %v, want an empty slice", got)
+			if len(got) != 1 {
+				t.Fatalf("len(catalogPlatformsFromIGDB()) = %d, want 1", len(got))
+			}
+			if want := (database.CatalogItem{IGDBID: 6, Name: "PC"}); got[0].CatalogItem != want {
+				t.Errorf("CatalogItem = %v, want %v", got[0].CatalogItem, want)
+			}
+			release := got[0].Release
+			if releasedAt := derefOrNil(release.ReleasedAt); releasedAt != tt.wantReleasedAt {
+				t.Errorf("ReleasedAt = %v, want %v", releasedAt, tt.wantReleasedAt)
+			}
+			if dateFormat := derefOrNil(release.DateFormat); dateFormat != tt.wantDateFormat {
+				t.Errorf("DateFormat = %v, want %v", dateFormat, tt.wantDateFormat)
+			}
+			if release.EarlyAccess != tt.wantEarlyAccess {
+				t.Errorf("EarlyAccess = %v, want %v", release.EarlyAccess, tt.wantEarlyAccess)
+			}
+		})
 	}
 }
 
-func TestReleasesFromIGDB(t *testing.T) {
+// TestCatalogPlatformsFromIGDBFixture checks that each platform of The Witcher 3 gets its own release, and that the
+// platform without a release stays in the result.
+func TestCatalogPlatformsFromIGDBFixture(t *testing.T) {
 	t.Parallel()
 	game := loadIGDBGame(t, "game_by_id.json")
 
-	got := releasesFromIGDB(game)
+	got := catalogPlatformsFromIGDB(game)
 
-	if len(got) != 6 {
-		t.Errorf("releasesFromIGDB() has %d platforms, want %d", len(got), 6)
+	if len(got) != 7 {
+		t.Errorf("len(catalogPlatformsFromIGDB()) = %d, want %d", len(got), 7)
 	}
 	tests := []struct {
 		platform int64
-		want     time.Time
+		want     any
 	}{
 		{6, time.Date(2015, 5, 19, 0, 0, 0, 0, time.UTC)},
 		{130, time.Date(2021, 1, 28, 0, 0, 0, 0, time.UTC)},
 		{169, time.Date(2022, 12, 14, 0, 0, 0, 0, time.UTC)},
+		{508, nil},
 	}
 	for _, tt := range tests {
-		release, ok := got[tt.platform]
-		if !ok {
-			t.Errorf("releasesFromIGDB()[%d] is missing, want a release", tt.platform)
+		i := slices.IndexFunc(got, func(p database.CatalogPlatform) bool { return p.IGDBID == tt.platform })
+		if i == -1 {
+			t.Errorf("platform %d is missing, want it in the result", tt.platform)
 			continue
 		}
-		if release.ReleasedAt == nil || !release.ReleasedAt.Equal(tt.want) || release.ReleasedAt.Location() != time.UTC {
-			t.Errorf("releasesFromIGDB()[%d].ReleasedAt = %v, want %v", tt.platform, release.ReleasedAt, tt.want)
+		if releasedAt := derefOrNil(got[i].Release.ReleasedAt); releasedAt != tt.want {
+			t.Errorf("platform %d ReleasedAt = %v, want %v", tt.platform, releasedAt, tt.want)
 		}
-		if release.DateFormat == nil || *release.DateFormat != igdb.DateFormatDay {
-			t.Errorf("releasesFromIGDB()[%d].DateFormat = %v, want %q", tt.platform, release.DateFormat, igdb.DateFormatDay)
-		}
-		if release.EarlyAccess {
-			t.Errorf("releasesFromIGDB()[%d].EarlyAccess = true, want false", tt.platform)
-		}
-	}
-	if release, ok := got[508]; ok {
-		t.Errorf("releasesFromIGDB()[508] = %v, want no release", release)
-	}
-}
-
-func TestReleasesFromIGDBUnknownDate(t *testing.T) {
-	t.Parallel()
-	entry := igdb.ReleaseDate{Platform: 6}
-	entry.DateFormat.Format = igdb.DateFormatTBD
-
-	got := releasesFromIGDB(igdb.Game{ReleaseDates: []igdb.ReleaseDate{entry}})
-
-	release := got[6]
-	if release.ReleasedAt != nil {
-		t.Errorf("releasesFromIGDB()[6].ReleasedAt = %v, want nil", *release.ReleasedAt)
-	}
-	if release.DateFormat == nil || *release.DateFormat != igdb.DateFormatTBD {
-		t.Errorf("releasesFromIGDB()[6].DateFormat = %v, want %q", release.DateFormat, igdb.DateFormatTBD)
 	}
 }

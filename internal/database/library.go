@@ -301,18 +301,29 @@ func (s *Store) ListLibrary(ctx context.Context, userID int64) ([]LibraryEntry, 
 }
 
 // AddToLibrary adds a game to the user's library, and caches game in the catalog (see saveCatalogGame). A new library
-// entry gets status backlog; an existing one keeps its status and is taken off the wishlist. If platform is not nil,
-// the user's copy on that platform is added too. Without a platform the game is in the library without being owned,
-// and adding it again is a no-op. Returns ErrAlreadyOwnedOnPlatform if the copy already exists.
+// entry gets status backlog; an existing one keeps its status and is taken off the wishlist. If platformIGDBID is not
+// nil, the user's copy on that platform is added too. Without a platform the game is in the library without being
+// owned, and adding it again is a no-op. now is the fetch time of the game and the date of the new entry. Returns
+// ErrPlatformNotForGame if the platform isn't in game.Platforms, or ErrAlreadyOwnedOnPlatform if the copy already
+// exists; nothing is saved then.
 func (s *Store) AddToLibrary(
 	ctx context.Context,
-	game CatalogGame,
-	platform *dbgen.UpsertPlatformParams,
 	userID int64,
-	addedAt time.Time,
+	game CatalogGame,
+	platformIGDBID *int64,
+	now time.Time,
 ) error {
+	if platformIGDBID != nil {
+		onPlatform := slices.ContainsFunc(game.Platforms, func(p CatalogPlatform) bool {
+			return p.IGDBID == *platformIGDBID
+		})
+		if !onPlatform {
+			return ErrPlatformNotForGame
+		}
+	}
+
 	return s.inTx(ctx, func(q *dbgen.Queries) error {
-		storedGame, err := saveCatalogGame(ctx, q, game)
+		storedGame, err := saveCatalogGame(ctx, q, game, now)
 		if err != nil {
 			return fmt.Errorf("save game: %w", err)
 		}
@@ -321,21 +332,21 @@ func (s *Store) AddToLibrary(
 			UserID:  userID,
 			GameID:  storedGame.ID,
 			Status:  GameStatusBacklog.StringPtr(),
-			AddedAt: addedAt,
+			AddedAt: now,
 		})
 		if err != nil {
 			return fmt.Errorf("upsert user game: %w", err)
 		}
 
-		if platform != nil {
-			storedPlatform, err := q.UpsertPlatform(ctx, *platform)
+		if platformIGDBID != nil {
+			platformID, err := platformIDFor(ctx, q, platformIGDBID)
 			if err != nil {
-				return fmt.Errorf("upsert platform: %w", err)
+				return fmt.Errorf("get platform ID: %w", err)
 			}
 
 			_, err = q.CreateOwnedCopy(ctx, dbgen.CreateOwnedCopyParams{
 				UserGameID: userGame.ID,
-				PlatformID: storedPlatform.ID,
+				PlatformID: *platformID,
 			})
 			if err != nil {
 				if isUniqueViolation(err) {

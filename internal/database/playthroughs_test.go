@@ -14,7 +14,8 @@ func TestStartPlaythrough(t *testing.T) {
 	platformName := "Xbox"
 	playthroughName := "Test PT"
 
-	err := store.AddToLibrary(ctx, CatalogGame{Game: newGameParams(100, "Test Game")}, new(newPlatformParams(platformIGDBID, platformName)), 1, time.Now().UTC())
+	game := newCatalogGame(100, "Test Game", newCatalogPlatform(platformIGDBID, platformName))
+	err := store.AddToLibrary(ctx, 1, game, &platformIGDBID, time.Now().UTC())
 	if err != nil {
 		t.Fatalf("AddToLibrary() failed: %v", err)
 	}
@@ -88,7 +89,7 @@ func TestStartPlaythroughWishlistedGame(t *testing.T) {
 	ctx := t.Context()
 	store := newTestStore(t)
 
-	err := store.AddToWishlist(ctx, CatalogGame{Game: newGameParams(100, "Test Game")}, 1, time.Now().UTC())
+	err := store.AddToWishlist(ctx, 1, newCatalogGame(100, "Test Game"), time.Now().UTC())
 	if err != nil {
 		t.Fatalf("AddToWishlist() failed: %v", err)
 	}
@@ -491,13 +492,13 @@ func TestDeletePlaythroughOtherGame(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
-	platform := newPlatformParams(11, "Xbox")
+	xbox := newCatalogPlatform(11, "Xbox")
 
-	err := store.AddToLibrary(ctx, CatalogGame{Game: newGameParams(100, "Test Game")}, &platform, 1, time.Now().UTC())
+	err := store.AddToLibrary(ctx, 1, newCatalogGame(100, "Test Game", xbox), &xbox.IGDBID, time.Now().UTC())
 	if err != nil {
 		t.Fatalf("AddToLibrary() failed: %v", err)
 	}
-	err = store.AddToLibrary(ctx, CatalogGame{Game: newGameParams(101, "Test Game 2")}, &platform, 1, time.Now().UTC())
+	err = store.AddToLibrary(ctx, 1, newCatalogGame(101, "Test Game 2", xbox), &xbox.IGDBID, time.Now().UTC())
 	if err != nil {
 		t.Fatalf("AddToLibrary() failed: %v", err)
 	}

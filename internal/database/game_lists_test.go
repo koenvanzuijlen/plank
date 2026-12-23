@@ -6,8 +6,6 @@ import (
 	"slices"
 	"testing"
 	"time"
-
-	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 )
 
 // TestCreateGameList checks that a new list stores its name, its description and its owner.
@@ -223,12 +221,11 @@ func TestDeleteGameList(t *testing.T) {
 // gameListT1 is the first date of a list item in the tests. Later dates add hours to it.
 var gameListT1 = time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 
-// newCoverGameParams returns UpsertGame parameters for a game with the given IGDB ID and title, and a cover URL that
-// contains the IGDB ID.
-func newCoverGameParams(igdbID int64, title string) dbgen.UpsertGameParams {
-	p := newGameParams(igdbID, title)
-	p.CoverUrl = new(fmt.Sprintf("https://example.com/%d.jpg", igdbID))
-	return p
+// newCoverGame returns a main game with the given IGDB ID and title, and a cover URL that contains the IGDB ID.
+func newCoverGame(igdbID int64, title string) CatalogGame {
+	game := newCatalogGame(igdbID, title)
+	game.CoverURL = new(fmt.Sprintf("https://example.com/%d.jpg", igdbID))
+	return game
 }
 
 // addToGameList adds game to the list of the user at addedAt. It fails the test if the game cannot be added.
@@ -236,12 +233,12 @@ func addToGameList(
 	t *testing.T,
 	store *Store,
 	userID, listID int64,
-	game dbgen.UpsertGameParams,
+	game CatalogGame,
 	addedAt time.Time,
 ) {
 	t.Helper()
-	if err := store.AddToGameList(t.Context(), userID, listID, CatalogGame{Game: game}, addedAt); err != nil {
-		t.Fatalf("AddToGameList(%d, %d) error = %v", listID, game.IgdbID, err)
+	if err := store.AddToGameList(t.Context(), userID, listID, game, addedAt); err != nil {
+		t.Fatalf("AddToGameList(%d, %d) error = %v", listID, game.IGDBID, err)
 	}
 }
 
@@ -267,8 +264,8 @@ func TestAddToGameList(t *testing.T) {
 	ctx := t.Context()
 	list := createGameList(t, store, 1, "RPGs")
 
-	addToGameList(t, store, 1, list.ID, newGameParams(100, "Halo"), gameListT1)
-	addToGameList(t, store, 1, list.ID, newGameParams(100, "Halo"), gameListT1.Add(time.Hour))
+	addToGameList(t, store, 1, list.ID, newCatalogGame(100, "Halo"), gameListT1)
+	addToGameList(t, store, 1, list.ID, newCatalogGame(100, "Halo"), gameListT1.Add(time.Hour))
 
 	entries, err := store.ListGameListEntries(ctx, 1, list.ID)
 	if err != nil {
@@ -311,7 +308,7 @@ func TestAddToGameListErrors(t *testing.T) {
 				t.Fatalf("createGameList() ID = %d, want %d", list.ID, 1)
 			}
 
-			err := store.AddToGameList(ctx, tt.userID, tt.listID, CatalogGame{Game: newGameParams(100, "Halo")}, gameListT1)
+			err := store.AddToGameList(ctx, tt.userID, tt.listID, newCatalogGame(100, "Halo"), gameListT1)
 			if !errors.Is(err, tt.wantErr) {
 				t.Errorf("AddToGameList() error = %v, want %v", err, tt.wantErr)
 			}
@@ -330,24 +327,25 @@ func TestListGameListEntriesStatus(t *testing.T) {
 	ctx := t.Context()
 	list := createGameList(t, store, 1, "Mixed")
 
-	if err := store.AddToLibrary(ctx, CatalogGame{Game: newGameParams(100, "A")}, new(newPlatformParams(11, "Xbox")), 1, gameListT1); err != nil {
+	owned := newCatalogGame(100, "A", newCatalogPlatform(11, "Xbox"))
+	if err := store.AddToLibrary(ctx, 1, owned, new(int64(11)), gameListT1); err != nil {
 		t.Fatalf("AddToLibrary(100) error = %v", err)
 	}
 	details := GameDetails{Status: GameStatusCompleted, Rating: new(int64(8))}
 	if err := store.UpdateGameDetails(ctx, 1, 100, details); err != nil {
 		t.Fatalf("UpdateGameDetails(100) error = %v", err)
 	}
-	if err := store.AddToWishlist(ctx, CatalogGame{Game: newGameParams(200, "B")}, 1, gameListT1); err != nil {
+	if err := store.AddToWishlist(ctx, 1, newCatalogGame(200, "B"), gameListT1); err != nil {
 		t.Fatalf("AddToWishlist(200) error = %v", err)
 	}
-	if err := store.AddToLibrary(ctx, CatalogGame{Game: newGameParams(400, "D")}, nil, 2, gameListT1); err != nil {
+	if err := store.AddToLibrary(ctx, 2, newCatalogGame(400, "D"), nil, gameListT1); err != nil {
 		t.Fatalf("AddToLibrary(400) error = %v", err)
 	}
-	for _, game := range []dbgen.UpsertGameParams{
-		newGameParams(100, "A"),
-		newGameParams(200, "B"),
-		newGameParams(300, "C"),
-		newGameParams(400, "D"),
+	for _, game := range []CatalogGame{
+		newCatalogGame(100, "A"),
+		newCatalogGame(200, "B"),
+		newCatalogGame(300, "C"),
+		newCatalogGame(400, "D"),
 	} {
 		addToGameList(t, store, 1, list.ID, game, gameListT1)
 	}
@@ -390,7 +388,7 @@ func TestListGameListEntriesOtherUser(t *testing.T) {
 	t.Parallel()
 	store := newTwoUserStore(t)
 	list := createGameList(t, store, 1, "RPGs")
-	addToGameList(t, store, 1, list.ID, newGameParams(100, "Halo"), gameListT1)
+	addToGameList(t, store, 1, list.ID, newCatalogGame(100, "Halo"), gameListT1)
 
 	entries, err := store.ListGameListEntries(t.Context(), 2, list.ID)
 	if err != nil {
@@ -408,9 +406,9 @@ func TestRemoveFromGameList(t *testing.T) {
 	store := newTwoUserStore(t)
 	ctx := t.Context()
 	list := createGameList(t, store, 1, "RPGs")
-	addToGameList(t, store, 1, list.ID, newGameParams(100, "A"), gameListT1)
-	addToGameList(t, store, 1, list.ID, newGameParams(200, "B"), gameListT1)
-	addToGameList(t, store, 1, list.ID, newGameParams(300, "C"), gameListT1)
+	addToGameList(t, store, 1, list.ID, newCatalogGame(100, "A"), gameListT1)
+	addToGameList(t, store, 1, list.ID, newCatalogGame(200, "B"), gameListT1)
+	addToGameList(t, store, 1, list.ID, newCatalogGame(300, "C"), gameListT1)
 
 	steps := []struct {
 		name    string
@@ -443,7 +441,7 @@ func TestRemoveUserGameKeepsGameListItem(t *testing.T) {
 	ctx := t.Context()
 	addOwnedGame(t, store, 100)
 	list := createGameList(t, store, 1, "RPGs")
-	addToGameList(t, store, 1, list.ID, newGameParams(100, "Test Game"), gameListT1)
+	addToGameList(t, store, 1, list.ID, newCatalogGame(100, "Test Game"), gameListT1)
 
 	if err := store.RemoveUserGame(ctx, 1, 100, false); err != nil {
 		t.Fatalf("RemoveUserGame() error = %v", err)
@@ -470,14 +468,14 @@ func TestListGameLists(t *testing.T) {
 	createGameList(t, store, 1, "co-op")
 	createGameList(t, store, 1, "Arcade")
 	mine := createGameList(t, store, 2, "Mine")
-	addToGameList(t, store, 2, mine.ID, newCoverGameParams(900, "Other"), gameListT1)
+	addToGameList(t, store, 2, mine.ID, newCoverGame(900, "Other"), gameListT1)
 
 	// Games 101 to 106, added 1 to 6 hours after gameListT1. Game 103 has no cover, so 5 games have one.
 	for i := int64(1); i <= 6; i++ {
 		igdbID := 100 + i
-		game := newCoverGameParams(igdbID, fmt.Sprintf("Game %d", igdbID))
+		game := newCoverGame(igdbID, fmt.Sprintf("Game %d", igdbID))
 		if igdbID == 103 {
-			game.CoverUrl = nil
+			game.CoverURL = nil
 		}
 		addToGameList(t, store, 1, rpgs.ID, game, gameListT1.Add(time.Duration(i)*time.Hour))
 	}
@@ -554,8 +552,8 @@ func TestListGameListsForGame(t *testing.T) {
 	a := createGameList(t, store, 1, "A")
 	createGameList(t, store, 1, "B")
 	c := createGameList(t, store, 2, "C")
-	addToGameList(t, store, 1, a.ID, newGameParams(100, "Halo"), gameListT1)
-	addToGameList(t, store, 2, c.ID, newGameParams(100, "Halo"), gameListT1)
+	addToGameList(t, store, 1, a.ID, newCatalogGame(100, "Halo"), gameListT1)
+	addToGameList(t, store, 2, c.ID, newCatalogGame(100, "Halo"), gameListT1)
 	gameID := getGame(t, store, 100).Game.ID
 
 	got, err := store.ListGameListsForGame(t.Context(), 1, gameID)

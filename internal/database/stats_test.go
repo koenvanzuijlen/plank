@@ -55,9 +55,8 @@ func addOtherUserGame(t *testing.T, store *Store, igdbID int64) int64 {
 	if err != nil {
 		t.Fatalf("CreateUser() failed: %v", err)
 	}
-	platform := newPlatformParams(11, "Xbox")
-	game := CatalogGame{Game: newGameParams(igdbID, "Other Game")}
-	if err := store.AddToLibrary(ctx, game, &platform, other.ID, time.Now().UTC()); err != nil {
+	game := newCatalogGame(igdbID, "Other Game", newCatalogPlatform(11, "Xbox"))
+	if err := store.AddToLibrary(ctx, other.ID, game, new(int64(11)), time.Now().UTC()); err != nil {
 		t.Fatalf("AddToLibrary(%d) failed: %v", igdbID, err)
 	}
 	overview, err := store.GetGame(ctx, other.ID, igdbID)
@@ -166,7 +165,6 @@ func TestCountGamesAdded(t *testing.T) {
 		t.Fatalf("CreateUser() failed: %v", err)
 	}
 
-	platform := newPlatformParams(11, "Xbox")
 	added := []struct {
 		igdbID   int64
 		userID   int64
@@ -181,11 +179,11 @@ func TestCountGamesAdded(t *testing.T) {
 		{205, other.ID, time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC), false},
 	}
 	for _, a := range added {
-		game := CatalogGame{Game: newGameParams(a.igdbID, "Test Game")}
+		game := newCatalogGame(a.igdbID, "Test Game", newCatalogPlatform(11, "Xbox"))
 		if a.wishlist {
-			err = store.AddToWishlist(ctx, game, a.userID, a.addedAt)
+			err = store.AddToWishlist(ctx, a.userID, game, a.addedAt)
 		} else {
-			err = store.AddToLibrary(ctx, game, &platform, a.userID, a.addedAt)
+			err = store.AddToLibrary(ctx, a.userID, game, new(int64(11)), a.addedAt)
 		}
 		if err != nil {
 			t.Fatalf("add game %d failed: %v", a.igdbID, err)

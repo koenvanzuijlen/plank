@@ -133,8 +133,8 @@ func (server *Server) handleAddToWishlist(w http.ResponseWriter, r *http.Request
 	now := server.now().UTC()
 	err = server.store.AddToWishlist(
 		r.Context(),
-		catalogGameFromIGDB(game, now),
 		currentUser(r).ID,
+		catalogGameFromIGDB(game),
 		now,
 	)
 	if err != nil && !errors.Is(err, database.ErrAlreadyAdded) {

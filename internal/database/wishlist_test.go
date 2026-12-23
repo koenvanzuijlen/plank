@@ -10,9 +10,10 @@ func TestAddToWishlist(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
-	game := newGameParams(100, "Test Game")
+	game := newCatalogGame(100, "Test Game")
+	now := time.Date(2026, 1, 2, 3, 4, 0, 0, time.UTC)
 
-	if err := store.AddToWishlist(ctx, CatalogGame{Game: game}, 1, time.Now().UTC()); err != nil {
+	if err := store.AddToWishlist(ctx, 1, game, now); err != nil {
 		t.Fatalf("AddToWishlist() failed: %v", err)
 	}
 
@@ -30,17 +31,20 @@ func TestAddToWishlist(t *testing.T) {
 	if wishlisted[0].UserGame.Status != nil {
 		t.Errorf("wishlisted[0].UserGame.Status = %v, want %v", wishlisted[0].UserGame.Status, nil)
 	}
+	if got := wishlisted[0].UserGame.AddedAt; !got.Equal(now) {
+		t.Errorf("wishlisted[0].UserGame.AddedAt = %v, want %v", got, now)
+	}
 }
 
 func TestAddToWishlistDuplicate(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
-	game := newGameParams(100, "Test Game")
-	if err := store.AddToWishlist(ctx, CatalogGame{Game: game}, 1, time.Now().UTC()); err != nil {
+	game := newCatalogGame(100, "Test Game")
+	if err := store.AddToWishlist(ctx, 1, game, time.Now().UTC()); err != nil {
 		t.Fatalf("AddToWishlist() first failed: %v", err)
 	}
-	if err := store.AddToWishlist(ctx, CatalogGame{Game: game}, 1, time.Now().UTC()); !errors.Is(err, ErrAlreadyAdded) {
+	if err := store.AddToWishlist(ctx, 1, game, time.Now().UTC()); !errors.Is(err, ErrAlreadyAdded) {
 		t.Fatalf("AddToWishlist() second error = %v, want %v", err, ErrAlreadyAdded)
 	}
 }
@@ -49,16 +53,15 @@ func TestAddToWishlistOwnedGame(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
-	game := newGameParams(100, "Test Game")
-	platform := newPlatformParams(6, "Test Platform")
+	game := newCatalogGame(100, "Test Game", newCatalogPlatform(6, "PC"))
 
 	// Add the game to the collection first
-	if err := store.AddToLibrary(ctx, CatalogGame{Game: game}, &platform, 1, time.Now().UTC()); err != nil {
+	if err := store.AddToLibrary(ctx, 1, game, new(int64(6)), time.Now().UTC()); err != nil {
 		t.Fatalf("AddToLibrary() failed: %v", err)
 	}
 
 	// Attempt to add the same game to the wishlist
-	if err := store.AddToWishlist(ctx, CatalogGame{Game: game}, 1, time.Now().UTC()); !errors.Is(err, ErrAlreadyAdded) {
+	if err := store.AddToWishlist(ctx, 1, game, time.Now().UTC()); !errors.Is(err, ErrAlreadyAdded) {
 		t.Fatalf("AddToWishlist() error = %v, want %v", err, ErrAlreadyAdded)
 	}
 

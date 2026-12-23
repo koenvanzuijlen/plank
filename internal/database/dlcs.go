@@ -39,7 +39,7 @@ type CopyDLC struct {
 func (s *Store) SaveDLCs(ctx context.Context, parentIGDBID int64, dlcs []CatalogGame, fetchedAt time.Time) error {
 	return s.inTx(ctx, func(q *dbgen.Queries) error {
 		for _, dlc := range dlcs {
-			_, err := saveCatalogGame(ctx, q, dlc)
+			_, err := saveCatalogGame(ctx, q, dlc, fetchedAt)
 			if err != nil {
 				return fmt.Errorf("save catalog game: %w", err)
 			}

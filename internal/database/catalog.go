@@ -6,26 +6,46 @@ import (
 	"time"
 
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
+	"github.com/koenvanzuijlen/plank/internal/igdb"
 )
 
-// CatalogGame is a game as the catalog caches it: the game, the platforms it is released on, its genres, themes and
-// game modes, the companies that developed or published it, its series and franchises, and the release date of each
-// platform. Every catalog write takes a CatalogGame, so a new kind of game data is one more field.
+// CatalogItem is a catalog record with only an IGDB ID and a name: a platform, a genre, a theme, a game mode, a
+// company, a series or a franchise.
+type CatalogItem struct {
+	IGDBID int64
+	Name   string
+}
+
+// CatalogGame is a game as the catalog caches it, with its platforms and their releases, its genres, themes and game
+// modes, the companies that developed or published it, and its series and franchises. Every catalog write takes a
+// CatalogGame, so a new kind of game data is one more field.
 type CatalogGame struct {
-	Game       dbgen.UpsertGameParams
-	Platforms  []dbgen.UpsertPlatformParams
-	Genres     []dbgen.UpsertGenreParams
-	Themes     []dbgen.UpsertThemeParams
-	GameModes  []dbgen.UpsertGameModeParams
-	Companies  []CatalogCompany
-	Series     []dbgen.UpsertSeriesParams
-	Franchises []dbgen.UpsertFranchiseParams
-	Releases   map[int64]PlatformRelease // key: platform IGDB ID; a platform without a key has no known release
+	IGDBID       int64
+	ParentIGDBID *int64 // nil when IGDB has no parent game
+	Title        string
+	GameType     igdb.GameType
+	CoverURL     *string
+	ReleasedAt   *time.Time // the first release on any platform
+	Summary      *string
+	Platforms    []CatalogPlatform
+	Genres       []CatalogItem
+	Themes       []CatalogItem
+	GameModes    []CatalogItem
+	Companies    []CatalogCompany
+	Series       []CatalogItem
+	Franchises   []CatalogItem
+}
+
+// CatalogPlatform is a platform of a catalog game, with the release of the game on it. The zero Release means that
+// the release is unknown.
+type CatalogPlatform struct {
+	CatalogItem
+	Release PlatformRelease
 }
 
 // CatalogCompany is a company that worked on a catalog game, with its roles. At least one role is true.
 type CatalogCompany struct {
-	Company   dbgen.UpsertCompanyParams
+	CatalogItem
 	Developer bool
 	Publisher bool
 }
@@ -38,14 +58,15 @@ type PlatformRelease struct {
 	EarlyAccess bool
 }
 
-// SaveGame caches game in the catalog, in one transaction. Its catalog data replaces the stored data; the cached DLC
-// list (dlcs_fetched_at) is kept.
+// SaveGame caches game in the catalog, in one transaction. The game is saved as fetched at fetchedAt. Its catalog data
+// replaces the stored data; the cached DLC list (dlcs_fetched_at) is kept.
 func (s *Store) SaveGame(
 	ctx context.Context,
 	game CatalogGame,
+	fetchedAt time.Time,
 ) error {
 	return s.inTx(ctx, func(q *dbgen.Queries) error {
-		_, err := saveCatalogGame(ctx, q, game)
+		_, err := saveCatalogGame(ctx, q, game, fetchedAt)
 		if err != nil {
 			return fmt.Errorf("save catalog game: %w", err)
 		}
@@ -53,27 +74,41 @@ func (s *Store) SaveGame(
 	})
 }
 
-// saveCatalogGame upserts game.Game, replaces its platforms and the other catalog data of CatalogGame, and returns the
-// stored game. It runs on q, so callers can use it inside a transaction.
+// saveCatalogGame upserts game, replaces its platforms and its other catalog data, and returns the stored game. The
+// game and its catalog items are saved as fetched at fetchedAt. It runs on q, so callers can use it inside a
+// transaction.
 func saveCatalogGame(
 	ctx context.Context,
 	q *dbgen.Queries,
 	game CatalogGame,
+	fetchedAt time.Time,
 ) (dbgen.Game, error) {
-	storedGame, err := q.UpsertGame(ctx, game.Game)
+	storedGame, err := q.UpsertGame(ctx, dbgen.UpsertGameParams{
+		IgdbID:       game.IGDBID,
+		FetchedAt:    fetchedAt,
+		ParentIgdbID: game.ParentIGDBID,
+		Title:        game.Title,
+		GameType:     int64(game.GameType),
+		CoverUrl:     game.CoverURL,
+		ReleasedAt:   game.ReleasedAt,
+		Summary:      game.Summary,
+	})
 	if err != nil {
 		return dbgen.Game{}, fmt.Errorf("upsert game: %w", err)
 	}
 
-	err = replaceGameLinks(ctx, storedGame.ID, game.Platforms, q.DeleteGamePlatforms, q.UpsertPlatform,
-		func(platform dbgen.UpsertPlatformParams, storedPlatform dbgen.Platform) error {
-			release := game.Releases[platform.IgdbID]
+	savePlatform := upsertItem(q.UpsertPlatform, fetchedAt)
+	err = replaceGameLinks(ctx, storedGame.ID, game.Platforms, q.DeleteGamePlatforms,
+		func(ctx context.Context, platform CatalogPlatform) (dbgen.Platform, error) {
+			return savePlatform(ctx, platform.CatalogItem)
+		},
+		func(platform CatalogPlatform, storedPlatform dbgen.Platform) error {
 			return q.CreateGamePlatform(ctx, dbgen.CreateGamePlatformParams{
 				GameID:            storedGame.ID,
 				PlatformID:        storedPlatform.ID,
-				ReleasedAt:        release.ReleasedAt,
-				ReleaseDateFormat: release.DateFormat,
-				EarlyAccess:       release.EarlyAccess,
+				ReleasedAt:        platform.Release.ReleasedAt,
+				ReleaseDateFormat: platform.Release.DateFormat,
+				EarlyAccess:       platform.Release.EarlyAccess,
 			})
 		},
 	)
@@ -81,8 +116,8 @@ func saveCatalogGame(
 		return dbgen.Game{}, fmt.Errorf("save game platforms: %w", err)
 	}
 
-	err = replaceGameLinks(ctx, storedGame.ID, game.Genres, q.DeleteGameGenres, q.UpsertGenre,
-		func(_ dbgen.UpsertGenreParams, genre dbgen.Genre) error {
+	err = replaceGameLinks(ctx, storedGame.ID, game.Genres, q.DeleteGameGenres, upsertItem(q.UpsertGenre, fetchedAt),
+		func(_ CatalogItem, genre dbgen.Genre) error {
 			return q.CreateGameGenre(ctx, dbgen.CreateGameGenreParams{
 				GameID:  storedGame.ID,
 				GenreID: genre.ID,
@@ -93,8 +128,8 @@ func saveCatalogGame(
 		return dbgen.Game{}, fmt.Errorf("save game genres: %w", err)
 	}
 
-	err = replaceGameLinks(ctx, storedGame.ID, game.Themes, q.DeleteGameThemes, q.UpsertTheme,
-		func(_ dbgen.UpsertThemeParams, theme dbgen.Theme) error {
+	err = replaceGameLinks(ctx, storedGame.ID, game.Themes, q.DeleteGameThemes, upsertItem(q.UpsertTheme, fetchedAt),
+		func(_ CatalogItem, theme dbgen.Theme) error {
 			return q.CreateGameTheme(ctx, dbgen.CreateGameThemeParams{
 				GameID:  storedGame.ID,
 				ThemeID: theme.ID,
@@ -105,8 +140,13 @@ func saveCatalogGame(
 		return dbgen.Game{}, fmt.Errorf("save game themes: %w", err)
 	}
 
-	err = replaceGameLinks(ctx, storedGame.ID, game.GameModes, q.DeleteGameGameModes, q.UpsertGameMode,
-		func(_ dbgen.UpsertGameModeParams, gameMode dbgen.GameMode) error {
+	err = replaceGameLinks(
+		ctx,
+		storedGame.ID,
+		game.GameModes,
+		q.DeleteGameGameModes,
+		upsertItem(q.UpsertGameMode, fetchedAt),
+		func(_ CatalogItem, gameMode dbgen.GameMode) error {
 			return q.CreateGameGameMode(ctx, dbgen.CreateGameGameModeParams{
 				GameID:     storedGame.ID,
 				GameModeID: gameMode.ID,
@@ -117,13 +157,10 @@ func saveCatalogGame(
 		return dbgen.Game{}, fmt.Errorf("save game modes: %w", err)
 	}
 
+	saveCompany := upsertItem(q.UpsertCompany, fetchedAt)
 	err = replaceGameLinks(ctx, storedGame.ID, game.Companies, q.DeleteGameCompanies,
 		func(ctx context.Context, company CatalogCompany) (dbgen.Company, error) {
-			return q.UpsertCompany(ctx, dbgen.UpsertCompanyParams{
-				IgdbID:    company.Company.IgdbID,
-				Name:      company.Company.Name,
-				FetchedAt: company.Company.FetchedAt,
-			})
+			return saveCompany(ctx, company.CatalogItem)
 		},
 		func(company CatalogCompany, storedCompany dbgen.Company) error {
 			return q.CreateGameCompany(ctx, dbgen.CreateGameCompanyParams{
@@ -138,8 +175,8 @@ func saveCatalogGame(
 		return dbgen.Game{}, fmt.Errorf("save game companies: %w", err)
 	}
 
-	err = replaceGameLinks(ctx, storedGame.ID, game.Series, q.DeleteGameSeries, q.UpsertSeries,
-		func(_ dbgen.UpsertSeriesParams, series dbgen.Series) error {
+	err = replaceGameLinks(ctx, storedGame.ID, game.Series, q.DeleteGameSeries, upsertItem(q.UpsertSeries, fetchedAt),
+		func(_ CatalogItem, series dbgen.Series) error {
 			return q.CreateGameSeries(ctx, dbgen.CreateGameSeriesParams{
 				GameID:   storedGame.ID,
 				SeriesID: series.ID,
@@ -150,8 +187,13 @@ func saveCatalogGame(
 		return dbgen.Game{}, fmt.Errorf("save game series: %w", err)
 	}
 
-	err = replaceGameLinks(ctx, storedGame.ID, game.Franchises, q.DeleteGameFranchises, q.UpsertFranchise,
-		func(_ dbgen.UpsertFranchiseParams, franchise dbgen.Franchise) error {
+	err = replaceGameLinks(
+		ctx,
+		storedGame.ID,
+		game.Franchises,
+		q.DeleteGameFranchises,
+		upsertItem(q.UpsertFranchise, fetchedAt),
+		func(_ CatalogItem, franchise dbgen.Franchise) error {
 			return q.CreateGameFranchise(ctx, dbgen.CreateGameFranchiseParams{
 				GameID:      storedGame.ID,
 				FranchiseID: franchise.ID,

@@ -5,8 +5,6 @@ import (
 	"slices"
 	"testing"
 	"time"
-
-	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 )
 
 func TestGameIDsWithGenre(t *testing.T) {
@@ -14,13 +12,13 @@ func TestGameIDsWithGenre(t *testing.T) {
 	ctx := t.Context()
 	store := newTestStore(t)
 
-	rpg := newGenreParams(12, "Role-playing (RPG)")
+	rpg := CatalogItem{IGDBID: 12, Name: "Role-playing (RPG)"}
 	games := []CatalogGame{
-		{Game: newGameParams(100, "Game A"), Genres: []dbgen.UpsertGenreParams{newGenreParams(31, "Adventure"), rpg}},
-		{Game: newGameParams(101, "Game B"), Genres: []dbgen.UpsertGenreParams{rpg}},
+		{IGDBID: 100, Title: "Game A", Genres: []CatalogItem{{IGDBID: 31, Name: "Adventure"}, rpg}},
+		{IGDBID: 101, Title: "Game B", Genres: []CatalogItem{rpg}},
 	}
 	for _, game := range games {
-		if err := store.SaveGame(ctx, game); err != nil {
+		if err := store.SaveGame(ctx, game, time.Now().UTC()); err != nil {
 			t.Fatalf("SaveGame() failed: %v", err)
 		}
 	}
@@ -57,15 +55,15 @@ func TestGenresOfGames(t *testing.T) {
 
 	// The genres of game 100 are not in name order, so the test fails when the names come back in insertion order.
 	games := []CatalogGame{
-		{Game: newGameParams(100, "Game A"), Genres: []dbgen.UpsertGenreParams{
-			newGenreParams(12, "Role-playing (RPG)"),
-			newGenreParams(31, "Adventure"),
+		{IGDBID: 100, Title: "Game A", Genres: []CatalogItem{
+			{IGDBID: 12, Name: "Role-playing (RPG)"},
+			{IGDBID: 31, Name: "Adventure"},
 		}},
-		{Game: newGameParams(101, "Game B"), Genres: []dbgen.UpsertGenreParams{newGenreParams(9, "Puzzle")}},
-		{Game: newGameParams(102, "Game C")},
+		{IGDBID: 101, Title: "Game B", Genres: []CatalogItem{{IGDBID: 9, Name: "Puzzle"}}},
+		{IGDBID: 102, Title: "Game C"},
 	}
 	for _, game := range games {
-		if err := store.AddToLibrary(ctx, game, nil, 1, time.Now().UTC()); err != nil {
+		if err := store.AddToLibrary(ctx, 1, game, nil, time.Now().UTC()); err != nil {
 			t.Fatalf("AddToLibrary() failed: %v", err)
 		}
 	}

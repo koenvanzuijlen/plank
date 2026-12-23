@@ -17,16 +17,17 @@ func (s *Store) ListWishlist(ctx context.Context, userID int64) ([]dbgen.ListWis
 	return s.queries.ListWishlistedUserGames(ctx, userID)
 }
 
-// AddToWishlist adds a game to the user's wishlist, and caches game in the catalog (see saveCatalogGame). Returns
-// ErrAlreadyAdded if the game is already in the library or on the wishlist.
+// AddToWishlist adds a game to the user's wishlist, and caches game in the catalog (see saveCatalogGame). now is the
+// fetch time of the game and the date of the new entry. Returns ErrAlreadyAdded if the game is already in the library
+// or on the wishlist.
 func (s *Store) AddToWishlist(
 	ctx context.Context,
-	game CatalogGame,
 	userID int64,
-	addedAt time.Time,
+	game CatalogGame,
+	now time.Time,
 ) error {
 	return s.inTx(ctx, func(q *dbgen.Queries) error {
-		storedGame, err := saveCatalogGame(ctx, q, game)
+		storedGame, err := saveCatalogGame(ctx, q, game, now)
 		if err != nil {
 			return fmt.Errorf("save game: %w", err)
 		}
@@ -34,7 +35,7 @@ func (s *Store) AddToWishlist(
 		insertedRows, err := q.CreateWishlistedUserGame(ctx, dbgen.CreateWishlistedUserGameParams{
 			UserID:  userID,
 			GameID:  storedGame.ID,
-			AddedAt: addedAt,
+			AddedAt: now,
 		})
 		if err != nil {
 			return fmt.Errorf("create wishlisted user game: %w", err)
