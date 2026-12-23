@@ -73,6 +73,36 @@ func TestHandleSetup(t *testing.T) {
 	}
 }
 
+// TestHandleSetupIgnoresQuery tests that the setup does not accept any of its fields from the URL.
+func TestHandleSetupIgnoresQuery(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name, query, body string
+	}{
+		{"all fields", "username=koen&password=correct+horse+battery&password_confirm=correct+horse+battery", ""},
+		{"username", "username=koen", "password=correct+horse+battery&password_confirm=correct+horse+battery"},
+		{"password", "password=correct+horse+battery", "username=koen&password_confirm=correct+horse+battery"},
+		{"password repeat", "password_confirm=correct+horse+battery", "username=koen&password=correct+horse+battery"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := newServerWithoutSetup(t)
+			w := serveWithCookie(t, server, http.MethodPost, "/setup?"+tt.query, tt.body, nil)
+			if w.Code != http.StatusBadRequest {
+				t.Errorf("status = %d, want %d", w.Code, http.StatusBadRequest)
+			}
+			assertLocation(t, w, "")
+			needed, err := server.store.SetupNeeded(t.Context())
+			if err != nil {
+				t.Fatalf("SetupNeeded() failed: %v", err)
+			}
+			if !needed {
+				t.Errorf("SetupNeeded() = %v, want %v", needed, true)
+			}
+		})
+	}
+}
+
 // TestHandleSetupDone tests that the setup pages answer 404 after the setup is done.
 func TestHandleSetupDone(t *testing.T) {
 	t.Parallel()
@@ -142,6 +172,31 @@ func TestHandleSignIn(t *testing.T) {
 			assertLocation(t, w, tt.wantLocation)
 			if got := sessionCookie(w) != nil; got != tt.wantCookie {
 				t.Errorf("has session cookie = %v, want %v", got, tt.wantCookie)
+			}
+		})
+	}
+}
+
+// TestHandleSignInIgnoresQuery tests that sign-in does not accept the username and the password from the URL.
+func TestHandleSignInIgnoresQuery(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name, query, body string
+	}{
+		{"all fields", "username=admin&password=correct+horse+battery", ""},
+		{"username", "username=admin", "password=correct+horse+battery"},
+		{"password", "password=correct+horse+battery", "username=admin"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := newSignedOutTestServer(t)
+			w := serveWithCookie(t, server, http.MethodPost, "/sign-in?"+tt.query, tt.body, nil)
+			if w.Code != http.StatusBadRequest {
+				t.Errorf("status = %d, want %d", w.Code, http.StatusBadRequest)
+			}
+			assertLocation(t, w, "")
+			if cookie := sessionCookie(w); cookie != nil {
+				t.Errorf("session cookie = %v, want none", cookie)
 			}
 		})
 	}
