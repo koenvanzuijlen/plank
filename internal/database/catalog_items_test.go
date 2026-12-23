@@ -114,11 +114,9 @@ func TestSaveCatalogItemsKeepsGameLinks(t *testing.T) {
 	ctx := t.Context()
 	store := newTestStore(t)
 
-	game := CatalogGame{
-		Game:   newGameParams(100, "Test Game"),
-		Genres: []dbgen.UpsertGenreParams{newGenreParams(12, "RPG")},
-	}
-	if err := store.SaveGame(ctx, game); err != nil {
+	game := newCatalogGame(100, "Test Game")
+	game.Genres = []CatalogItem{{IGDBID: 12, Name: "RPG"}}
+	if err := store.SaveGame(ctx, game, time.Now().UTC()); err != nil {
 		t.Fatalf("SaveGame() failed: %v", err)
 	}
 	items := CatalogItems{Genres: []CatalogItem{{IGDBID: 12, Name: "Role-playing (RPG)"}}}
@@ -152,19 +150,18 @@ func TestListGenres(t *testing.T) {
 
 	games := []CatalogGame{
 		{
-			Game: newGameParams(100, "First Game"),
-			Genres: []dbgen.UpsertGenreParams{
-				newGenreParams(31, "Adventure"),
-				newGenreParams(12, "Role-playing (RPG)"),
-			},
+			IGDBID: 100,
+			Title:  "First Game",
+			Genres: []CatalogItem{{IGDBID: 31, Name: "Adventure"}, {IGDBID: 12, Name: "Role-playing (RPG)"}},
 		},
 		{
-			Game:   newGameParams(101, "Second Game"),
-			Genres: []dbgen.UpsertGenreParams{newGenreParams(12, "Role-playing (RPG)")},
+			IGDBID: 101,
+			Title:  "Second Game",
+			Genres: []CatalogItem{{IGDBID: 12, Name: "Role-playing (RPG)"}},
 		},
 	}
 	for _, game := range games {
-		if err := store.SaveGame(ctx, game); err != nil {
+		if err := store.SaveGame(ctx, game, time.Now().UTC()); err != nil {
 			t.Fatalf("SaveGame() failed: %v", err)
 		}
 	}

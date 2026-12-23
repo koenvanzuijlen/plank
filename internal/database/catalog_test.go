@@ -14,8 +14,9 @@ func TestSaveGame(t *testing.T) {
 	ctx := t.Context()
 	store := newTestStore(t)
 
-	platforms := []dbgen.UpsertPlatformParams{newPlatformParams(6, "PC"), newPlatformParams(48, "PS4")}
-	if err := store.SaveGame(ctx, CatalogGame{Game: newGameParams(100, "Test Game"), Platforms: platforms}); err != nil {
+	game := newCatalogGame(100, "Test Game", newCatalogPlatform(6, "PC"), newCatalogPlatform(48, "PS4"))
+	game.Summary = new("A test summary.")
+	if err := store.SaveGame(ctx, game, time.Now().UTC()); err != nil {
 		t.Fatalf("SaveGame() failed: %v", err)
 	}
 
@@ -23,10 +24,40 @@ func TestSaveGame(t *testing.T) {
 	if details.Game.Title != "Test Game" {
 		t.Errorf("Title = %q, want %q", details.Game.Title, "Test Game")
 	}
+	if got := derefOrNil(details.Game.Summary); got != "A test summary." {
+		t.Errorf("Summary = %v, want %q", got, "A test summary.")
+	}
 	if details.UserGame != nil {
 		t.Errorf("UserGame = %v, want nil", *details.UserGame)
 	}
 	assertPlatformIDs(t, details.Platforms, 6, 48)
+}
+
+// TestSaveGameFetchedAt checks that a save stores the fetch time in the game and in its catalog items.
+func TestSaveGameFetchedAt(t *testing.T) {
+	t.Parallel()
+	store := newTestStore(t)
+	fetchedAt := time.Date(2026, 1, 2, 3, 4, 0, 0, time.UTC)
+
+	game := newCatalogGame(100, "Test Game", newCatalogPlatform(6, "PC"))
+	game.Genres = []CatalogItem{{IGDBID: 12, Name: "RPG"}}
+	if err := store.SaveGame(t.Context(), game, fetchedAt); err != nil {
+		t.Fatalf("SaveGame() failed: %v", err)
+	}
+
+	details := getGame(t, store, 100)
+	if !details.Game.FetchedAt.Equal(fetchedAt) {
+		t.Errorf("Game.FetchedAt = %v, want %v", details.Game.FetchedAt, fetchedAt)
+	}
+	if len(details.Genres) != 1 || len(details.Platforms) != 1 {
+		t.Fatalf("len(Genres), len(Platforms) = %d, %d, want 1, 1", len(details.Genres), len(details.Platforms))
+	}
+	if !details.Genres[0].FetchedAt.Equal(fetchedAt) {
+		t.Errorf("Genres[0].FetchedAt = %v, want %v", details.Genres[0].FetchedAt, fetchedAt)
+	}
+	if !details.Platforms[0].FetchedAt.Equal(fetchedAt) {
+		t.Errorf("Platforms[0].FetchedAt = %v, want %v", details.Platforms[0].FetchedAt, fetchedAt)
+	}
 }
 
 func TestSaveGameReplacesPlatforms(t *testing.T) {
@@ -34,12 +65,12 @@ func TestSaveGameReplacesPlatforms(t *testing.T) {
 	ctx := t.Context()
 	store := newTestStore(t)
 
-	first := []dbgen.UpsertPlatformParams{newPlatformParams(6, "PC"), newPlatformParams(48, "PS4")}
-	if err := store.SaveGame(ctx, CatalogGame{Game: newGameParams(100, "Test Game"), Platforms: first}); err != nil {
+	first := newCatalogGame(100, "Test Game", newCatalogPlatform(6, "PC"), newCatalogPlatform(48, "PS4"))
+	if err := store.SaveGame(ctx, first, time.Now().UTC()); err != nil {
 		t.Fatalf("SaveGame() first failed: %v", err)
 	}
-	second := []dbgen.UpsertPlatformParams{newPlatformParams(130, "Switch")}
-	if err := store.SaveGame(ctx, CatalogGame{Game: newGameParams(100, "Test Game"), Platforms: second}); err != nil {
+	second := newCatalogGame(100, "Test Game", newCatalogPlatform(130, "Switch"))
+	if err := store.SaveGame(ctx, second, time.Now().UTC()); err != nil {
 		t.Fatalf("SaveGame() second failed: %v", err)
 	}
 
@@ -55,15 +86,12 @@ func TestSaveGamePlatformReleases(t *testing.T) {
 	may19 := time.Date(2015, 5, 19, 0, 0, 0, 0, time.UTC)
 	oct15 := time.Date(2019, 10, 15, 0, 0, 0, 0, time.UTC)
 	day := "YYYYMMDD"
-	game := CatalogGame{
-		Game:      newGameParams(100, "Test Game"),
-		Platforms: []dbgen.UpsertPlatformParams{newPlatformParams(6, "PC"), newPlatformParams(48, "PS4"), newPlatformParams(130, "Switch")},
-		Releases: map[int64]PlatformRelease{
-			6:   {ReleasedAt: &may19, DateFormat: &day},
-			130: {ReleasedAt: &oct15, DateFormat: &day, EarlyAccess: true},
-		},
-	}
-	if err := store.SaveGame(ctx, game); err != nil {
+	pc := newCatalogPlatform(6, "PC")
+	pc.Release = PlatformRelease{ReleasedAt: &may19, DateFormat: &day}
+	ps4 := newCatalogPlatform(48, "PS4")
+	nintendoSwitch := newCatalogPlatform(130, "Switch")
+	nintendoSwitch.Release = PlatformRelease{ReleasedAt: &oct15, DateFormat: &day, EarlyAccess: true}
+	if err := store.SaveGame(ctx, newCatalogGame(100, "Test Game", pc, ps4, nintendoSwitch), time.Now().UTC()); err != nil {
 		t.Fatalf("SaveGame() failed: %v", err)
 	}
 
@@ -100,14 +128,14 @@ func TestSaveGameKeepsDLCsFetchedAt(t *testing.T) {
 	ctx := t.Context()
 	store := newTestStore(t)
 
-	if err := store.SaveGame(ctx, CatalogGame{Game: newGameParams(100, "Test Game")}); err != nil {
+	if err := store.SaveGame(ctx, newCatalogGame(100, "Test Game"), time.Now().UTC()); err != nil {
 		t.Fatalf("SaveGame() first failed: %v", err)
 	}
 	fetchedAt := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
 	if err := store.SaveDLCs(ctx, 100, nil, fetchedAt); err != nil {
 		t.Fatalf("SaveDLCs() failed: %v", err)
 	}
-	if err := store.SaveGame(ctx, CatalogGame{Game: newGameParams(100, "Test Game")}); err != nil {
+	if err := store.SaveGame(ctx, newCatalogGame(100, "Test Game"), time.Now().UTC()); err != nil {
 		t.Fatalf("SaveGame() second failed: %v", err)
 	}
 
@@ -130,7 +158,7 @@ func TestListCatalogIGDBIDs(t *testing.T) {
 		{"empty", func(*testing.T, *Store) {}, nil},
 		{"sorted", func(t *testing.T, store *Store) {
 			for _, id := range []int64{300, 100} {
-				if err := store.SaveGame(t.Context(), CatalogGame{Game: newGameParams(id, "Test Game")}); err != nil {
+				if err := store.SaveGame(t.Context(), newCatalogGame(id, "Test Game"), time.Now().UTC()); err != nil {
 					t.Fatalf("SaveGame() failed: %v", err)
 				}
 			}
@@ -166,23 +194,23 @@ func TestDeleteUnusedGames(t *testing.T) {
 		t.Fatalf("SaveDLCs(100) failed: %v", err)
 	}
 	// 101 is on the wishlist.
-	if err := store.AddToWishlist(ctx, CatalogGame{Game: newGameParams(101, "Wishlisted")}, 1, now); err != nil {
+	if err := store.AddToWishlist(ctx, newCatalogGame(101, "Wishlisted"), 1, now); err != nil {
 		t.Fatalf("AddToWishlist() failed: %v", err)
 	}
 	// 102 is in a list.
 	list := createGameList(t, store, 1, "Favorites")
-	if err := store.AddToGameList(ctx, 1, list.ID, CatalogGame{Game: newGameParams(102, "Listed")}, now); err != nil {
+	if err := store.AddToGameList(ctx, 1, list.ID, newCatalogGame(102, "Listed"), now); err != nil {
 		t.Fatalf("AddToGameList(102) failed: %v", err)
 	}
 	// 103 was only viewed, with DLC 203.
-	if err := store.SaveGame(ctx, CatalogGame{Game: newGameParams(103, "Viewed")}); err != nil {
+	if err := store.SaveGame(ctx, newCatalogGame(103, "Viewed"), now); err != nil {
 		t.Fatalf("SaveGame(103) failed: %v", err)
 	}
 	if err := store.SaveDLCs(ctx, 103, []CatalogGame{newDLC(203, 103, "DLC of viewed game", released)}, now); err != nil {
 		t.Fatalf("SaveDLCs(103) failed: %v", err)
 	}
 	// DLC 301 of base game 300 is in a list; 302 is the other DLC of 300.
-	if err := store.SaveGame(ctx, CatalogGame{Game: newGameParams(300, "Base of listed DLC")}); err != nil {
+	if err := store.SaveGame(ctx, newCatalogGame(300, "Base of listed DLC"), now); err != nil {
 		t.Fatalf("SaveGame(300) failed: %v", err)
 	}
 	dlc301 := newDLC(301, 300, "Listed DLC", released)
@@ -190,7 +218,7 @@ func TestDeleteUnusedGames(t *testing.T) {
 	if err := store.SaveDLCs(ctx, 300, []CatalogGame{dlc301, dlc302}, now); err != nil {
 		t.Fatalf("SaveDLCs(300) failed: %v", err)
 	}
-	if err := store.AddToGameList(ctx, 1, list.ID, CatalogGame{Game: dlc301.Game}, now); err != nil {
+	if err := store.AddToGameList(ctx, 1, list.ID, dlc301, now); err != nil {
 		t.Fatalf("AddToGameList(301) failed: %v", err)
 	}
 
@@ -235,25 +263,25 @@ func TestDeleteUnusedGamesEmpty(t *testing.T) {
 
 func TestSaveGameGenres(t *testing.T) {
 	t.Parallel()
-	rpg := newGenreParams(12, "Role-playing (RPG)")
+	rpg := CatalogItem{IGDBID: 12, Name: "Role-playing (RPG)"}
 	tests := []struct {
 		name   string
-		first  []dbgen.UpsertGenreParams
-		second []dbgen.UpsertGenreParams
+		first  []CatalogItem
+		second []CatalogItem
 		want   []string
 	}{
 		{
 			"sorted by name",
-			[]dbgen.UpsertGenreParams{rpg, newGenreParams(31, "Adventure")},
-			[]dbgen.UpsertGenreParams{rpg, newGenreParams(31, "Adventure")},
+			[]CatalogItem{rpg, {IGDBID: 31, Name: "Adventure"}},
+			[]CatalogItem{rpg, {IGDBID: 31, Name: "Adventure"}},
 			[]string{"Adventure", "Role-playing (RPG)"},
 		},
-		{"replaced", []dbgen.UpsertGenreParams{rpg}, []dbgen.UpsertGenreParams{newGenreParams(32, "Indie")}, []string{"Indie"}},
-		{"removed", []dbgen.UpsertGenreParams{rpg}, nil, []string{}},
+		{"replaced", []CatalogItem{rpg}, []CatalogItem{{IGDBID: 32, Name: "Indie"}}, []string{"Indie"}},
+		{"removed", []CatalogItem{rpg}, nil, []string{}},
 		{
 			"renamed by IGDB",
-			[]dbgen.UpsertGenreParams{newGenreParams(12, "RPG")},
-			[]dbgen.UpsertGenreParams{rpg},
+			[]CatalogItem{{IGDBID: 12, Name: "RPG"}},
+			[]CatalogItem{rpg},
 			[]string{"Role-playing (RPG)"},
 		},
 	}
@@ -262,10 +290,13 @@ func TestSaveGameGenres(t *testing.T) {
 			ctx := t.Context()
 			store := newTestStore(t)
 
-			if err := store.SaveGame(ctx, CatalogGame{Game: newGameParams(100, "Test Game"), Genres: tt.first}); err != nil {
+			game := newCatalogGame(100, "Test Game")
+			game.Genres = tt.first
+			if err := store.SaveGame(ctx, game, time.Now().UTC()); err != nil {
 				t.Fatalf("SaveGame() first call failed: %v", err)
 			}
-			if err := store.SaveGame(ctx, CatalogGame{Game: newGameParams(100, "Test Game"), Genres: tt.second}); err != nil {
+			game.Genres = tt.second
+			if err := store.SaveGame(ctx, game, time.Now().UTC()); err != nil {
 				t.Fatalf("SaveGame() second call failed: %v", err)
 			}
 
@@ -291,8 +322,8 @@ func TestSaveGameCatalogData(t *testing.T) {
 	}{
 		{
 			"themes",
-			CatalogGame{Themes: []dbgen.UpsertThemeParams{newThemeParams(1, "Action")}},
-			CatalogGame{Themes: []dbgen.UpsertThemeParams{newThemeParams(17, "Fantasy"), newThemeParams(38, "Open world")}},
+			CatalogGame{Themes: []CatalogItem{{IGDBID: 1, Name: "Action"}}},
+			CatalogGame{Themes: []CatalogItem{{IGDBID: 17, Name: "Fantasy"}, {IGDBID: 38, Name: "Open world"}}},
 			func(game GameOverview) []string {
 				return itemNames(game.Themes, func(t dbgen.Theme) string { return t.Name })
 			},
@@ -300,8 +331,8 @@ func TestSaveGameCatalogData(t *testing.T) {
 		},
 		{
 			"game modes",
-			CatalogGame{GameModes: []dbgen.UpsertGameModeParams{newGameModeParams(1, "Single player")}},
-			CatalogGame{GameModes: []dbgen.UpsertGameModeParams{newGameModeParams(2, "Multiplayer")}},
+			CatalogGame{GameModes: []CatalogItem{{IGDBID: 1, Name: "Single player"}}},
+			CatalogGame{GameModes: []CatalogItem{{IGDBID: 2, Name: "Multiplayer"}}},
 			func(game GameOverview) []string {
 				return itemNames(game.GameModes, func(m dbgen.GameMode) string { return m.Name })
 			},
@@ -323,8 +354,8 @@ func TestSaveGameCatalogData(t *testing.T) {
 		},
 		{
 			"series",
-			CatalogGame{Series: []dbgen.UpsertSeriesParams{newSeriesParams(62, "The Witcher")}},
-			CatalogGame{Series: []dbgen.UpsertSeriesParams{newSeriesParams(137, "Gwent")}},
+			CatalogGame{Series: []CatalogItem{{IGDBID: 62, Name: "The Witcher"}}},
+			CatalogGame{Series: []CatalogItem{{IGDBID: 137, Name: "Gwent"}}},
 			func(game GameOverview) []string {
 				return itemNames(game.Series, func(s dbgen.Series) string { return s.Name })
 			},
@@ -332,8 +363,8 @@ func TestSaveGameCatalogData(t *testing.T) {
 		},
 		{
 			"franchises",
-			CatalogGame{Franchises: []dbgen.UpsertFranchiseParams{newFranchiseParams(452, "The Witcher")}},
-			CatalogGame{Franchises: []dbgen.UpsertFranchiseParams{newFranchiseParams(1, "Star Wars")}},
+			CatalogGame{Franchises: []CatalogItem{{IGDBID: 452, Name: "The Witcher"}}},
+			CatalogGame{Franchises: []CatalogItem{{IGDBID: 1, Name: "Star Wars"}}},
 			func(game GameOverview) []string {
 				return itemNames(game.Franchises, func(f dbgen.Franchise) string { return f.Name })
 			},
@@ -345,12 +376,12 @@ func TestSaveGameCatalogData(t *testing.T) {
 			ctx := t.Context()
 			store := newTestStore(t)
 
-			tt.first.Game = newGameParams(100, "Test Game")
-			if err := store.SaveGame(ctx, tt.first); err != nil {
+			tt.first.IGDBID, tt.first.Title = 100, "Test Game"
+			if err := store.SaveGame(ctx, tt.first, time.Now().UTC()); err != nil {
 				t.Fatalf("SaveGame() first call failed: %v", err)
 			}
-			tt.second.Game = newGameParams(100, "Test Game")
-			if err := store.SaveGame(ctx, tt.second); err != nil {
+			tt.second.IGDBID, tt.second.Title = 100, "Test Game"
+			if err := store.SaveGame(ctx, tt.second, time.Now().UTC()); err != nil {
 				t.Fatalf("SaveGame() second call failed: %v", err)
 			}
 
@@ -367,15 +398,13 @@ func TestGetGameCompanyRoles(t *testing.T) {
 	ctx := t.Context()
 	store := newTestStore(t)
 
-	game := CatalogGame{
-		Game: newGameParams(100, "Test Game"),
-		Companies: []CatalogCompany{
-			newCatalogCompany(908, "CD Projekt RED", true, false),
-			newCatalogCompany(4291, "CD Projekt", true, true),
-			newCatalogCompany(50, "WB Games", false, true),
-		},
+	game := newCatalogGame(100, "Test Game")
+	game.Companies = []CatalogCompany{
+		newCatalogCompany(908, "CD Projekt RED", true, false),
+		newCatalogCompany(4291, "CD Projekt", true, true),
+		newCatalogCompany(50, "WB Games", false, true),
 	}
-	if err := store.SaveGame(ctx, game); err != nil {
+	if err := store.SaveGame(ctx, game, time.Now().UTC()); err != nil {
 		t.Fatalf("SaveGame() failed: %v", err)
 	}
 
@@ -402,10 +431,9 @@ func TestSaveGameCompanyFetchedAt(t *testing.T) {
 		time.Date(2026, 2, 3, 4, 5, 6, 0, time.UTC),
 	}
 	for _, fetchedAt := range fetchTimes {
-		company := newCatalogCompany(908, "CD Projekt RED", true, false)
-		company.Company.FetchedAt = fetchedAt
-		game := CatalogGame{Game: newGameParams(100, "Test Game"), Companies: []CatalogCompany{company}}
-		if err := store.SaveGame(ctx, game); err != nil {
+		game := newCatalogGame(100, "Test Game")
+		game.Companies = []CatalogCompany{newCatalogCompany(908, "CD Projekt RED", true, false)}
+		if err := store.SaveGame(ctx, game, fetchedAt); err != nil {
 			t.Fatalf("SaveGame() failed: %v", err)
 		}
 
@@ -424,11 +452,9 @@ func TestSaveGameCompanyWithoutRole(t *testing.T) {
 	ctx := t.Context()
 	store := newTestStore(t)
 
-	game := CatalogGame{
-		Game:      newGameParams(100, "Test Game"),
-		Companies: []CatalogCompany{newCatalogCompany(946, "Saber Interactive", false, false)},
-	}
-	if err := store.SaveGame(ctx, game); err == nil {
+	game := newCatalogGame(100, "Test Game")
+	game.Companies = []CatalogCompany{newCatalogCompany(946, "Saber Interactive", false, false)}
+	if err := store.SaveGame(ctx, game, time.Now().UTC()); err == nil {
 		t.Errorf("SaveGame() error = nil, want an error")
 	}
 
@@ -443,15 +469,16 @@ func TestDeleteUnusedGamesWithCatalogData(t *testing.T) {
 	store := newTestStore(t)
 
 	game := CatalogGame{
-		Game:       newGameParams(100, "Viewed"),
-		Genres:     []dbgen.UpsertGenreParams{newGenreParams(12, "RPG")},
-		Themes:     []dbgen.UpsertThemeParams{newThemeParams(17, "Fantasy")},
-		GameModes:  []dbgen.UpsertGameModeParams{newGameModeParams(1, "Single player")},
+		IGDBID:     100,
+		Title:      "Viewed",
+		Genres:     []CatalogItem{{IGDBID: 12, Name: "RPG"}},
+		Themes:     []CatalogItem{{IGDBID: 17, Name: "Fantasy"}},
+		GameModes:  []CatalogItem{{IGDBID: 1, Name: "Single player"}},
 		Companies:  []CatalogCompany{newCatalogCompany(908, "CD Projekt RED", true, false)},
-		Series:     []dbgen.UpsertSeriesParams{newSeriesParams(62, "The Witcher")},
-		Franchises: []dbgen.UpsertFranchiseParams{newFranchiseParams(452, "The Witcher")},
+		Series:     []CatalogItem{{IGDBID: 62, Name: "The Witcher"}},
+		Franchises: []CatalogItem{{IGDBID: 452, Name: "The Witcher"}},
 	}
-	if err := store.SaveGame(ctx, game); err != nil {
+	if err := store.SaveGame(ctx, game, time.Now().UTC()); err != nil {
 		t.Fatalf("SaveGame() failed: %v", err)
 	}
 
@@ -466,12 +493,9 @@ func TestDeleteUnusedGamesWithCatalogData(t *testing.T) {
 
 func TestAddSavesCatalogData(t *testing.T) {
 	t.Parallel()
-	game := CatalogGame{
-		Game:      newGameParams(100, "Test Game"),
-		Platforms: []dbgen.UpsertPlatformParams{newPlatformParams(6, "PC"), newPlatformParams(48, "PS4")},
-		Genres:    []dbgen.UpsertGenreParams{newGenreParams(12, "Role-playing (RPG)")},
-		Themes:    []dbgen.UpsertThemeParams{newThemeParams(17, "Fantasy")},
-	}
+	game := newCatalogGame(100, "Test Game", newCatalogPlatform(6, "PC"), newCatalogPlatform(48, "PS4"))
+	game.Genres = []CatalogItem{{IGDBID: 12, Name: "Role-playing (RPG)"}}
+	game.Themes = []CatalogItem{{IGDBID: 17, Name: "Fantasy"}}
 	tests := []struct {
 		name string
 		add  func(t *testing.T, store *Store, now time.Time) error
@@ -494,11 +518,15 @@ func TestAddSavesCatalogData(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			store := newTestStore(t)
 
-			if err := tt.add(t, store, time.Now().UTC()); err != nil {
+			now := time.Date(2026, 1, 2, 3, 4, 0, 0, time.UTC)
+			if err := tt.add(t, store, now); err != nil {
 				t.Fatalf("add to %s failed: %v", tt.name, err)
 			}
 
 			details := getGame(t, store, 100)
+			if !details.Game.FetchedAt.Equal(now) {
+				t.Errorf("Game.FetchedAt = %v, want %v", details.Game.FetchedAt, now)
+			}
 			assertPlatformIDs(t, details.Platforms, 6, 48)
 			if len(details.Genres) != 1 || details.Genres[0].IgdbID != 12 {
 				t.Errorf("Genres = %v, want one genre with IGDB ID 12", details.Genres)

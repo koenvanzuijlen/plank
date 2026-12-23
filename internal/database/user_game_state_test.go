@@ -19,14 +19,14 @@ func TestListUserGameStates(t *testing.T) {
 	if err := store.UpdateGameDetails(ctx, 1, 1942, details); err != nil {
 		t.Fatalf("UpdateGameDetails() failed: %v", err)
 	}
-	if err := store.AddToWishlist(ctx, CatalogGame{Game: newGameParams(80, "The Witcher")}, 1, now); err != nil {
+	if err := store.AddToWishlist(ctx, newCatalogGame(80, "The Witcher"), 1, now); err != nil {
 		t.Fatalf("AddToWishlist() failed: %v", err)
 	}
 	other, err := store.CreateUser(ctx, "other", "hash", UserRoleUser)
 	if err != nil {
 		t.Fatalf("CreateUser() failed: %v", err)
 	}
-	if err := store.AddToWishlist(ctx, CatalogGame{Game: newGameParams(478, "The Witcher 2")}, other.ID, now); err != nil {
+	if err := store.AddToWishlist(ctx, newCatalogGame(478, "The Witcher 2"), other.ID, now); err != nil {
 		t.Fatalf("AddToWishlist() failed: %v", err)
 	}
 

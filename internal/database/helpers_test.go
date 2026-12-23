@@ -15,14 +15,14 @@ import (
 	"github.com/koenvanzuijlen/plank/internal/igdb"
 )
 
-// newGameParams returns UpsertGame parameters for a main game with the given IGDB ID and title.
-func newGameParams(igdbID int64, title string) dbgen.UpsertGameParams {
-	return dbgen.UpsertGameParams{
-		IgdbID:    igdbID,
-		FetchedAt: time.Now().UTC(),
-		Title:     title,
-		GameType:  0,
-	}
+// newCatalogGame returns a main game with the given IGDB ID, title and platforms.
+func newCatalogGame(igdbID int64, title string, platforms ...CatalogPlatform) CatalogGame {
+	return CatalogGame{IGDBID: igdbID, Title: title, GameType: igdb.GameTypeMain, Platforms: platforms}
+}
+
+// newCatalogPlatform returns a platform with the given IGDB ID and name, and an unknown release.
+func newCatalogPlatform(igdbID int64, name string) CatalogPlatform {
+	return CatalogPlatform{CatalogItem: CatalogItem{IGDBID: igdbID, Name: name}}
 }
 
 // newPlatformParams returns UpsertPlatform parameters for a platform with the given IGDB ID and name.
@@ -34,57 +34,12 @@ func newPlatformParams(igdbID int64, name string) dbgen.UpsertPlatformParams {
 	}
 }
 
-// newGenreParams returns UpsertGenre parameters for a genre with the given IGDB ID and name.
-func newGenreParams(igdbID int64, name string) dbgen.UpsertGenreParams {
-	return dbgen.UpsertGenreParams{
-		IgdbID:    igdbID,
-		FetchedAt: time.Now().UTC(),
-		Name:      name,
-	}
-}
-
-// newThemeParams returns UpsertTheme parameters for a theme with the given IGDB ID and name.
-func newThemeParams(igdbID int64, name string) dbgen.UpsertThemeParams {
-	return dbgen.UpsertThemeParams{
-		IgdbID:    igdbID,
-		FetchedAt: time.Now().UTC(),
-		Name:      name,
-	}
-}
-
-// newGameModeParams returns UpsertGameMode parameters for a game mode with the given IGDB ID and name.
-func newGameModeParams(igdbID int64, name string) dbgen.UpsertGameModeParams {
-	return dbgen.UpsertGameModeParams{
-		IgdbID:    igdbID,
-		FetchedAt: time.Now().UTC(),
-		Name:      name,
-	}
-}
-
-// newSeriesParams returns UpsertSeries parameters for a series with the given IGDB ID and name.
-func newSeriesParams(igdbID int64, name string) dbgen.UpsertSeriesParams {
-	return dbgen.UpsertSeriesParams{
-		IgdbID:    igdbID,
-		FetchedAt: time.Now().UTC(),
-		Name:      name,
-	}
-}
-
-// newFranchiseParams returns UpsertFranchise parameters for a franchise with the given IGDB ID and name.
-func newFranchiseParams(igdbID int64, name string) dbgen.UpsertFranchiseParams {
-	return dbgen.UpsertFranchiseParams{
-		IgdbID:    igdbID,
-		FetchedAt: time.Now().UTC(),
-		Name:      name,
-	}
-}
-
 // newCatalogCompany returns a catalog company with the given IGDB ID, name and roles.
 func newCatalogCompany(igdbID int64, name string, developer, publisher bool) CatalogCompany {
 	return CatalogCompany{
-		Company:   dbgen.UpsertCompanyParams{IgdbID: igdbID, FetchedAt: time.Now().UTC(), Name: name},
-		Developer: developer,
-		Publisher: publisher,
+		CatalogItem: CatalogItem{IGDBID: igdbID, Name: name},
+		Developer:   developer,
+		Publisher:   publisher,
 	}
 }
 
@@ -153,7 +108,7 @@ func newTestStore(t *testing.T) *Store {
 // addOwnedGame adds a game to user 1's collection on a default platform. It fails the test if the game cannot be added.
 func addOwnedGame(t *testing.T, store *Store, igdbID int64) {
 	t.Helper()
-	err := store.AddToLibrary(t.Context(), CatalogGame{Game: newGameParams(igdbID, "Test Game")}, new(newPlatformParams(11, "Xbox")), 1, time.Now().UTC())
+	err := store.AddToLibrary(t.Context(), newCatalogGame(igdbID, "Test Game"), new(newPlatformParams(11, "Xbox")), 1, time.Now().UTC())
 	if err != nil {
 		t.Fatalf("AddToLibrary() failed: %v", err)
 	}
@@ -209,12 +164,12 @@ func derefOrNil[T any](p *T) any {
 }
 
 // newDLC returns a DLC of parentIGDBID, released at releasedAt and available on platforms, as SaveDLCs takes it.
-func newDLC(igdbID, parentIGDBID int64, title string, releasedAt time.Time, platforms ...dbgen.UpsertPlatformParams) CatalogGame {
-	params := newGameParams(igdbID, title)
-	params.ParentIgdbID = &parentIGDBID
-	params.GameType = int64(igdb.GameTypeDLCAddon)
-	params.ReleasedAt = &releasedAt
-	return CatalogGame{Game: params, Platforms: platforms}
+func newDLC(igdbID, parentIGDBID int64, title string, releasedAt time.Time, platforms ...CatalogPlatform) CatalogGame {
+	dlc := newCatalogGame(igdbID, title, platforms...)
+	dlc.ParentIGDBID = &parentIGDBID
+	dlc.GameType = igdb.GameTypeDLCAddon
+	dlc.ReleasedAt = &releasedAt
+	return dlc
 }
 
 // setupDLCOwnership owns game 100 on PC (6) and PS4 (48) with DLC 201 (PC, PS4) and DLC 202 (PC only), and game 300
@@ -232,20 +187,20 @@ func setupDLCOwnership(t *testing.T, store *Store) {
 		{100, newPlatformParams(48, "PS4")},
 	}
 	for _, c := range copies {
-		if err := store.AddToLibrary(ctx, CatalogGame{Game: newGameParams(c.igdbID, "Test Game")}, &c.platform, 1, time.Now().UTC()); err != nil {
+		if err := store.AddToLibrary(ctx, newCatalogGame(c.igdbID, "Test Game"), &c.platform, 1, time.Now().UTC()); err != nil {
 			t.Fatalf("AddToLibrary(%d, %s) failed: %v", c.igdbID, c.platform.Name, err)
 		}
 	}
 
 	releasedAt := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
 	dlcs := []CatalogGame{
-		newDLC(201, 100, "DLC A", releasedAt, newPlatformParams(6, "PC"), newPlatformParams(48, "PS4")),
-		newDLC(202, 100, "DLC B", releasedAt, newPlatformParams(6, "PC")),
+		newDLC(201, 100, "DLC A", releasedAt, newCatalogPlatform(6, "PC"), newCatalogPlatform(48, "PS4")),
+		newDLC(202, 100, "DLC B", releasedAt, newCatalogPlatform(6, "PC")),
 	}
 	if err := store.SaveDLCs(ctx, 100, dlcs, time.Now().UTC()); err != nil {
 		t.Fatalf("SaveDLCs(100) failed: %v", err)
 	}
-	if err := store.SaveDLCs(ctx, 300, []CatalogGame{newDLC(401, 300, "Other DLC", releasedAt, newPlatformParams(6, "PC"))}, time.Now().UTC()); err != nil {
+	if err := store.SaveDLCs(ctx, 300, []CatalogGame{newDLC(401, 300, "Other DLC", releasedAt, newCatalogPlatform(6, "PC"))}, time.Now().UTC()); err != nil {
 		t.Fatalf("SaveDLCs(300) failed: %v", err)
 	}
 }

@@ -183,7 +183,7 @@ func (s *Store) AddToGameList(
 			return fmt.Errorf("check list owner: %w", err)
 		}
 
-		storedGame, err := saveCatalogGame(ctx, q, game)
+		storedGame, err := saveCatalogGame(ctx, q, game, addedAt)
 		if err != nil {
 			return fmt.Errorf("save game: %w", err)
 		}

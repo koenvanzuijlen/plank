@@ -75,7 +75,7 @@ func TestRefreshCatalogItemsKinds(t *testing.T) {
 		GameModes: []igdb.NamedItem{{ID: 1, Name: "Old game mode"}},
 		Platforms: []igdb.NamedItem{{ID: 6, Name: "Old platform"}},
 	}
-	if err := server.store.SaveGame(ctx, catalogGameFromIGDB(game, refreshTime)); err != nil {
+	if err := server.store.SaveGame(ctx, catalogGameFromIGDB(game), refreshTime); err != nil {
 		t.Fatalf("SaveGame() failed: %v", err)
 	}
 

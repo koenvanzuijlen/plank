@@ -230,7 +230,7 @@ func (server *Server) handleAddToLibrary(w http.ResponseWriter, r *http.Request)
 
 		err = server.store.AddToLibrary(
 			r.Context(),
-			catalogGameFromIGDB(game, now),
+			catalogGameFromIGDB(game),
 			platform,
 			currentUser(r).ID,
 			now,

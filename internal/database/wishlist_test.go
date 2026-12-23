@@ -10,9 +10,9 @@ func TestAddToWishlist(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
-	game := newGameParams(100, "Test Game")
+	game := newCatalogGame(100, "Test Game")
 
-	if err := store.AddToWishlist(ctx, CatalogGame{Game: game}, 1, time.Now().UTC()); err != nil {
+	if err := store.AddToWishlist(ctx, game, 1, time.Now().UTC()); err != nil {
 		t.Fatalf("AddToWishlist() failed: %v", err)
 	}
 
@@ -36,11 +36,11 @@ func TestAddToWishlistDuplicate(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
-	game := newGameParams(100, "Test Game")
-	if err := store.AddToWishlist(ctx, CatalogGame{Game: game}, 1, time.Now().UTC()); err != nil {
+	game := newCatalogGame(100, "Test Game")
+	if err := store.AddToWishlist(ctx, game, 1, time.Now().UTC()); err != nil {
 		t.Fatalf("AddToWishlist() first failed: %v", err)
 	}
-	if err := store.AddToWishlist(ctx, CatalogGame{Game: game}, 1, time.Now().UTC()); !errors.Is(err, ErrAlreadyAdded) {
+	if err := store.AddToWishlist(ctx, game, 1, time.Now().UTC()); !errors.Is(err, ErrAlreadyAdded) {
 		t.Fatalf("AddToWishlist() second error = %v, want %v", err, ErrAlreadyAdded)
 	}
 }
@@ -49,16 +49,16 @@ func TestAddToWishlistOwnedGame(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
-	game := newGameParams(100, "Test Game")
+	game := newCatalogGame(100, "Test Game")
 	platform := newPlatformParams(6, "Test Platform")
 
 	// Add the game to the collection first
-	if err := store.AddToLibrary(ctx, CatalogGame{Game: game}, &platform, 1, time.Now().UTC()); err != nil {
+	if err := store.AddToLibrary(ctx, game, &platform, 1, time.Now().UTC()); err != nil {
 		t.Fatalf("AddToLibrary() failed: %v", err)
 	}
 
 	// Attempt to add the same game to the wishlist
-	if err := store.AddToWishlist(ctx, CatalogGame{Game: game}, 1, time.Now().UTC()); !errors.Is(err, ErrAlreadyAdded) {
+	if err := store.AddToWishlist(ctx, game, 1, time.Now().UTC()); !errors.Is(err, ErrAlreadyAdded) {
 		t.Fatalf("AddToWishlist() error = %v, want %v", err, ErrAlreadyAdded)
 	}
 

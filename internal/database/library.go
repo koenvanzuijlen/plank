@@ -312,7 +312,7 @@ func (s *Store) AddToLibrary(
 	addedAt time.Time,
 ) error {
 	return s.inTx(ctx, func(q *dbgen.Queries) error {
-		storedGame, err := saveCatalogGame(ctx, q, game)
+		storedGame, err := saveCatalogGame(ctx, q, game, addedAt)
 		if err != nil {
 			return fmt.Errorf("save game: %w", err)
 		}

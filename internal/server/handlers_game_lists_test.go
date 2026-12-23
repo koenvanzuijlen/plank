@@ -595,9 +595,8 @@ func TestHandleRemoveGamesFromGameList(t *testing.T) {
 			server := newTestServer(t)
 			listID := createTestGameList(t, server, "RPGs")
 			addToTestGameList(t, server, listID)
-			now := time.Now().UTC()
-			witcherIV := upsertGameParamsFromIGDB(loadIGDBGames(t, "games_search.json")[0], now)
-			if err := server.store.AddToGameList(t.Context(), testUserID, listID, database.CatalogGame{Game: witcherIV}, now); err != nil {
+			witcherIV := catalogGameFromIGDB(loadIGDBGames(t, "games_search.json")[0])
+			if err := server.store.AddToGameList(t.Context(), testUserID, listID, witcherIV, time.Now().UTC()); err != nil {
 				t.Fatalf("AddToGameList(%d) failed: %v", listID, err)
 			}
 

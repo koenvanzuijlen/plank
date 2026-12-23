@@ -80,7 +80,7 @@ func TestCompleteSetupKeepsLibrary(t *testing.T) {
 	store := newTestStore(t)
 	ctx := t.Context()
 
-	err := store.AddToLibrary(ctx, CatalogGame{Game: newGameParams(100, "Test Game")}, nil, 1, time.Now().UTC())
+	err := store.AddToLibrary(ctx, newCatalogGame(100, "Test Game"), nil, 1, time.Now().UTC())
 	if err != nil {
 		t.Fatalf("AddToLibrary() error = %v", err)
 	}
@@ -552,11 +552,11 @@ func TestDeleteUser(t *testing.T) {
 		t.Fatalf("CreateUser() error = %v", err)
 	}
 
-	err = store.AddToLibrary(ctx, CatalogGame{Game: newGameParams(100, "Test Game")}, new(newPlatformParams(11, "Xbox")), anna.ID, now)
+	err = store.AddToLibrary(ctx, newCatalogGame(100, "Test Game"), new(newPlatformParams(11, "Xbox")), anna.ID, now)
 	if err != nil {
 		t.Fatalf("AddToLibrary(anna) error = %v", err)
 	}
-	if err := store.AddToLibrary(ctx, CatalogGame{Game: newGameParams(100, "Test Game")}, nil, 1, now); err != nil {
+	if err := store.AddToLibrary(ctx, newCatalogGame(100, "Test Game"), nil, 1, now); err != nil {
 		t.Fatalf("AddToLibrary(koen) error = %v", err)
 	}
 	if _, err := store.StartPlaythrough(ctx, anna.ID, 100, nil, nil, now); err != nil {
