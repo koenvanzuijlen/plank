@@ -81,6 +81,30 @@ func TestUpsertGameParamsFromIGDBMissingFields(t *testing.T) {
 	}
 }
 
+func TestCatalogItemsFromIGDB(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name  string
+		items []igdb.NamedItem
+		want  []database.CatalogItem
+	}{
+		{
+			"two items",
+			[]igdb.NamedItem{{ID: 12, Name: "Role-playing (RPG)"}, {ID: 31, Name: "Adventure"}},
+			[]database.CatalogItem{{IGDBID: 12, Name: "Role-playing (RPG)"}, {IGDBID: 31, Name: "Adventure"}},
+		},
+		{"no items", nil, []database.CatalogItem{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := catalogItemsFromIGDB(tt.items)
+			if got == nil || !slices.Equal(got, tt.want) {
+				t.Errorf("catalogItemsFromIGDB() = %#v, want %#v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestNamedItemParam(t *testing.T) {
 	t.Parallel()
 	item := igdb.NamedItem{ID: 11, Name: "Xbox"}

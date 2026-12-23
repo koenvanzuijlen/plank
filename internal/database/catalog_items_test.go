@@ -3,6 +3,7 @@ package database
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 )
@@ -35,15 +36,12 @@ func TestSaveCatalogItems(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)
 	items := CatalogItems{
-		Genres:    []dbgen.UpsertGenreParams{newGenreParams(31, "Adventure"), newGenreParams(12, "Role-playing (RPG)")},
-		Themes:    []dbgen.UpsertThemeParams{newThemeParams(1, "Action")},
-		GameModes: []dbgen.UpsertGameModeParams{newGameModeParams(1, "Single player")},
-		Platforms: []dbgen.UpsertPlatformParams{
-			newPlatformParams(48, "PlayStation 4"),
-			newPlatformParams(6, "PC (Microsoft Windows)"),
-		},
+		Genres:    []CatalogItem{{IGDBID: 31, Name: "Adventure"}, {IGDBID: 12, Name: "Role-playing (RPG)"}},
+		Themes:    []CatalogItem{{IGDBID: 1, Name: "Action"}},
+		GameModes: []CatalogItem{{IGDBID: 1, Name: "Single player"}},
+		Platforms: []CatalogItem{{IGDBID: 48, Name: "PlayStation 4"}, {IGDBID: 6, Name: "PC (Microsoft Windows)"}},
 	}
-	if err := store.SaveCatalogItems(t.Context(), items); err != nil {
+	if err := store.SaveCatalogItems(t.Context(), items, time.Now().UTC()); err != nil {
 		t.Fatalf("SaveCatalogItems() failed: %v", err)
 	}
 
@@ -69,26 +67,26 @@ func TestSaveCatalogItemsTwice(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name   string
-		first  []dbgen.UpsertGenreParams
-		second []dbgen.UpsertGenreParams
+		first  []CatalogItem
+		second []CatalogItem
 		want   []string
 	}{
 		{
 			"renamed by IGDB",
-			[]dbgen.UpsertGenreParams{newGenreParams(12, "RPG")},
-			[]dbgen.UpsertGenreParams{newGenreParams(12, "Role-playing (RPG)")},
+			[]CatalogItem{{IGDBID: 12, Name: "RPG"}},
+			[]CatalogItem{{IGDBID: 12, Name: "Role-playing (RPG)"}},
 			[]string{"Role-playing (RPG)"},
 		},
 		{
 			"left out by IGDB",
-			[]dbgen.UpsertGenreParams{newGenreParams(12, "Role-playing (RPG)"), newGenreParams(31, "Adventure")},
-			[]dbgen.UpsertGenreParams{newGenreParams(31, "Adventure")},
+			[]CatalogItem{{IGDBID: 12, Name: "Role-playing (RPG)"}, {IGDBID: 31, Name: "Adventure"}},
+			[]CatalogItem{{IGDBID: 31, Name: "Adventure"}},
 			[]string{"Role-playing (RPG)", "Adventure"},
 		},
 		{
 			"same list",
-			[]dbgen.UpsertGenreParams{newGenreParams(31, "Adventure")},
-			[]dbgen.UpsertGenreParams{newGenreParams(31, "Adventure")},
+			[]CatalogItem{{IGDBID: 31, Name: "Adventure"}},
+			[]CatalogItem{{IGDBID: 31, Name: "Adventure"}},
 			[]string{"Adventure"},
 		},
 	}
@@ -97,10 +95,10 @@ func TestSaveCatalogItemsTwice(t *testing.T) {
 			ctx := t.Context()
 			store := newTestStore(t)
 
-			if err := store.SaveCatalogItems(ctx, CatalogItems{Genres: tt.first}); err != nil {
+			if err := store.SaveCatalogItems(ctx, CatalogItems{Genres: tt.first}, time.Now().UTC()); err != nil {
 				t.Fatalf("SaveCatalogItems() first call failed: %v", err)
 			}
-			if err := store.SaveCatalogItems(ctx, CatalogItems{Genres: tt.second}); err != nil {
+			if err := store.SaveCatalogItems(ctx, CatalogItems{Genres: tt.second}, time.Now().UTC()); err != nil {
 				t.Fatalf("SaveCatalogItems() second call failed: %v", err)
 			}
 
@@ -123,8 +121,8 @@ func TestSaveCatalogItemsKeepsGameLinks(t *testing.T) {
 	if err := store.SaveGame(ctx, game); err != nil {
 		t.Fatalf("SaveGame() failed: %v", err)
 	}
-	items := CatalogItems{Genres: []dbgen.UpsertGenreParams{newGenreParams(12, "Role-playing (RPG)")}}
-	if err := store.SaveCatalogItems(ctx, items); err != nil {
+	items := CatalogItems{Genres: []CatalogItem{{IGDBID: 12, Name: "Role-playing (RPG)"}}}
+	if err := store.SaveCatalogItems(ctx, items, time.Now().UTC()); err != nil {
 		t.Fatalf("SaveCatalogItems() failed: %v", err)
 	}
 
@@ -139,7 +137,7 @@ func TestSaveCatalogItemsEmpty(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)
 
-	if err := store.SaveCatalogItems(t.Context(), CatalogItems{}); err != nil {
+	if err := store.SaveCatalogItems(t.Context(), CatalogItems{}, time.Now().UTC()); err != nil {
 		t.Fatalf("SaveCatalogItems() = %v, want nil", err)
 	}
 	if got := catalogItemNames(t, store, "genres"); len(got) != 0 {

@@ -37,6 +37,18 @@ type catalogItemParams interface {
 	}
 }
 
+// catalogItemsFromIGDB converts IGDB items to catalog items, in the same order.
+func catalogItemsFromIGDB(items []igdb.NamedItem) []database.CatalogItem {
+	result := make([]database.CatalogItem, len(items))
+	for i, item := range items {
+		result[i] = database.CatalogItem{
+			IGDBID: int64(item.ID),
+			Name:   item.Name,
+		}
+	}
+	return result
+}
+
 // namedItemParam converts an IGDB item to the upsert parameters P of its table, with fetchedAt.
 func namedItemParam[P catalogItemParams](item igdb.NamedItem, fetchedAt time.Time) P {
 	return P{

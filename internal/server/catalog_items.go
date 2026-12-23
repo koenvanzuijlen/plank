@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/koenvanzuijlen/plank/internal/database"
-	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 	"github.com/koenvanzuijlen/plank/internal/igdb"
 )
 
@@ -32,12 +31,12 @@ func (server *Server) RefreshCatalogItems(ctx context.Context) error {
 	}
 
 	catalogItems := database.CatalogItems{
-		Genres:    namedItemParams[dbgen.UpsertGenreParams](lists[igdb.GenresEndpoint], fetchedAt),
-		Themes:    namedItemParams[dbgen.UpsertThemeParams](lists[igdb.ThemesEndpoint], fetchedAt),
-		GameModes: namedItemParams[dbgen.UpsertGameModeParams](lists[igdb.GameModesEndpoint], fetchedAt),
-		Platforms: namedItemParams[dbgen.UpsertPlatformParams](lists[igdb.PlatformsEndpoint], fetchedAt),
+		Genres:    catalogItemsFromIGDB(lists[igdb.GenresEndpoint]),
+		Themes:    catalogItemsFromIGDB(lists[igdb.ThemesEndpoint]),
+		GameModes: catalogItemsFromIGDB(lists[igdb.GameModesEndpoint]),
+		Platforms: catalogItemsFromIGDB(lists[igdb.PlatformsEndpoint]),
 	}
-	err := server.store.SaveCatalogItems(ctx, catalogItems)
+	err := server.store.SaveCatalogItems(ctx, catalogItems, fetchedAt)
 	if err != nil {
 		return fmt.Errorf("save catalog items: %w", err)
 	}

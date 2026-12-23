@@ -8,6 +8,13 @@ import (
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 )
 
+// CatalogItem is a catalog record with only an IGDB ID and a name: a platform, a genre, a theme, a game mode, a
+// company, a series or a franchise.
+type CatalogItem struct {
+	IGDBID int64
+	Name   string
+}
+
 // CatalogGame is a game as the catalog caches it: the game, the platforms it is released on, its genres, themes and
 // game modes, the companies that developed or published it, its series and franchises, and the release date of each
 // platform. Every catalog write takes a CatalogGame, so a new kind of game data is one more field.
