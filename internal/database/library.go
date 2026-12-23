@@ -26,9 +26,9 @@ var ErrGameNotInCatalog = errors.New("game not in the catalog")
 // are the companies with that role, sorted by name; one company can be in both. UserGame is the user's library or
 // wishlist entry, or nil if the game is in neither. OwnedPlatforms are the platforms of the user's copies (for DLC:
 // the base game's copies it is owned on). DLCs and Parent come from the catalog; DLCs are sorted newest first, with
-// undated DLC last. Parent is nil for a DLC whose base game isn't in the catalog. ParentInLibrary reports whether that
-// base game is in the user's library (not on the wishlist). CopyDLCs lists, per owned copy, the DLC released on its
-// platform. CopyDLCs and Playthroughs need a user game and are empty without one.
+// undated DLC last. Parent is nil for a DLC whose base game isn't in the catalog, or that has no base game in IGDB.
+// ParentInLibrary reports whether that base game is in the user's library (not on the wishlist). CopyDLCs lists, per
+// owned copy, the DLC released on its platform. CopyDLCs and Playthroughs need a user game and are empty without one.
 type GameOverview struct {
 	Game             dbgen.Game
 	Platforms        []dbgen.Platform
@@ -156,15 +156,14 @@ func (s *Store) GetGame(ctx context.Context, userID, igdbID int64) (GameOverview
 			}
 		}
 	} else {
-		if game.ParentIgdbID == nil {
-			return GameOverview{}, fmt.Errorf("dlc %d has no parent", game.ID)
-		}
-		parent, err := s.queries.GetGameByIGDBID(ctx, *game.ParentIgdbID)
-		switch {
-		case err == nil:
-			parentGame = &parent
-		case !errors.Is(err, sql.ErrNoRows):
-			return GameOverview{}, fmt.Errorf("get parent game: %w", err)
+		if game.ParentIgdbID != nil {
+			parent, err := s.queries.GetGameByIGDBID(ctx, *game.ParentIgdbID)
+			switch {
+			case err == nil:
+				parentGame = &parent
+			case !errors.Is(err, sql.ErrNoRows):
+				return GameOverview{}, fmt.Errorf("get parent game: %w", err)
+			}
 		}
 
 		if parentGame != nil {
