@@ -5,9 +5,9 @@ import (
 	"fmt"
 )
 
-// GameIDsWithGenre returns the internal IDs of the catalog games with the genre with the given IGDB ID, as a set. An
-// unknown genre gives an empty set.
-func (s *Store) GameIDsWithGenre(ctx context.Context, genreIGDBID int64) (map[int64]bool, error) {
+// ListGameIDsWithGenre returns the internal IDs of the catalog games with the genre with the given IGDB ID, as a set.
+// An unknown genre gives an empty set.
+func (s *Store) ListGameIDsWithGenre(ctx context.Context, genreIGDBID int64) (map[int64]bool, error) {
 	ids, err := s.queries.ListGameIDsByGenreIGDBID(ctx, genreIGDBID)
 	if err != nil {
 		return nil, fmt.Errorf("list game ids by genre igdb id: %w", err)
@@ -21,9 +21,9 @@ func (s *Store) GameIDsWithGenre(ctx context.Context, genreIGDBID int64) (map[in
 	return result, nil
 }
 
-// GenresOfGames returns the genre names of each game in gameIDs, by internal game ID, each list sorted by name. A game
-// without genres is not in the map.
-func (s *Store) GenresOfGames(ctx context.Context, gameIDs []int64) (map[int64][]string, error) {
+// ListGenresOfGames returns the genre names of each game in gameIDs, by internal game ID, each list sorted by name. A
+// game without genres is not in the map.
+func (s *Store) ListGenresOfGames(ctx context.Context, gameIDs []int64) (map[int64][]string, error) {
 	if len(gameIDs) == 0 {
 		return make(map[int64][]string), nil
 	}

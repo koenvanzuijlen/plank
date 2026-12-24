@@ -164,9 +164,9 @@ func (s *Store) ListUsers(ctx context.Context) ([]User, error) {
 	return users, nil
 }
 
-// UserByUsername returns the user with username and the password hash of that user.
+// GetUserByUsername returns the user with username and the password hash of that user.
 // Returns ErrUserNotFound if no user has that username.
-func (s *Store) UserByUsername(ctx context.Context, username string) (User, string, error) {
+func (s *Store) GetUserByUsername(ctx context.Context, username string) (User, string, error) {
 	row, err := s.queries.GetUserByUsername(ctx, username)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -183,7 +183,7 @@ func (s *Store) CreateUser(ctx context.Context, username, passwordHash string, r
 	if !role.Valid() {
 		return User{}, ErrInvalidUserRole
 	}
-	row, err := s.queries.InsertUser(ctx, dbgen.InsertUserParams{
+	row, err := s.queries.CreateUser(ctx, dbgen.CreateUserParams{
 		Username:     username,
 		PasswordHash: passwordHash,
 		Role:         string(role),
@@ -192,7 +192,7 @@ func (s *Store) CreateUser(ctx context.Context, username, passwordHash string, r
 		if isUniqueViolation(err) {
 			return User{}, ErrUsernameTaken
 		}
-		return User{}, fmt.Errorf("insert user: %w", err)
+		return User{}, fmt.Errorf("create user: %w", err)
 	}
 	return userFrom(row), nil
 }
@@ -216,8 +216,8 @@ func (s *Store) RenameUser(ctx context.Context, userID int64, username string) e
 	return nil
 }
 
-// PasswordHash returns the password hash of the user. Returns ErrUserNotFound if the user does not exist.
-func (s *Store) PasswordHash(ctx context.Context, userID int64) (string, error) {
+// GetPasswordHash returns the password hash of the user. Returns ErrUserNotFound if the user does not exist.
+func (s *Store) GetPasswordHash(ctx context.Context, userID int64) (string, error) {
 	user, err := s.queries.GetUserByID(ctx, userID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {

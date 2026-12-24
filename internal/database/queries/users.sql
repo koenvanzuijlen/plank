@@ -30,7 +30,7 @@ FROM
 ORDER BY
   username ASC;
 
--- name: InsertUser :one
+-- name: CreateUser :one
 INSERT INTO
   users (username, password_hash, role)
 VALUES

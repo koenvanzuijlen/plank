@@ -30,8 +30,8 @@ func knownGenre(genres []dbgen.Genre, igdbID int64) bool {
 	})
 }
 
-// filterByGenre returns the entries whose game ID is in gameIDs, the set from Store.GameIDsWithGenre. gameID returns
-// the internal game ID of an entry. It modifies entries in place.
+// filterByGenre returns the entries whose game ID is in gameIDs, the set from Store.ListGameIDsWithGenre. gameID
+// returns the internal game ID of an entry. It modifies entries in place.
 func filterByGenre[T any](entries []T, gameID func(T) int64, gameIDs map[int64]bool) []T {
 	return slices.DeleteFunc(entries, func(e T) bool {
 		return !gameIDs[gameID(e)]

@@ -10,6 +10,30 @@ import (
 	"time"
 )
 
+const createSession = `-- name: CreateSession :exec
+INSERT INTO
+  sessions (token_hash, user_id, created_at, expires_at)
+VALUES
+  (?, ?, ?, ?)
+`
+
+type CreateSessionParams struct {
+	TokenHash string
+	UserID    int64
+	CreatedAt time.Time
+	ExpiresAt time.Time
+}
+
+func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) error {
+	_, err := q.db.ExecContext(ctx, createSession,
+		arg.TokenHash,
+		arg.UserID,
+		arg.CreatedAt,
+		arg.ExpiresAt,
+	)
+	return err
+}
+
 const deleteExpiredSessions = `-- name: DeleteExpiredSessions :exec
 DELETE FROM sessions
 WHERE
@@ -84,30 +108,6 @@ func (q *Queries) GetSessionUser(ctx context.Context, arg GetSessionUserParams) 
 		&i.ExpiresAt,
 	)
 	return i, err
-}
-
-const insertSession = `-- name: InsertSession :exec
-INSERT INTO
-  sessions (token_hash, user_id, created_at, expires_at)
-VALUES
-  (?, ?, ?, ?)
-`
-
-type InsertSessionParams struct {
-	TokenHash string
-	UserID    int64
-	CreatedAt time.Time
-	ExpiresAt time.Time
-}
-
-func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) error {
-	_, err := q.db.ExecContext(ctx, insertSession,
-		arg.TokenHash,
-		arg.UserID,
-		arg.CreatedAt,
-		arg.ExpiresAt,
-	)
-	return err
 }
 
 const updateSessionExpiry = `-- name: UpdateSessionExpiry :exec

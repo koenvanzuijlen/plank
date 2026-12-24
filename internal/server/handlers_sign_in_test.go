@@ -62,9 +62,9 @@ func TestHandleSetup(t *testing.T) {
 			if cookie == nil || cookie.Value == "" || !cookie.HttpOnly {
 				t.Fatalf("session cookie = %+v, want a value and HttpOnly", cookie)
 			}
-			user, _, err := server.store.UserByUsername(t.Context(), "koen")
+			user, _, err := server.store.GetUserByUsername(t.Context(), "koen")
 			if err != nil {
-				t.Fatalf("UserByUsername() failed: %v", err)
+				t.Fatalf("GetUserByUsername() failed: %v", err)
 			}
 			if user.Role != database.UserRoleAdmin || user.ID != 1 {
 				t.Errorf("user = %+v, want role %q and ID 1", user, database.UserRoleAdmin)
@@ -414,9 +414,9 @@ func TestHandleSignOut(t *testing.T) {
 	if cleared == nil || cleared.MaxAge >= 0 {
 		t.Errorf("cookie = %+v, want MaxAge < 0", cleared)
 	}
-	_, err := server.store.SessionUser(t.Context(), auth.HashSessionToken(cookie.Value), time.Now().UTC())
+	_, err := server.store.GetSession(t.Context(), auth.HashSessionToken(cookie.Value), time.Now().UTC())
 	if !errors.Is(err, database.ErrSessionNotFound) {
-		t.Errorf("SessionUser() error = %v, want %v", err, database.ErrSessionNotFound)
+		t.Errorf("GetSession() error = %v, want %v", err, database.ErrSessionNotFound)
 	}
 
 	w = serveWithCookie(t, server, http.MethodPost, "/sign-out", "", nil)

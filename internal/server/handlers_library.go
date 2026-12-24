@@ -66,7 +66,7 @@ func (server *Server) handleLibrary(w http.ResponseWriter, r *http.Request) {
 	games = filterLibrary(games, query.Statuses)
 
 	if query.Genre != 0 {
-		gameIDs, err := server.store.GameIDsWithGenre(ctx, query.Genre)
+		gameIDs, err := server.store.ListGameIDsWithGenre(ctx, query.Genre)
 		if err != nil {
 			server.logger.Error("failed to list games by genre", "error", err)
 			server.renderServerError(w, r)

@@ -25,6 +25,35 @@ func (q *Queries) CountUsersWithRole(ctx context.Context, role string) (int64, e
 	return count, err
 }
 
+const createUser = `-- name: CreateUser :one
+INSERT INTO
+  users (username, password_hash, role)
+VALUES
+  (?, ?, ?)
+RETURNING
+  id, username, password_hash, role, time_zone, theme
+`
+
+type CreateUserParams struct {
+	Username     string
+	PasswordHash string
+	Role         string
+}
+
+func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, error) {
+	row := q.db.QueryRowContext(ctx, createUser, arg.Username, arg.PasswordHash, arg.Role)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.PasswordHash,
+		&i.Role,
+		&i.TimeZone,
+		&i.Theme,
+	)
+	return i, err
+}
+
 const deleteUser = `-- name: DeleteUser :execrows
 DELETE FROM users
 WHERE
@@ -73,35 +102,6 @@ WHERE
 
 func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User, error) {
 	row := q.db.QueryRowContext(ctx, getUserByUsername, username)
-	var i User
-	err := row.Scan(
-		&i.ID,
-		&i.Username,
-		&i.PasswordHash,
-		&i.Role,
-		&i.TimeZone,
-		&i.Theme,
-	)
-	return i, err
-}
-
-const insertUser = `-- name: InsertUser :one
-INSERT INTO
-  users (username, password_hash, role)
-VALUES
-  (?, ?, ?)
-RETURNING
-  id, username, password_hash, role, time_zone, theme
-`
-
-type InsertUserParams struct {
-	Username     string
-	PasswordHash string
-	Role         string
-}
-
-func (q *Queries) InsertUser(ctx context.Context, arg InsertUserParams) (User, error) {
-	row := q.db.QueryRowContext(ctx, insertUser, arg.Username, arg.PasswordHash, arg.Role)
 	var i User
 	err := row.Scan(
 		&i.ID,

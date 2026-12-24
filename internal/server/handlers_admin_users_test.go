@@ -73,12 +73,12 @@ func TestHandleCreateUser(t *testing.T) {
 				return
 			}
 
-			user, _, err := server.store.UserByUsername(t.Context(), tt.wantUsername)
+			user, _, err := server.store.GetUserByUsername(t.Context(), tt.wantUsername)
 			if err != nil {
-				t.Fatalf("UserByUsername(%q) error = %v", tt.wantUsername, err)
+				t.Fatalf("GetUserByUsername(%q) error = %v", tt.wantUsername, err)
 			}
 			if user.Role != tt.wantRole {
-				t.Errorf("UserByUsername(%q) role = %q, want %q", tt.wantUsername, user.Role, tt.wantRole)
+				t.Errorf("GetUserByUsername(%q) role = %q, want %q", tt.wantUsername, user.Role, tt.wantRole)
 			}
 		})
 	}
@@ -139,12 +139,12 @@ func TestAdminUserActionsState(t *testing.T) {
 		anna, _ := addSignedInUser(t, server, "anna")
 		postForm(t, server, "/admin/users/"+strconv.FormatInt(anna.ID, 10)+"/role", "role=admin")
 
-		user, _, err := server.store.UserByUsername(ctx, "anna")
+		user, _, err := server.store.GetUserByUsername(ctx, "anna")
 		if err != nil {
-			t.Fatalf("UserByUsername() error = %v", err)
+			t.Fatalf("GetUserByUsername() error = %v", err)
 		}
 		if user.Role != database.UserRoleAdmin {
-			t.Errorf("UserByUsername() role = %q, want %q", user.Role, database.UserRoleAdmin)
+			t.Errorf("GetUserByUsername() role = %q, want %q", user.Role, database.UserRoleAdmin)
 		}
 	})
 
@@ -152,12 +152,12 @@ func TestAdminUserActionsState(t *testing.T) {
 		server := newTestServer(t)
 		postForm(t, server, "/admin/users/1/role", "role=user")
 
-		user, _, err := server.store.UserByUsername(ctx, "admin")
+		user, _, err := server.store.GetUserByUsername(ctx, "admin")
 		if err != nil {
-			t.Fatalf("UserByUsername() error = %v", err)
+			t.Fatalf("GetUserByUsername() error = %v", err)
 		}
 		if user.Role != database.UserRoleAdmin {
-			t.Errorf("UserByUsername() role = %q, want %q", user.Role, database.UserRoleAdmin)
+			t.Errorf("GetUserByUsername() role = %q, want %q", user.Role, database.UserRoleAdmin)
 		}
 	})
 
@@ -166,12 +166,12 @@ func TestAdminUserActionsState(t *testing.T) {
 		anna, _ := addSignedInUser(t, server, "anna")
 		postForm(t, server, "/admin/users/"+strconv.FormatInt(anna.ID, 10)+"/username", "username=Anna2")
 
-		user, _, err := server.store.UserByUsername(ctx, "anna2")
+		user, _, err := server.store.GetUserByUsername(ctx, "anna2")
 		if err != nil {
-			t.Fatalf("UserByUsername() error = %v", err)
+			t.Fatalf("GetUserByUsername() error = %v", err)
 		}
 		if user.ID != anna.ID {
-			t.Errorf("UserByUsername() ID = %d, want %d", user.ID, anna.ID)
+			t.Errorf("GetUserByUsername() ID = %d, want %d", user.ID, anna.ID)
 		}
 	})
 
@@ -180,9 +180,9 @@ func TestAdminUserActionsState(t *testing.T) {
 		anna, _ := addSignedInUser(t, server, "anna")
 		postForm(t, server, "/admin/users/"+strconv.FormatInt(anna.ID, 10)+"/password", "password=new+password+123")
 
-		hash, err := server.store.PasswordHash(ctx, anna.ID)
+		hash, err := server.store.GetPasswordHash(ctx, anna.ID)
 		if err != nil {
-			t.Fatalf("PasswordHash() error = %v", err)
+			t.Fatalf("GetPasswordHash() error = %v", err)
 		}
 		ok, err := auth.VerifyPassword(hash, "new password 123")
 		if err != nil {
@@ -198,9 +198,9 @@ func TestAdminUserActionsState(t *testing.T) {
 		anna, _ := addSignedInUser(t, server, "anna")
 		postForm(t, server, "/admin/users/"+strconv.FormatInt(anna.ID, 10)+"/delete", "")
 
-		_, _, err := server.store.UserByUsername(ctx, "anna")
+		_, _, err := server.store.GetUserByUsername(ctx, "anna")
 		if !errors.Is(err, database.ErrUserNotFound) {
-			t.Errorf("UserByUsername() error = %v, want %v", err, database.ErrUserNotFound)
+			t.Errorf("GetUserByUsername() error = %v, want %v", err, database.ErrUserNotFound)
 		}
 	})
 }

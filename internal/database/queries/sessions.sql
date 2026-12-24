@@ -9,7 +9,7 @@ WHERE
   s.token_hash = sqlc.arg(token_hash)
   AND s.expires_at > sqlc.arg(now);
 
--- name: InsertSession :exec
+-- name: CreateSession :exec
 INSERT INTO
   sessions (token_hash, user_id, created_at, expires_at)
 VALUES

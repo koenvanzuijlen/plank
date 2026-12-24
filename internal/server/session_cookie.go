@@ -72,7 +72,7 @@ func (server *Server) signedInUser(w http.ResponseWriter, r *http.Request) (user
 		return database.User{}, false, nil
 	}
 
-	session, err := server.store.SessionUser(r.Context(), auth.HashSessionToken(cookie.Value), time.Now().UTC())
+	session, err := server.store.GetSession(r.Context(), auth.HashSessionToken(cookie.Value), time.Now().UTC())
 	if err != nil {
 		if errors.Is(err, database.ErrSessionNotFound) {
 			server.clearSessionCookie(w)

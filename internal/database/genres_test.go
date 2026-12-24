@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-func TestGameIDsWithGenre(t *testing.T) {
+func TestListGameIDsWithGenre(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
@@ -37,18 +37,18 @@ func TestGameIDsWithGenre(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := store.GameIDsWithGenre(ctx, tt.genreIGDBID)
+			got, err := store.ListGameIDsWithGenre(ctx, tt.genreIGDBID)
 			if err != nil {
-				t.Fatalf("GameIDsWithGenre(%d) error = %v", tt.genreIGDBID, err)
+				t.Fatalf("ListGameIDsWithGenre(%d) error = %v", tt.genreIGDBID, err)
 			}
 			if !maps.Equal(got, tt.want) {
-				t.Errorf("GameIDsWithGenre(%d) = %v, want %v", tt.genreIGDBID, got, tt.want)
+				t.Errorf("ListGameIDsWithGenre(%d) = %v, want %v", tt.genreIGDBID, got, tt.want)
 			}
 		})
 	}
 }
 
-func TestGenresOfGames(t *testing.T) {
+func TestListGenresOfGames(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
@@ -87,12 +87,12 @@ func TestGenresOfGames(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := store.GenresOfGames(ctx, tt.gameIDs)
+			got, err := store.ListGenresOfGames(ctx, tt.gameIDs)
 			if err != nil {
-				t.Fatalf("GenresOfGames(%v) error = %v", tt.gameIDs, err)
+				t.Fatalf("ListGenresOfGames(%v) error = %v", tt.gameIDs, err)
 			}
 			if !maps.EqualFunc(got, tt.want, slices.Equal) {
-				t.Errorf("GenresOfGames(%v) = %v, want %v", tt.gameIDs, got, tt.want)
+				t.Errorf("ListGenresOfGames(%v) = %v, want %v", tt.gameIDs, got, tt.want)
 			}
 		})
 	}
