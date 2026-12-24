@@ -44,7 +44,7 @@ func TestExportJSON(t *testing.T) {
 						OwnedDLC: nil,
 					},
 				},
-				Playthroughs: []dbgen.ListPlaythroughsForUserIDRow{
+				Playthroughs: []database.PlaythroughEntry{
 					{
 						Playthrough: dbgen.Playthrough{
 							Outcome: "completed",
@@ -68,7 +68,7 @@ func TestExportJSON(t *testing.T) {
 					AddedAt: time.Date(2024, 2, 1, 0, 0, 0, 0, time.UTC),
 				},
 				Copies: nil,
-				Playthroughs: []dbgen.ListPlaythroughsForUserIDRow{
+				Playthroughs: []database.PlaythroughEntry{
 					{
 						Playthrough: dbgen.Playthrough{Name: new("New Game+"), Outcome: "playing"},
 					},
@@ -91,7 +91,7 @@ func TestExportJSON(t *testing.T) {
 		Lists: []database.ExportGameList{
 			{
 				List: dbgen.GameList{Name: "Co-op & friends"},
-				Games: []dbgen.ListGameListItemsForUserRow{
+				Games: []database.ExportGameListGame{
 					{
 						AddedAt: time.Date(2024, 6, 1, 8, 0, 0, 0, time.UTC),
 						Game:    dbgen.Game{IgdbID: 1942, Title: "The Witcher 3: Wild Hunt", ReleasedAt: date(2015, time.May, 19)},

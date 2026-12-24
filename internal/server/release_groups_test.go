@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
+	"github.com/koenvanzuijlen/plank/internal/database"
 )
 
 // releaseDateCases are the release dates that TestReleaseDateLabel and TestReleaseDateTime share. Each case has the
@@ -69,25 +69,25 @@ func TestReleaseGroups(t *testing.T) {
 	oct15 := time.Date(2019, 10, 15, 0, 0, 0, 0, time.UTC)
 	jan1 := time.Date(2022, 1, 1, 0, 0, 0, 0, time.UTC)
 	day := "YYYYMMDD"
-	row := func(name string, releasedAt *time.Time, format *string, earlyAccess bool) dbgen.ListPlatformReleasesForGameRow {
-		return dbgen.ListPlatformReleasesForGameRow{
-			Name: name, ReleasedAt: releasedAt, ReleaseDateFormat: format, EarlyAccess: earlyAccess,
+	release := func(platform string, releasedAt *time.Time, format *string, earlyAccess bool) database.GameRelease {
+		return database.GameRelease{
+			PlatformName: platform, ReleasedAt: releasedAt, DateFormat: format, EarlyAccess: earlyAccess,
 		}
 	}
 	tests := []struct {
-		name string
-		rows []dbgen.ListPlatformReleasesForGameRow
-		want []releaseGroup
+		name     string
+		releases []database.GameRelease
+		want     []releaseGroup
 	}{
 		{"none", nil, []releaseGroup{}},
 		{
 			"same day",
-			[]dbgen.ListPlatformReleasesForGameRow{row("PC", &may19, &day, false), row("PlayStation 4", &may19, &day, false)},
+			[]database.GameRelease{release("PC", &may19, &day, false), release("PlayStation 4", &may19, &day, false)},
 			[]releaseGroup{{"19 May 2015", "2015-05-19", false, []string{"PC", "PlayStation 4"}}},
 		},
 		{
 			"two dates",
-			[]dbgen.ListPlatformReleasesForGameRow{row("PC", &may19, &day, false), row("Nintendo Switch", &oct15, &day, false)},
+			[]database.GameRelease{release("PC", &may19, &day, false), release("Nintendo Switch", &oct15, &day, false)},
 			[]releaseGroup{
 				{"19 May 2015", "2015-05-19", false, []string{"PC"}},
 				{"15 October 2019", "2019-10-15", false, []string{"Nintendo Switch"}},
@@ -95,7 +95,7 @@ func TestReleaseGroups(t *testing.T) {
 		},
 		{
 			"early access apart",
-			[]dbgen.ListPlatformReleasesForGameRow{row("PC", &jan1, &day, false), row("Xbox Series X|S", &jan1, &day, true)},
+			[]database.GameRelease{release("PC", &jan1, &day, false), release("Xbox Series X|S", &jan1, &day, true)},
 			[]releaseGroup{
 				{"1 January 2022", "2022-01-01", false, []string{"PC"}},
 				{"1 January 2022", "2022-01-01", true, []string{"Xbox Series X|S"}},
@@ -103,7 +103,7 @@ func TestReleaseGroups(t *testing.T) {
 		},
 		{
 			"unknown last",
-			[]dbgen.ListPlatformReleasesForGameRow{row("PC", &may19, &day, false), row("Nintendo Switch 2", nil, nil, false)},
+			[]database.GameRelease{release("PC", &may19, &day, false), release("Nintendo Switch 2", nil, nil, false)},
 			[]releaseGroup{
 				{"19 May 2015", "2015-05-19", false, []string{"PC"}},
 				{"Date unknown", "", false, []string{"Nintendo Switch 2"}},
@@ -112,7 +112,7 @@ func TestReleaseGroups(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := releaseGroups(tt.rows); !reflect.DeepEqual(got, tt.want) {
+			if got := releaseGroups(tt.releases); !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("releaseGroups() = %v, want %v", got, tt.want)
 			}
 		})

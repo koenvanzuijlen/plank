@@ -2,7 +2,6 @@ package server
 
 import (
 	"github.com/koenvanzuijlen/plank/internal/database"
-	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 	"strconv"
 	"time"
 )
@@ -271,7 +270,7 @@ templ gameDLC(page gamePage) {
 							card := dlc.Game
 							card.Title = dlcTitle(page.Details.Game.Title, dlc.Game.Title)
 						}}
-						@gameCard(card, database.GameStatus(derefOrZero(dlc.Status)), 0)
+						@gameCard(card, dlc.Status, 0)
 					</li>
 				}
 			</ul>
@@ -350,7 +349,7 @@ templ gamePlaythroughs(page gamePage) {
 // current outcome is pressed. A pencil opens the edit form in place of the card content. The form to delete the
 // playthrough is inside the edit form. The finished date is only in the edit form if the playthrough is not in
 // progress.
-templ gamePlaythrough(page gamePage, entry dbgen.ListPlaythroughsForUserGameIDRow) {
+templ gamePlaythrough(page gamePage, entry database.PlaythroughEntry) {
 	{{ url := gameURL(page.Details.Game.IgdbID) + "/playthroughs/" + strconv.FormatInt(entry.Playthrough.ID, 10) }}
 	if entry.Playthrough.Name != nil {
 		<h3 class="game-playthrough__title">

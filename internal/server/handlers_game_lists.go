@@ -49,7 +49,7 @@ func gameListDetailsFromForm(r *http.Request) (details database.GameListDetails,
 // edit.
 type gameListPage struct {
 	List            dbgen.GameList
-	Games           []dbgen.ListGameListEntriesRow
+	Games           []database.GameListEntry
 	Sort            gameListSort
 	SortOptions     []gameListSortOption
 	Order           sortOrder

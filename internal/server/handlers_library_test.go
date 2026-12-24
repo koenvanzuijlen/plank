@@ -257,6 +257,30 @@ func addBacklogAndCompletedGames(t *testing.T, server *Server) {
 	}
 }
 
+// TestHandleLibraryShowsStatusAndRating checks that the cards of the library show the status and the rating of a game,
+// and that select mode shows only the status.
+func TestHandleLibraryShowsStatusAndRating(t *testing.T) {
+	t.Parallel()
+	server := newTestServer(t)
+	addTestGame(t, server)
+	if w := postForm(t, server, "/games/1942/details", "status=completed&rating=9"); w.Code != http.StatusSeeOther {
+		t.Fatalf("update details status = %d, want %d", w.Code, http.StatusSeeOther)
+	}
+
+	const (
+		badge = `aria-label="Completed"`
+		stars = `4.5 out of 5`
+	)
+
+	w := getPage(t, server, "/library")
+	assertBodyContains(t, w, badge)
+	assertBodyContains(t, w, stars)
+
+	w = getPage(t, server, "/library?select=true")
+	assertBodyContains(t, w, badge)
+	assertBodyNotContains(t, w, stars)
+}
+
 func TestHandleLibraryFiltersByStatus(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)

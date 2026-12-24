@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
+	"github.com/koenvanzuijlen/plank/internal/database"
 )
 
 // wishlistSort is the type for sorting the wishlist.
@@ -88,27 +88,27 @@ func (q wishlistQuery) OrderToggleURL() string {
 // sortWishlist sorts games in place by sort in the given order and returns them. Unreleased games are last in both
 // orders. Ties are decided by title, then IGDB ID, both ascending.
 func sortWishlist(
-	games []dbgen.ListWishlistedUserGamesRow,
+	games []database.WishlistEntry,
 	sort wishlistSort,
 	order sortOrder,
-) []dbgen.ListWishlistedUserGamesRow {
-	var primarySort func(a, b dbgen.ListWishlistedUserGamesRow) int
+) []database.WishlistEntry {
+	var primarySort func(a, b database.WishlistEntry) int
 	switch sort {
 	case wishlistSortReleased:
-		primarySort = func(a, b dbgen.ListWishlistedUserGamesRow) int {
+		primarySort = func(a, b database.WishlistEntry) int {
 			return compareDatesNilLast(a.Game.ReleasedAt, b.Game.ReleasedAt, order)
 		}
 	case wishlistSortAdded:
-		primarySort = func(a, b dbgen.ListWishlistedUserGamesRow) int {
-			return order.Apply(a.UserGame.AddedAt.Compare(b.UserGame.AddedAt))
+		primarySort = func(a, b database.WishlistEntry) int {
+			return order.Apply(a.AddedAt.Compare(b.AddedAt))
 		}
 	default:
-		primarySort = func(a, b dbgen.ListWishlistedUserGamesRow) int {
+		primarySort = func(a, b database.WishlistEntry) int {
 			return order.Apply(cmp.Compare(a.Game.Title, b.Game.Title))
 		}
 	}
 
-	slices.SortFunc(games, func(a, b dbgen.ListWishlistedUserGamesRow) int {
+	slices.SortFunc(games, func(a, b database.WishlistEntry) int {
 		return cmp.Or(
 			primarySort(a, b),
 			cmp.Compare(a.Game.Title, b.Game.Title),

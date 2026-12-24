@@ -5,7 +5,7 @@ import (
 	"net/url"
 	"slices"
 
-	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
+	"github.com/koenvanzuijlen/plank/internal/database"
 )
 
 // gameListSort is the type for sorting the games of a list.
@@ -139,27 +139,27 @@ func (q gameListQuery) RemoveURL() string {
 // sortGameList sorts entries in place by sort in the given order and returns them. Games without a release date
 // are last in both orders. Ties are decided by title, then IGDB ID, both ascending.
 func sortGameList(
-	entries []dbgen.ListGameListEntriesRow,
+	entries []database.GameListEntry,
 	sort gameListSort,
 	order sortOrder,
-) []dbgen.ListGameListEntriesRow {
-	var primarySort func(a, b dbgen.ListGameListEntriesRow) int
+) []database.GameListEntry {
+	var primarySort func(a, b database.GameListEntry) int
 	switch sort {
 	case gameListSortReleased:
-		primarySort = func(a, b dbgen.ListGameListEntriesRow) int {
+		primarySort = func(a, b database.GameListEntry) int {
 			return compareDatesNilLast(a.Game.ReleasedAt, b.Game.ReleasedAt, order)
 		}
 	case gameListSortAdded:
-		primarySort = func(a, b dbgen.ListGameListEntriesRow) int {
+		primarySort = func(a, b database.GameListEntry) int {
 			return order.Apply(a.AddedAt.Compare(b.AddedAt))
 		}
 	default:
-		primarySort = func(a, b dbgen.ListGameListEntriesRow) int {
+		primarySort = func(a, b database.GameListEntry) int {
 			return order.Apply(cmp.Compare(a.Game.Title, b.Game.Title))
 		}
 	}
 
-	slices.SortFunc(entries, func(a, b dbgen.ListGameListEntriesRow) int {
+	slices.SortFunc(entries, func(a, b database.GameListEntry) int {
 		return cmp.Or(
 			primarySort(a, b),
 			cmp.Compare(a.Game.Title, b.Game.Title),

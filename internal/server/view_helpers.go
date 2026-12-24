@@ -101,7 +101,7 @@ func outcomeLabel(outcome string) string {
 // platforms, followed by the platform of the playthrough if it is not owned. The platform of the playthrough must be
 // in the list, because the browser selects the first option when no option matches, and saving would then clear the
 // platform. The result never shares its backing array with owned.
-func playthroughPlatformOptions(owned []dbgen.Platform, entry dbgen.ListPlaythroughsForUserGameIDRow) []dbgen.Platform {
+func playthroughPlatformOptions(owned []dbgen.Platform, entry database.PlaythroughEntry) []dbgen.Platform {
 	if entry.Playthrough.PlatformID == nil || entry.PlatformName == nil || entry.PlatformIgdbID == nil {
 		return owned
 	}

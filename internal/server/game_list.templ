@@ -2,7 +2,6 @@ package server
 
 import (
 	"github.com/koenvanzuijlen/plank/internal/database"
-	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 	"strconv"
 )
 
@@ -128,9 +127,9 @@ templ gameListActions(page gameListPage) {
 
 // gameListEntry is one game on a list page: the game card with its status and rating, and a × over the cover that
 // opens the confirm to remove the game from the list. The confirm returns to the page with the same sort.
-templ gameListEntry(page gameListPage, entry dbgen.ListGameListEntriesRow) {
+templ gameListEntry(page gameListPage, entry database.GameListEntry) {
 	<div class="game-list-entry">
-		@gameCard(entry.Game, database.GameStatus(derefOrZero(entry.Status)), derefOrZero(entry.Rating))
+		@gameCard(entry.Game, entry.Status, entry.Rating)
 		<details class="game-list-entry__remove">
 			<summary class="game-list-entry__remove-toggle">
 				@icon("x")
@@ -146,9 +145,9 @@ templ gameListEntry(page gameListPage, entry dbgen.ListGameListEntriesRow) {
 
 // gameListSelectCard is the card of a list entry in select mode: a label with a checkbox named igdb_id and the card
 // content with the status of the game. It shows no rating, and is not a link.
-templ gameListSelectCard(entry dbgen.ListGameListEntriesRow) {
+templ gameListSelectCard(entry database.GameListEntry) {
 	<label class="game-card game-card--selectable">
 		<input class="game-card__checkbox" type="checkbox" name="igdb_id" value={ strconv.FormatInt(entry.Game.IgdbID, 10) }/>
-		@gameCardContent(entry.Game, database.GameStatus(derefOrZero(entry.Status)), 0)
+		@gameCardContent(entry.Game, entry.Status, 0)
 	</label>
 }

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/koenvanzuijlen/plank/internal/database"
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 )
 
@@ -138,13 +139,13 @@ func TestSortGameList(t *testing.T) {
 	t1 := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	t2 := t1.Add(time.Hour)
 	t3 := t1.Add(2 * time.Hour)
-	entry := func(igdbID int64, title string, releasedAt *time.Time, addedAt time.Time) dbgen.ListGameListEntriesRow {
-		return dbgen.ListGameListEntriesRow{
+	entry := func(igdbID int64, title string, releasedAt *time.Time, addedAt time.Time) database.GameListEntry {
+		return database.GameListEntry{
 			Game:    dbgen.Game{IgdbID: igdbID, Title: title, ReleasedAt: releasedAt},
 			AddedAt: addedAt,
 		}
 	}
-	entries := []dbgen.ListGameListEntriesRow{
+	entries := []database.GameListEntry{
 		entry(1, "Alpha", new(time.Date(2015, 1, 1, 0, 0, 0, 0, time.UTC)), t2),
 		entry(2, "Beta", nil, t1),
 		entry(3, "Gamma", new(time.Date(2010, 1, 1, 0, 0, 0, 0, time.UTC)), t3),

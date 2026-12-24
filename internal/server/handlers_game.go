@@ -37,19 +37,6 @@ func outcomeOptions() []outcomeOption {
 	return options
 }
 
-// splitGameLists splits the lists of the user into the lists that hold the game and the other lists. Both keep the
-// order of rows.
-func splitGameLists(rows []dbgen.ListGameListsForGameRow) (withGame, withoutGame []dbgen.GameList) {
-	for _, row := range rows {
-		if row.HasGame {
-			withGame = append(withGame, row.GameList)
-		} else {
-			withoutGame = append(withoutGame, row.GameList)
-		}
-	}
-	return withGame, withoutGame
-}
-
 // gameFactValue is one value of a fact on the game page. Href is the URL that the value links to, or empty for
 // plain text.
 type gameFactValue struct {
@@ -205,13 +192,12 @@ func (server *Server) handleGame(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	gameListRows, err := server.store.ListGameListsForGame(ctx, userID, details.Game.ID)
+	gameLists, gameListOptions, err := server.store.ListGameListsForGame(ctx, userID, details.Game.ID)
 	if err != nil {
 		server.logger.Error("failed to list lists of game", "error", err)
 		server.renderServerError(w, r)
 		return
 	}
-	gameLists, gameListOptions := splitGameLists(gameListRows)
 
 	var copyPlatformOptions []dbgen.Platform
 	for _, platform := range details.Platforms {
@@ -227,7 +213,7 @@ func (server *Server) handleGame(w http.ResponseWriter, r *http.Request) {
 		IsDLC:               igdb.GameType(details.Game.GameType).DLC(),
 		UpdatedAt:           details.Game.FetchedAt.In(userLocation(currentUser(r))),
 		Facts:               gameFacts(details),
-		ReleaseGroups:       releaseGroups(details.PlatformReleases),
+		ReleaseGroups:       releaseGroups(details.Releases),
 		CopyPlatformOptions: copyPlatformOptions,
 		Statuses:            database.GameStatuses,
 		OutcomeOptions:      outcomeOptions(),

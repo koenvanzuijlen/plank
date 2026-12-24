@@ -238,18 +238,18 @@ func newExportWishlistGame(entry database.ExportGame) exportWishlistGame {
 }
 
 // newExportPlaythrough converts a playthrough for the export. Platform is nil for a playthrough without a platform.
-func newExportPlaythrough(row dbgen.ListPlaythroughsForUserIDRow) exportPlaythrough {
+func newExportPlaythrough(entry database.PlaythroughEntry) exportPlaythrough {
 	var platform *exportPlatform
-	if row.PlatformIgdbID != nil {
-		platform = &exportPlatform{IGDBID: *row.PlatformIgdbID, Name: derefOrZero(row.PlatformName)}
+	if entry.PlatformIgdbID != nil {
+		platform = &exportPlatform{IGDBID: *entry.PlatformIgdbID, Name: derefOrZero(entry.PlatformName)}
 	}
 
 	return exportPlaythrough{
-		Name:       row.Playthrough.Name,
+		Name:       entry.Playthrough.Name,
 		Platform:   platform,
-		Outcome:    row.Playthrough.Outcome,
-		StartedOn:  exportDate(row.Playthrough.StartedAt),
-		FinishedOn: exportDate(row.Playthrough.FinishedAt),
+		Outcome:    entry.Playthrough.Outcome,
+		StartedOn:  exportDate(entry.Playthrough.StartedAt),
+		FinishedOn: exportDate(entry.Playthrough.FinishedAt),
 	}
 }
 

@@ -17,6 +17,14 @@ var ErrPlaythroughNotFound = errors.New("playthrough not found")
 // or finished before started.
 var ErrInvalidPlaythroughDates = errors.New("invalid playthrough dates")
 
+// PlaythroughEntry is a playthrough with the platform it is played on. PlatformName and PlatformIgdbID are nil for a
+// playthrough without a platform.
+type PlaythroughEntry struct {
+	Playthrough    dbgen.Playthrough
+	PlatformName   *string
+	PlatformIgdbID *int64
+}
+
 // StartPlaythrough starts a playthrough of a library game, optionally named and on a platform. If the game has not
 // been started (see GameStatus.notStarted), its status becomes playing. Returns ErrUserGameNotFound if the game isn't
 // in the library, or ErrPlatformNotFound if the platform isn't in the catalog.

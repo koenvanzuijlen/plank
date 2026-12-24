@@ -42,7 +42,7 @@ func parseYear(value string) (int, bool) {
 
 // countCompleted returns the number of playthroughs that were completed in year: the outcome is completed and the
 // finish date is in year.
-func countCompleted(playthroughs []dbgen.ListPlaythroughsInPeriodRow, year int) int {
+func countCompleted(playthroughs []database.YearPlaythrough, year int) int {
 	count := 0
 	for _, p := range playthroughs {
 		if p.Playthrough.Outcome == string(database.PlaythroughOutcomeCompleted) &&
@@ -123,7 +123,7 @@ func completionChartItems(years []yearCount, year int) []columnChartItem {
 }
 
 // monthCounts returns the number of playthroughs completed in each month of year, January first.
-func monthCounts(rows []dbgen.ListPlaythroughsInPeriodRow, year int) [12]int {
+func monthCounts(rows []database.YearPlaythrough, year int) [12]int {
 	var counts [12]int
 	for _, row := range rows {
 		if row.Playthrough.Outcome == string(database.PlaythroughOutcomeCompleted) &&
@@ -227,7 +227,7 @@ type topRatedGame struct {
 // topRatedGames returns up to topRatedLimit rated games with a playthrough in rows, highest rating first. A game with
 // several playthroughs counts once. Games with the same rating are ordered by their latest finish date in year, latest
 // first, with games without one after them, then by title and IGDB ID. A game without a rating is left out.
-func topRatedGames(rows []dbgen.ListPlaythroughsInPeriodRow, year int) []topRatedGame {
+func topRatedGames(rows []database.YearPlaythrough, year int) []topRatedGame {
 	mapped := make(map[int64]*topRatedGame)
 
 	for _, row := range rows {
@@ -291,7 +291,7 @@ type finishTimes struct {
 // yearFinishTimes returns the time to finish of the playthroughs completed in year that have a start date. ok is false
 // when there are none. Among playthroughs with the same number of days, the one that finished first is the longest or
 // the shortest, then the one with the first label.
-func yearFinishTimes(rows []dbgen.ListPlaythroughsInPeriodRow, year int) (finishTimes, bool) {
+func yearFinishTimes(rows []database.YearPlaythrough, year int) (finishTimes, bool) {
 	var times []finishTime
 	sumDays := 0
 	for _, row := range rows {
@@ -344,7 +344,7 @@ func yearFinishTimes(rows []dbgen.ListPlaythroughsInPeriodRow, year int) (finish
 // today. A playthrough with only one date, or in progress with a start after today, is a diamond at its date. Each
 // tooltip has the label, the dates, the outcome with the number of days when both ends are known, and the platform.
 // today is a calendar date at midnight UTC.
-func timelineItems(rows []dbgen.ListPlaythroughsInPeriodRow, today time.Time) []timelineItem {
+func timelineItems(rows []database.YearPlaythrough, today time.Time) []timelineItem {
 	var items []timelineItem
 	for _, row := range rows {
 		pt := row.Playthrough
@@ -412,7 +412,7 @@ func timelineOutcomes(items []timelineItem) []database.PlaythroughOutcome {
 
 // outcomeCounts returns the number of playthroughs of year per outcome. A playthrough that finished after year counts as
 // in progress, because it was open on 31 December. The counts add up to the number of rows.
-func outcomeCounts(rows []dbgen.ListPlaythroughsInPeriodRow, year int) map[database.PlaythroughOutcome]int {
+func outcomeCounts(rows []database.YearPlaythrough, year int) map[database.PlaythroughOutcome]int {
 	counts := make(map[database.PlaythroughOutcome]int)
 	for _, row := range rows {
 		outcome := database.PlaythroughOutcome(row.Playthrough.Outcome)
@@ -467,7 +467,7 @@ func sortCategoryCounts(counts map[string]int) []categoryCount {
 
 // platformCounts returns the number of playthroughs per platform, sorted by sortCategoryCounts, and the number of
 // playthroughs without a platform.
-func platformCounts(rows []dbgen.ListPlaythroughsInPeriodRow) ([]categoryCount, int) {
+func platformCounts(rows []database.YearPlaythrough) ([]categoryCount, int) {
 	counts := make(map[string]int)
 	unknown := 0
 	for _, row := range rows {
@@ -483,7 +483,7 @@ func platformCounts(rows []dbgen.ListPlaythroughsInPeriodRow) ([]categoryCount, 
 // genreCounts returns the number of playthroughs per genre of their game, sorted by sortCategoryCounts, and the number
 // of playthroughs of games without a genre. A playthrough counts once for each genre of its game. genres holds the
 // genre names by internal game ID.
-func genreCounts(rows []dbgen.ListPlaythroughsInPeriodRow, genres map[int64][]string) ([]categoryCount, int) {
+func genreCounts(rows []database.YearPlaythrough, genres map[int64][]string) ([]categoryCount, int) {
 	counts := make(map[string]int)
 	unknown := 0
 	for _, row := range rows {

@@ -58,6 +58,12 @@ type PlatformRelease struct {
 	EarlyAccess bool
 }
 
+// GameRelease is the release of a game on the platform with the name PlatformName.
+type GameRelease struct {
+	PlatformName string
+	PlatformRelease
+}
+
 // SaveGame caches game in the catalog, in one transaction. The game is saved as fetched at fetchedAt. Its catalog data
 // replaces the stored data; the cached DLC list (dlcs_fetched_at) is kept.
 func (s *Store) SaveGame(

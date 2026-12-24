@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
+	"github.com/koenvanzuijlen/plank/internal/database"
 	"github.com/koenvanzuijlen/plank/internal/igdb"
 )
 
@@ -65,28 +65,28 @@ func releaseDateTime(releasedAt *time.Time, format *string) string {
 	}
 }
 
-// releaseGroups groups the release platforms of a game by release date, in the order of rows: one group per date
-// label, with early access releases in their own group. rows are sorted by date, with unknown dates last.
-func releaseGroups(rows []dbgen.ListPlatformReleasesForGameRow) []releaseGroup {
+// releaseGroups groups the release platforms of a game by release date, in the order of releases: one group per date
+// label, with early access releases in their own group. releases are sorted by date, with unknown dates last.
+func releaseGroups(releases []database.GameRelease) []releaseGroup {
 	groups := []releaseGroup{}
 	index := map[string]int{}
-	for _, row := range rows {
-		label := releaseDateLabel(row.ReleasedAt, row.ReleaseDateFormat)
+	for _, release := range releases {
+		label := releaseDateLabel(release.ReleasedAt, release.DateFormat)
 		key := label
-		if row.EarlyAccess {
+		if release.EarlyAccess {
 			key += "|early"
 		}
 
 		if i, ok := index[key]; ok {
-			groups[i].Platforms = append(groups[i].Platforms, row.Name)
+			groups[i].Platforms = append(groups[i].Platforms, release.PlatformName)
 			continue
 		}
 
 		groups = append(groups, releaseGroup{
 			Label:       label,
-			DateTime:    releaseDateTime(row.ReleasedAt, row.ReleaseDateFormat),
-			EarlyAccess: row.EarlyAccess,
-			Platforms:   []string{row.Name},
+			DateTime:    releaseDateTime(release.ReleasedAt, release.DateFormat),
+			EarlyAccess: release.EarlyAccess,
+			Platforms:   []string{release.PlatformName},
 		})
 		index[key] = len(groups) - 1
 

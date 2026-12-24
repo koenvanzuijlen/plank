@@ -13,7 +13,7 @@ import (
 // wishlist has no games before the filter, all genres in the catalog with the selected genre IGDB ID (0 for all
 // genres), the current and available sorts, and the order with the link that reverses it.
 type wishlistPage struct {
-	Games          []dbgen.ListWishlistedUserGamesRow
+	Games          []database.WishlistEntry
 	WishlistEmpty  bool
 	Genres         []dbgen.Genre
 	Genre          int64
@@ -79,7 +79,7 @@ func (server *Server) handleWishlist(w http.ResponseWriter, r *http.Request) {
 			server.renderServerError(w, r)
 			return
 		}
-		wishlistedGames = filterByGenre(wishlistedGames, func(g dbgen.ListWishlistedUserGamesRow) int64 {
+		wishlistedGames = filterByGenre(wishlistedGames, func(g database.WishlistEntry) int64 {
 			return g.Game.ID
 		}, gameIDs)
 	}

@@ -6,6 +6,30 @@ import (
 	"time"
 )
 
+func TestListWishlist(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	store := newTestStore(t)
+	added := time.Date(2026, 1, 2, 3, 4, 0, 0, time.UTC)
+	if err := store.AddToWishlist(ctx, 1, newCatalogGame(100, "Test Game"), added); err != nil {
+		t.Fatalf("AddToWishlist() failed: %v", err)
+	}
+
+	entries, err := store.ListWishlist(ctx, 1)
+	if err != nil {
+		t.Fatalf("ListWishlist() failed: %v", err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("len(ListWishlist()) = %d, want 1", len(entries))
+	}
+	if got := entries[0].Game.Title; got != "Test Game" {
+		t.Errorf("entries[0].Game.Title = %q, want %q", got, "Test Game")
+	}
+	if got := entries[0].AddedAt; !got.Equal(added) {
+		t.Errorf("entries[0].AddedAt = %v, want %v", got, added)
+	}
+}
+
 func TestAddToWishlist(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
