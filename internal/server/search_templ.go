@@ -142,7 +142,7 @@ func searchView(page searchPage) templ.Component {
 				}
 				for _, result := range page.Results {
 					game := result.Game
-					url := gameURL(int64(game.ID))
+					url := gameURL(game.ID)
 					cover := game.CoverURL()
 					next := page.ReturnURL + "#" + searchResultID(game.ID)
 					canAdd := result.CanAddToLibrary() || result.CanAddToWishlist() || len(page.GameLists) > 0
@@ -374,9 +374,9 @@ func searchView(page searchPage) templ.Component {
 									return templ_7745c5c3_Err
 								}
 								var templ_7745c5c3_Var18 string
-								templ_7745c5c3_Var18, templ_7745c5c3_Err = templruntime.NewAttributeExpression(strconv.Itoa(platform.ID)).Resolve(ctx)
+								templ_7745c5c3_Var18, templ_7745c5c3_Err = templruntime.NewAttributeExpression(strconv.FormatInt(platform.ID, 10)).Resolve(ctx)
 								if templ_7745c5c3_Err != nil {
-									return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/server/search.templ`, Line: 86, Col: 57}
+									return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/server/search.templ`, Line: 86, Col: 66}
 								}
 								_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var18)
 								if templ_7745c5c3_Err != nil {
@@ -389,7 +389,7 @@ func searchView(page searchPage) templ.Component {
 								var templ_7745c5c3_Var19 string
 								templ_7745c5c3_Var19, templ_7745c5c3_Err = templ.JoinStringErrs(platform.Name)
 								if templ_7745c5c3_Err != nil {
-									return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/server/search.templ`, Line: 86, Col: 75}
+									return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/server/search.templ`, Line: 86, Col: 84}
 								}
 								_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var19))
 								if templ_7745c5c3_Err != nil {

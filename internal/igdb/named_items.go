@@ -5,28 +5,34 @@ import (
 	"fmt"
 )
 
-// The endpoints of the IGDB lists that NamedItems fetches.
-const (
-	GenresEndpoint    = "/genres"
-	ThemesEndpoint    = "/themes"
-	GameModesEndpoint = "/game_modes"
-	PlatformsEndpoint = "/platforms"
-)
+// ItemLists holds the full IGDB lists of genres, themes, game modes and platforms.
+type ItemLists struct {
+	Genres    []NamedItem
+	Themes    []NamedItem
+	GameModes []NamedItem
+	Platforms []NamedItem
+}
 
-// NamedItems returns every item of the IGDB endpoint endpoint, such as GenresEndpoint, with its ID and name. It pages
-// through the items in pages of batchSize, sorted by ID. Returns an error if a request fails.
-func (c *Client) NamedItems(ctx context.Context, endpoint string) ([]NamedItem, error) {
-	var items []NamedItem
-	for offset := 0; ; offset += batchSize {
-		body := fmt.Sprintf("fields name; sort id asc; limit %d; offset %d;", batchSize, offset)
-		var page []NamedItem
-		if err := c.query(ctx, endpoint, body, &page); err != nil {
-			return nil, fmt.Errorf("query %s: %w", endpoint, err)
-		}
-		items = append(items, page...)
-		if len(page) < batchSize {
-			break
-		}
+// ItemLists fetches the full lists of genres, themes, game modes and platforms, one after another. Returns an error if
+// a request fails.
+func (c *Client) ItemLists(ctx context.Context) (ItemLists, error) {
+	var lists ItemLists
+	requests := []struct {
+		endpoint string
+		items    *[]NamedItem
+	}{
+		{endpoint: "/genres", items: &lists.Genres},
+		{endpoint: "/themes", items: &lists.Themes},
+		{endpoint: "/game_modes", items: &lists.GameModes},
+		{endpoint: "/platforms", items: &lists.Platforms},
 	}
-	return items, nil
+
+	for _, request := range requests {
+		items, err := queryAll[NamedItem](ctx, c, request.endpoint, "fields name;")
+		if err != nil {
+			return ItemLists{}, fmt.Errorf("query %s: %w", request.endpoint, err)
+		}
+		*request.items = items
+	}
+	return lists, nil
 }

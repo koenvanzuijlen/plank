@@ -16,7 +16,7 @@ import (
 func searchTestGames(n int) []igdb.Game {
 	games := make([]igdb.Game, n)
 	for i := range games {
-		games[i] = igdb.Game{ID: 1001 + i, Name: fmt.Sprintf("Game %d", i+1)}
+		games[i] = igdb.Game{ID: int64(1001 + i), Name: fmt.Sprintf("Game %d", i+1)}
 	}
 	return games
 }

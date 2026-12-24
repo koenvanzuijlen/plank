@@ -19,13 +19,13 @@ func gameURL(igdbID int64) string {
 
 // searchResultID returns the id of the search result of the game with igdbID, for example "result-1942". The add
 // forms of the result return to it.
-func searchResultID(igdbID int) string {
-	return "result-" + strconv.Itoa(igdbID)
+func searchResultID(igdbID int64) string {
+	return "result-" + strconv.FormatInt(igdbID, 10)
 }
 
 // searchPanelID returns the id of a popover of a search result: panel, a dash and the IGDB ID, for example
 // "library-1942".
-func searchPanelID(panel string, igdbID int) string {
+func searchPanelID(panel string, igdbID int64) string {
 	return fmt.Sprintf("%s-%d", panel, igdbID)
 }
 

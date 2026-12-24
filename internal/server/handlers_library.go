@@ -197,7 +197,7 @@ func (server *Server) handleAddToLibrary(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	game, err := server.igdbClient.GameByID(r.Context(), int(igdbID))
+	game, err := server.igdbClient.GameByID(r.Context(), igdbID)
 	if err != nil {
 		if errors.Is(err, igdb.ErrGameNotFound) {
 			server.renderError(w, r, http.StatusNotFound, "Game not found")
@@ -243,7 +243,7 @@ func (server *Server) handleAddToLibrary(w http.ResponseWriter, r *http.Request)
 			return
 		}
 
-		err := server.store.AddDLCToLibrary(r.Context(), currentUser(r).ID, int64(game.ParentGameID), int64(game.ID), now)
+		err := server.store.AddDLCToLibrary(r.Context(), currentUser(r).ID, game.ParentGameID, game.ID, now)
 		if err != nil {
 			if errors.Is(err, database.ErrUserGameNotFound) {
 				server.renderError(w, r, http.StatusNotFound, "Base game not in library")

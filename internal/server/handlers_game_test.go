@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -463,6 +464,9 @@ func TestHandleGameDLCs(t *testing.T) {
 	assertBodyNotContains(t, w, "couldn't be loaded")
 	if fake.dlcsCalls != 1 {
 		t.Errorf("dlcsCalls after first view = %d, want %d", fake.dlcsCalls, 1)
+	}
+	if want := []int64{1942}; !slices.Equal(fake.dlcsParentIDs, want) {
+		t.Errorf("DLCs() parent IDs = %v, want %v", fake.dlcsParentIDs, want)
 	}
 
 	w = getTestGamePage(t, server)

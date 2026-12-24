@@ -35,17 +35,14 @@ type fakeIGDB struct {
 	dlcs          []igdb.Game
 	dlcsErr       error
 	dlcsCalls     int
+	dlcsParentIDs []int64 // the parent IDs of the last DLCs call
 
-	games          []igdb.Game
-	gamesErr       error
-	gamesIDs       []int // the IDs of the last GamesByIDs call
-	dlcsOfGames    []igdb.Game
-	dlcsOfGamesErr error
-	dlcsOfGamesIDs []int // the parent IDs of the last DLCsOfGames call
+	games    []igdb.Game
+	gamesErr error
+	gamesIDs []int64 // the IDs of the last GamesByIDs call
 
-	namedItems          map[string][]igdb.NamedItem // by endpoint
-	namedItemsErr       error
-	namedItemsEndpoints []string // the endpoints of all NamedItems calls, in order
+	itemLists    igdb.ItemLists
+	itemListsErr error
 }
 
 // SearchGames returns the configured search results and error.
@@ -54,33 +51,27 @@ func (c *fakeIGDB) SearchGames(_ context.Context, _ string) ([]igdb.Game, error)
 }
 
 // GameByID counts the call and returns the configured game and error, whatever the ID.
-func (c *fakeIGDB) GameByID(_ context.Context, _ int) (igdb.Game, error) {
+func (c *fakeIGDB) GameByID(_ context.Context, _ int64) (igdb.Game, error) {
 	c.gameCalls++
 	return c.game, c.gameErr
 }
 
 // GamesByIDs records the IDs and returns the configured games and error, whatever the IDs.
-func (c *fakeIGDB) GamesByIDs(_ context.Context, ids []int) ([]igdb.Game, error) {
+func (c *fakeIGDB) GamesByIDs(_ context.Context, ids []int64) ([]igdb.Game, error) {
 	c.gamesIDs = ids
 	return c.games, c.gamesErr
 }
 
-// DLCs counts the call and returns the configured DLC and error, whatever the ID.
-func (c *fakeIGDB) DLCs(_ context.Context, _ int) ([]igdb.Game, error) {
+// DLCs counts the call, records the parent IDs, and returns the configured DLC and error, whatever the IDs.
+func (c *fakeIGDB) DLCs(_ context.Context, parentIDs []int64) ([]igdb.Game, error) {
 	c.dlcsCalls++
+	c.dlcsParentIDs = parentIDs
 	return c.dlcs, c.dlcsErr
 }
 
-// DLCsOfGames records the parent IDs and returns the configured DLC and error, whatever the IDs.
-func (c *fakeIGDB) DLCsOfGames(_ context.Context, parentIDs []int) ([]igdb.Game, error) {
-	c.dlcsOfGamesIDs = parentIDs
-	return c.dlcsOfGames, c.dlcsOfGamesErr
-}
-
-// NamedItems records the endpoint and returns the configured items of endpoint and error.
-func (c *fakeIGDB) NamedItems(_ context.Context, endpoint string) ([]igdb.NamedItem, error) {
-	c.namedItemsEndpoints = append(c.namedItemsEndpoints, endpoint)
-	return c.namedItems[endpoint], c.namedItemsErr
+// ItemLists returns the configured lists and error.
+func (c *fakeIGDB) ItemLists(_ context.Context) (igdb.ItemLists, error) {
+	return c.itemLists, c.itemListsErr
 }
 
 // loadIGDBGames loads a list of IGDB games from a fixture located in the testdata directory.

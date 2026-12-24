@@ -67,7 +67,7 @@ func TestHandleHomeSampleSize(t *testing.T) {
 	game := loadIGDBGames(t, "games_search.json")[1]
 	fake := &fakeIGDB{}
 	server.igdbClient = fake
-	for i := 1; i <= 15; i++ {
+	for i := int64(1); i <= 15; i++ {
 		game.ID = i
 		fake.game = game
 		w := postForm(t, server, fmt.Sprintf("/games/%d/library", i), "platform_id=")

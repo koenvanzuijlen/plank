@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -16,6 +17,9 @@ import (
 
 // maxAttempts is the number of times query sends a request that IGDB rejects with 429 Too Many Requests.
 const maxAttempts = 3
+
+// requestTimeout is the longest time that query may take: the token, all attempts and the waits between them.
+const requestTimeout = 10 * time.Second
 
 // errRateLimited is returned by queryOnce when IGDB responds with 429 Too Many Requests (more than 4 requests per
 // second).
@@ -37,9 +41,7 @@ type Client struct {
 // New creates a new IGDB API client with the provided Twitch client ID and client secret.
 func New(clientID, clientSecret string) *Client {
 	return &Client{
-		httpClient: &http.Client{
-			Timeout: 10 * time.Second,
-		},
+		httpClient:   &http.Client{},
 		clientID:     clientID,
 		clientSecret: clientSecret,
 		baseURL:      "https://api.igdb.com/v4",
@@ -103,8 +105,9 @@ func (c *Client) accessToken(ctx context.Context) (string, error) {
 // query dispatches a request to the specified IGDB API endpoint with the given request body and decodes the response
 // into the provided output parameter. A request that IGDB rejects with 429 is sent again, up to maxAttempts times in
 // total, after a wait of retryDelay that doubles each time. The wait stops when ctx ends; ctx.Err() is returned then.
+// The whole call takes at most requestTimeout.
 func (c *Client) query(ctx context.Context, endpoint, body string, out any) error {
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
 
 	token, err := c.accessToken(ctx)
@@ -130,6 +133,36 @@ func (c *Client) query(ctx context.Context, endpoint, body string, out any) erro
 		}
 	}
 	return fmt.Errorf("rate limited after %d attempts: %w", maxAttempts, err)
+}
+
+// batchSize is the most IDs in one request, and the most records that IGDB returns for one request.
+const batchSize = 500
+
+// queryAll returns all records of endpoint that match body, sorted by ID. body has the fields and the filter, without
+// a sort, a limit or an offset. It asks for pages of batchSize records until a page is not full. Returns an error if
+// a request fails.
+func queryAll[T any](ctx context.Context, c *Client, endpoint, body string) ([]T, error) {
+	var records []T
+	for offset := 0; ; offset += batchSize {
+		request := fmt.Sprintf("%s sort id asc; limit %d; offset %d;", body, batchSize, offset)
+		var page []T
+		if err := c.query(ctx, endpoint, request, &page); err != nil {
+			return nil, err
+		}
+		records = append(records, page...)
+		if len(page) < batchSize {
+			return records, nil
+		}
+	}
+}
+
+// idList returns ids as a comma-separated list for a filter in an IGDB query, for example "1942,13166".
+func idList[T ~int | ~int64](ids []T) string {
+	strIDs := make([]string, len(ids))
+	for i, id := range ids {
+		strIDs[i] = strconv.FormatInt(int64(id), 10)
+	}
+	return strings.Join(strIDs, ",")
 }
 
 // queryOnce sends one request to the given IGDB API endpoint with token and body, and decodes the response into out.

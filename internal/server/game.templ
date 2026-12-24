@@ -131,7 +131,7 @@ templ gameLibraryState(page gamePage) {
 					Owned on
 					<select class="input" name="platform_id">
 						for _, platform := range page.Details.Platforms {
-							<option value={ strconv.Itoa(int(platform.IgdbID)) }>{ platform.Name }</option>
+							<option value={ strconv.FormatInt(platform.IgdbID, 10) }>{ platform.Name }</option>
 						}
 						<option value="">Not owned</option>
 					</select>
@@ -186,7 +186,7 @@ templ gameCopies(page gamePage) {
 												<li>
 													<form
 														method="post"
-														action={ gameURL(page.Details.Game.IgdbID) + "/copies/" + strconv.Itoa(int(platform.IgdbID)) + "/dlcs/" + strconv.Itoa(int(dlc.Game.IgdbID)) }
+														action={ gameURL(page.Details.Game.IgdbID) + "/copies/" + strconv.FormatInt(platform.IgdbID, 10) + "/dlcs/" + strconv.FormatInt(dlc.Game.IgdbID, 10) }
 													>
 														<button type="submit" name="owned" value={ !dlc.Owned } aria-pressed={ dlc.Owned } class="game-copy__toggle">
 															if dlc.Owned {
@@ -206,7 +206,7 @@ templ gameCopies(page gamePage) {
 									}
 									<details class="confirm game-copy__remove">
 										<summary class="action-link confirm__toggle">Remove copy</summary>
-										<form class="confirm__form" method="post" action={ url + "/copies/" + strconv.Itoa(int(platform.IgdbID)) + "/remove" }>
+										<form class="confirm__form" method="post" action={ url + "/copies/" + strconv.FormatInt(platform.IgdbID, 10) + "/remove" }>
 											<p>This also removes the DLC you marked as owned on this copy.</p>
 											<button class="button button--danger" type="submit">Really remove</button>
 										</form>
@@ -242,7 +242,7 @@ templ gameCopies(page gamePage) {
 						Owned on
 						<select class="input" name="platform_id">
 							for _, platform := range page.CopyPlatformOptions {
-								<option value={ strconv.Itoa(int(platform.IgdbID)) }>{ platform.Name }</option>
+								<option value={ strconv.FormatInt(platform.IgdbID, 10) }>{ platform.Name }</option>
 							}
 						</select>
 					</label>
@@ -335,7 +335,7 @@ templ gamePlaythroughs(page gamePage) {
 				<select class="input" name="platform">
 					<option value="">No platform</option>
 					for _, platform := range page.Details.OwnedPlatforms {
-						<option value={ strconv.Itoa(int(platform.IgdbID)) }>{ platform.Name }</option>
+						<option value={ strconv.FormatInt(platform.IgdbID, 10) }>{ platform.Name }</option>
 					}
 				</select>
 			</label>

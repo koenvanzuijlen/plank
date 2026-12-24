@@ -12,11 +12,11 @@ import (
 
 // newCatalogItemsIGDB returns a fake IGDB client with two genres, one theme, one game mode and one platform.
 func newCatalogItemsIGDB() *fakeIGDB {
-	return &fakeIGDB{namedItems: map[string][]igdb.NamedItem{
-		igdb.GenresEndpoint:    {{ID: 12, Name: "Role-playing (RPG)"}, {ID: 31, Name: "Adventure"}},
-		igdb.ThemesEndpoint:    {{ID: 1, Name: "Action"}},
-		igdb.GameModesEndpoint: {{ID: 1, Name: "Single player"}},
-		igdb.PlatformsEndpoint: {{ID: 6, Name: "PC (Microsoft Windows)"}},
+	return &fakeIGDB{itemLists: igdb.ItemLists{
+		Genres:    []igdb.NamedItem{{ID: 12, Name: "Role-playing (RPG)"}, {ID: 31, Name: "Adventure"}},
+		Themes:    []igdb.NamedItem{{ID: 1, Name: "Action"}},
+		GameModes: []igdb.NamedItem{{ID: 1, Name: "Single player"}},
+		Platforms: []igdb.NamedItem{{ID: 6, Name: "PC (Microsoft Windows)"}},
 	}}
 }
 
@@ -33,18 +33,13 @@ func listGenres(t *testing.T, server *Server) []dbgen.Genre {
 func TestRefreshCatalogItems(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
-	fake := newCatalogItemsIGDB()
-	server.igdbClient = fake
+	server.igdbClient = newCatalogItemsIGDB()
 	server.now = func() time.Time { return refreshTime }
 
 	if err := server.RefreshCatalogItems(t.Context()); err != nil {
 		t.Fatalf("RefreshCatalogItems() failed: %v", err)
 	}
 
-	wantEndpoints := []string{"/genres", "/themes", "/game_modes", "/platforms"}
-	if !slices.Equal(fake.namedItemsEndpoints, wantEndpoints) {
-		t.Errorf("RefreshCatalogItems() endpoints = %v, want %v", fake.namedItemsEndpoints, wantEndpoints)
-	}
 	genres := listGenres(t, server)
 	var names []string
 	for _, genre := range genres {
@@ -118,7 +113,7 @@ func TestRefreshCatalogItemsErrors(t *testing.T) {
 		{
 			name: "IGDB fails",
 			setup: func(_ *testing.T, _ *Server, fake *fakeIGDB) {
-				fake.namedItemsErr = errors.New("down")
+				fake.itemListsErr = errors.New("down")
 			},
 			checkNoGenres: true,
 		},

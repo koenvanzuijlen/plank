@@ -94,7 +94,7 @@ func (server *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		pageGames := pageItems(games, query.Page, searchPageSize)
 		igdbIDs := make([]int64, 0, len(pageGames))
 		for _, game := range pageGames {
-			igdbIDs = append(igdbIDs, int64(game.ID))
+			igdbIDs = append(igdbIDs, game.ID)
 		}
 		states, err := server.store.ListUserGameStates(r.Context(), currentUser(r).ID, igdbIDs)
 		if err != nil {

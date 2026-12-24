@@ -1,5 +1,444 @@
 [
   {
+    "id": 12503,
+    "cover": {
+      "id": 84518,
+      "url": "//images.igdb.com/igdb/image/upload/t_thumb/co1t7q.jpg"
+    },
+    "first_release_date": 1444608000,
+    "franchises": [
+      {
+        "id": 452,
+        "name": "The Witcher"
+      }
+    ],
+    "game_modes": [
+      {
+        "id": 1,
+        "name": "Single player"
+      }
+    ],
+    "genres": [
+      {
+        "id": 12,
+        "name": "Role-playing (RPG)"
+      },
+      {
+        "id": 31,
+        "name": "Adventure"
+      }
+    ],
+    "involved_companies": [
+      {
+        "id": 26898,
+        "company": {
+          "id": 908,
+          "name": "CD Projekt RED"
+        },
+        "developer": true,
+        "publisher": true
+      }
+    ],
+    "name": "The Witcher 3: Wild Hunt - Hearts of Stone",
+    "parent_game": 1942,
+    "platforms": [
+      {
+        "id": 169,
+        "name": "Xbox Series X|S"
+      },
+      {
+        "id": 48,
+        "name": "PlayStation 4"
+      },
+      {
+        "id": 6,
+        "name": "PC (Microsoft Windows)"
+      },
+      {
+        "id": 167,
+        "name": "PlayStation 5"
+      },
+      {
+        "id": 49,
+        "name": "Xbox One"
+      },
+      {
+        "id": 130,
+        "name": "Nintendo Switch"
+      }
+    ],
+    "release_dates": [
+      {
+        "id": 253826,
+        "date": 1444608000,
+        "platform": 6,
+        "date_format": {
+          "id": 0,
+          "format": "YYYYMMDD"
+        }
+      },
+      {
+        "id": 409024,
+        "date": 1444608000,
+        "platform": 6,
+        "date_format": {
+          "id": 0,
+          "format": "YYYYMMDD"
+        }
+      },
+      {
+        "id": 451680,
+        "date": 1611792000,
+        "platform": 130,
+        "date_format": {
+          "id": 0,
+          "format": "YYYYMMDD"
+        }
+      },
+      {
+        "id": 432095,
+        "date": 1670976000,
+        "platform": 167,
+        "date_format": {
+          "id": 0,
+          "format": "YYYYMMDD"
+        }
+      },
+      {
+        "id": 38586,
+        "date": 1444694400,
+        "platform": 49,
+        "date_format": {
+          "id": 0,
+          "format": "YYYYMMDD"
+        }
+      },
+      {
+        "id": 38587,
+        "date": 1444694400,
+        "platform": 48,
+        "date_format": {
+          "id": 0,
+          "format": "YYYYMMDD"
+        }
+      },
+      {
+        "id": 432096,
+        "date": 1670976000,
+        "platform": 169,
+        "date_format": {
+          "id": 0,
+          "format": "YYYYMMDD"
+        }
+      }
+    ],
+    "summary": "The Witcher 3: Wild Hunt – Hearts of Stone is the first major expansion for The Witcher 3: Wild Hunt, released in October 2015. It adds a new storyline set in the existing game world, where Geralt is hired to deal with Olgierd von Everec, a nobleman with a mysterious and cursed past.\n\nThe expansion introduces new characters, quests, enemies, and the Runewords system, which enhances gear with powerful effects. It emphasises narrative depth and moral choices, consistent with the tone of the main game.",
+    "themes": [
+      {
+        "id": 1,
+        "name": "Action"
+      },
+      {
+        "id": 17,
+        "name": "Fantasy"
+      },
+      {
+        "id": 38,
+        "name": "Open world"
+      }
+    ],
+    "total_rating_count": 565,
+    "collections": [
+      {
+        "id": 62,
+        "name": "The Witcher"
+      }
+    ],
+    "game_type": 2
+  },
+  {
+    "id": 13166,
+    "cover": {
+      "id": 121128,
+      "url": "//images.igdb.com/igdb/image/upload/t_thumb/co2lgo.jpg"
+    },
+    "first_release_date": 1464566400,
+    "franchises": [
+      {
+        "id": 452,
+        "name": "The Witcher"
+      }
+    ],
+    "game_modes": [
+      {
+        "id": 1,
+        "name": "Single player"
+      }
+    ],
+    "genres": [
+      {
+        "id": 12,
+        "name": "Role-playing (RPG)"
+      },
+      {
+        "id": 31,
+        "name": "Adventure"
+      }
+    ],
+    "involved_companies": [
+      {
+        "id": 26862,
+        "company": {
+          "id": 908,
+          "name": "CD Projekt RED"
+        },
+        "developer": true,
+        "publisher": false
+      },
+      {
+        "id": 381490,
+        "company": {
+          "id": 4291,
+          "name": "CD Projekt"
+        },
+        "developer": false,
+        "publisher": true
+      }
+    ],
+    "name": "The Witcher 3: Wild Hunt - Blood and Wine",
+    "parent_game": 1942,
+    "platforms": [
+      {
+        "id": 169,
+        "name": "Xbox Series X|S"
+      },
+      {
+        "id": 48,
+        "name": "PlayStation 4"
+      },
+      {
+        "id": 6,
+        "name": "PC (Microsoft Windows)"
+      },
+      {
+        "id": 167,
+        "name": "PlayStation 5"
+      },
+      {
+        "id": 49,
+        "name": "Xbox One"
+      },
+      {
+        "id": 130,
+        "name": "Nintendo Switch"
+      }
+    ],
+    "release_dates": [
+      {
+        "id": 432098,
+        "date": 1670976000,
+        "platform": 169,
+        "date_format": {
+          "id": 0,
+          "format": "YYYYMMDD"
+        }
+      },
+      {
+        "id": 432097,
+        "date": 1670976000,
+        "platform": 167,
+        "date_format": {
+          "id": 0,
+          "format": "YYYYMMDD"
+        }
+      },
+      {
+        "id": 900499,
+        "date": 1611792000,
+        "platform": 130,
+        "status": {
+          "id": 6,
+          "name": "Full Release"
+        },
+        "date_format": {
+          "id": 0,
+          "format": "YYYYMMDD"
+        }
+      },
+      {
+        "id": 900500,
+        "date": 1464566400,
+        "platform": 6,
+        "status": {
+          "id": 6,
+          "name": "Full Release"
+        },
+        "date_format": {
+          "id": 0,
+          "format": "YYYYMMDD"
+        }
+      },
+      {
+        "id": 900501,
+        "date": 1464652800,
+        "platform": 48,
+        "status": {
+          "id": 6,
+          "name": "Full Release"
+        },
+        "date_format": {
+          "id": 0,
+          "format": "YYYYMMDD"
+        }
+      },
+      {
+        "id": 900502,
+        "date": 1464652800,
+        "platform": 49,
+        "status": {
+          "id": 6,
+          "name": "Full Release"
+        },
+        "date_format": {
+          "id": 0,
+          "format": "YYYYMMDD"
+        }
+      }
+    ],
+    "summary": "Blood and Wine is the second major expansion to The Witcher 3: Wild Hunt.\n\nThe players will accompany Geralt of Rivia to the region of Toussaint, one of the few places in the Witcher universe which has remained largely untouched by the war. The calm, laid-back atmosphere holds a dark and bloody secret that only the White Wolf can uncover; the expansion features new items for players to collect on their adventure and introduces previously unknown characters.",
+    "themes": [
+      {
+        "id": 1,
+        "name": "Action"
+      },
+      {
+        "id": 17,
+        "name": "Fantasy"
+      },
+      {
+        "id": 38,
+        "name": "Open world"
+      }
+    ],
+    "total_rating_count": 493,
+    "collections": [
+      {
+        "id": 62,
+        "name": "The Witcher"
+      }
+    ],
+    "game_type": 2
+  },
+  {
+    "id": 157580,
+    "cover": {
+      "id": 262953,
+      "url": "//images.igdb.com/igdb/image/upload/t_thumb/co5mw9.jpg"
+    },
+    "first_release_date": 1435017600,
+    "franchises": [
+      {
+        "id": 452,
+        "name": "The Witcher"
+      }
+    ],
+    "game_modes": [
+      {
+        "id": 1,
+        "name": "Single player"
+      }
+    ],
+    "genres": [
+      {
+        "id": 12,
+        "name": "Role-playing (RPG)"
+      },
+      {
+        "id": 31,
+        "name": "Adventure"
+      }
+    ],
+    "involved_companies": [
+      {
+        "id": 194405,
+        "company": {
+          "id": 908,
+          "name": "CD Projekt RED"
+        },
+        "developer": true,
+        "publisher": false
+      }
+    ],
+    "name": "The Witcher 3: Wild Hunt - New Quest \u0027Contract: Skellige\u0027s Most Wanted\u0027",
+    "parent_game": 1942,
+    "platforms": [
+      {
+        "id": 48,
+        "name": "PlayStation 4"
+      },
+      {
+        "id": 6,
+        "name": "PC (Microsoft Windows)"
+      },
+      {
+        "id": 49,
+        "name": "Xbox One"
+      }
+    ],
+    "release_dates": [
+      {
+        "id": 426542,
+        "date": 1435017600,
+        "platform": 48,
+        "date_format": {
+          "id": 0,
+          "format": "YYYYMMDD"
+        }
+      },
+      {
+        "id": 312722,
+        "date": 1435104000,
+        "platform": 6,
+        "date_format": {
+          "id": 0,
+          "format": "YYYYMMDD"
+        }
+      },
+      {
+        "id": 426543,
+        "date": 1435017600,
+        "platform": 49,
+        "date_format": {
+          "id": 0,
+          "format": "YYYYMMDD"
+        }
+      }
+    ],
+    "summary": "The Witcher 3: Wild Hunt – New Quest \u0027Contract: Skellige\u0027s Most Wanted\u0027 is a free DLC quest released in June 2015. It adds a new Witcher contract set on the Skellige Isles, where Geralt is hired to track down a dangerous creature responsible for attacking travelers.",
+    "themes": [
+      {
+        "id": 1,
+        "name": "Action"
+      },
+      {
+        "id": 17,
+        "name": "Fantasy"
+      },
+      {
+        "id": 38,
+        "name": "Open world"
+      }
+    ],
+    "total_rating_count": 7,
+    "collections": [
+      {
+        "id": 62,
+        "name": "The Witcher"
+      }
+    ],
+    "game_type": 1
+  },
+  {
     "id": 170449,
     "cover": {
       "id": 265414,
@@ -218,115 +657,6 @@
     "game_type": 1
   },
   {
-    "id": 226413,
-    "cover": {
-      "id": 270594,
-      "url": "//images.igdb.com/igdb/image/upload/t_thumb/co5ssi.jpg"
-    },
-    "first_release_date": 1434412800,
-    "franchises": [
-      {
-        "id": 452,
-        "name": "The Witcher"
-      }
-    ],
-    "game_modes": [
-      {
-        "id": 1,
-        "name": "Single player"
-      }
-    ],
-    "genres": [
-      {
-        "id": 12,
-        "name": "Role-playing (RPG)"
-      },
-      {
-        "id": 31,
-        "name": "Adventure"
-      }
-    ],
-    "involved_companies": [
-      {
-        "id": 194409,
-        "company": {
-          "id": 908,
-          "name": "CD Projekt RED"
-        },
-        "developer": true,
-        "publisher": false
-      }
-    ],
-    "name": "The Witcher 3: Wild Hunt - New Quest: Scavenger Hunt: Wolf School Gear",
-    "parent_game": 1942,
-    "platforms": [
-      {
-        "id": 48,
-        "name": "PlayStation 4"
-      },
-      {
-        "id": 6,
-        "name": "PC (Microsoft Windows)"
-      },
-      {
-        "id": 49,
-        "name": "Xbox One"
-      }
-    ],
-    "release_dates": [
-      {
-        "id": 426550,
-        "date": 1434412800,
-        "platform": 48,
-        "date_format": {
-          "id": 0,
-          "format": "YYYYMMDD"
-        }
-      },
-      {
-        "id": 426551,
-        "date": 1434412800,
-        "platform": 49,
-        "date_format": {
-          "id": 0,
-          "format": "YYYYMMDD"
-        }
-      },
-      {
-        "id": 426552,
-        "date": 1434499200,
-        "platform": 6,
-        "date_format": {
-          "id": 0,
-          "format": "YYYYMMDD"
-        }
-      }
-    ],
-    "summary": "Adventure awaits! Embark on an epic treasure hunt and get your hands on a long-lost elite set of Wolf School witcher gear!",
-    "themes": [
-      {
-        "id": 1,
-        "name": "Action"
-      },
-      {
-        "id": 17,
-        "name": "Fantasy"
-      },
-      {
-        "id": 38,
-        "name": "Open world"
-      }
-    ],
-    "total_rating_count": 5,
-    "collections": [
-      {
-        "id": 62,
-        "name": "The Witcher"
-      }
-    ],
-    "game_type": 1
-  },
-  {
     "id": 170451,
     "cover": {
       "id": 262955,
@@ -436,12 +766,12 @@
     "game_type": 1
   },
   {
-    "id": 157580,
+    "id": 226413,
     "cover": {
-      "id": 262953,
-      "url": "//images.igdb.com/igdb/image/upload/t_thumb/co5mw9.jpg"
+      "id": 653264,
+      "url": "//images.igdb.com/igdb/image/upload/t_thumb/coe028.jpg"
     },
-    "first_release_date": 1435017600,
+    "first_release_date": 1434412800,
     "franchises": [
       {
         "id": 452,
@@ -466,7 +796,7 @@
     ],
     "involved_companies": [
       {
-        "id": 194405,
+        "id": 194409,
         "company": {
           "id": 908,
           "name": "CD Projekt RED"
@@ -475,7 +805,7 @@
         "publisher": false
       }
     ],
-    "name": "The Witcher 3: Wild Hunt - New Quest \u0027Contract: Skellige\u0027s Most Wanted\u0027",
+    "name": "The Witcher 3: Wild Hunt - New Quest: Scavenger Hunt: Wolf School Gear",
     "parent_game": 1942,
     "platforms": [
       {
@@ -493,8 +823,8 @@
     ],
     "release_dates": [
       {
-        "id": 426542,
-        "date": 1435017600,
+        "id": 426550,
+        "date": 1434412800,
         "platform": 48,
         "date_format": {
           "id": 0,
@@ -502,25 +832,25 @@
         }
       },
       {
-        "id": 312722,
-        "date": 1435104000,
-        "platform": 6,
+        "id": 426551,
+        "date": 1434412800,
+        "platform": 49,
         "date_format": {
           "id": 0,
           "format": "YYYYMMDD"
         }
       },
       {
-        "id": 426543,
-        "date": 1435017600,
-        "platform": 49,
+        "id": 426552,
+        "date": 1434499200,
+        "platform": 6,
         "date_format": {
           "id": 0,
           "format": "YYYYMMDD"
         }
       }
     ],
-    "summary": "The Witcher 3: Wild Hunt – New Quest \u0027Contract: Skellige\u0027s Most Wanted\u0027 is a free DLC quest released in June 2015. It adds a new Witcher contract set on the Skellige Isles, where Geralt is hired to track down a dangerous creature responsible for attacking travelers.",
+    "summary": "Adventure awaits! Embark on an epic treasure hunt and get your hands on a long-lost elite set of Wolf School witcher gear!",
     "themes": [
       {
         "id": 1,
@@ -535,7 +865,7 @@
         "name": "Open world"
       }
     ],
-    "total_rating_count": 7,
+    "total_rating_count": 5,
     "collections": [
       {
         "id": 62,
@@ -543,336 +873,6 @@
       }
     ],
     "game_type": 1
-  },
-  {
-    "id": 13166,
-    "cover": {
-      "id": 121128,
-      "url": "//images.igdb.com/igdb/image/upload/t_thumb/co2lgo.jpg"
-    },
-    "first_release_date": 1464566400,
-    "franchises": [
-      {
-        "id": 452,
-        "name": "The Witcher"
-      }
-    ],
-    "game_modes": [
-      {
-        "id": 1,
-        "name": "Single player"
-      }
-    ],
-    "genres": [
-      {
-        "id": 12,
-        "name": "Role-playing (RPG)"
-      },
-      {
-        "id": 31,
-        "name": "Adventure"
-      }
-    ],
-    "involved_companies": [
-      {
-        "id": 26862,
-        "company": {
-          "id": 908,
-          "name": "CD Projekt RED"
-        },
-        "developer": true,
-        "publisher": false
-      },
-      {
-        "id": 381490,
-        "company": {
-          "id": 4291,
-          "name": "CD Projekt"
-        },
-        "developer": false,
-        "publisher": true
-      }
-    ],
-    "name": "The Witcher 3: Wild Hunt - Blood and Wine",
-    "parent_game": 1942,
-    "platforms": [
-      {
-        "id": 169,
-        "name": "Xbox Series X|S"
-      },
-      {
-        "id": 48,
-        "name": "PlayStation 4"
-      },
-      {
-        "id": 6,
-        "name": "PC (Microsoft Windows)"
-      },
-      {
-        "id": 167,
-        "name": "PlayStation 5"
-      },
-      {
-        "id": 49,
-        "name": "Xbox One"
-      },
-      {
-        "id": 130,
-        "name": "Nintendo Switch"
-      }
-    ],
-    "release_dates": [
-      {
-        "id": 432098,
-        "date": 1670976000,
-        "platform": 169,
-        "date_format": {
-          "id": 0,
-          "format": "YYYYMMDD"
-        }
-      },
-      {
-        "id": 432097,
-        "date": 1670976000,
-        "platform": 167,
-        "date_format": {
-          "id": 0,
-          "format": "YYYYMMDD"
-        }
-      },
-      {
-        "id": 900499,
-        "date": 1611792000,
-        "platform": 130,
-        "status": {
-          "id": 6,
-          "name": "Full Release"
-        },
-        "date_format": {
-          "id": 0,
-          "format": "YYYYMMDD"
-        }
-      },
-      {
-        "id": 900500,
-        "date": 1464566400,
-        "platform": 6,
-        "status": {
-          "id": 6,
-          "name": "Full Release"
-        },
-        "date_format": {
-          "id": 0,
-          "format": "YYYYMMDD"
-        }
-      },
-      {
-        "id": 900501,
-        "date": 1464652800,
-        "platform": 48,
-        "status": {
-          "id": 6,
-          "name": "Full Release"
-        },
-        "date_format": {
-          "id": 0,
-          "format": "YYYYMMDD"
-        }
-      },
-      {
-        "id": 900502,
-        "date": 1464652800,
-        "platform": 49,
-        "status": {
-          "id": 6,
-          "name": "Full Release"
-        },
-        "date_format": {
-          "id": 0,
-          "format": "YYYYMMDD"
-        }
-      }
-    ],
-    "summary": "Blood and Wine is the second major expansion to The Witcher 3: Wild Hunt.\n\nThe players will accompany Geralt of Rivia to the region of Toussaint, one of the few places in the Witcher universe which has remained largely untouched by the war. The calm, laid-back atmosphere holds a dark and bloody secret that only the White Wolf can uncover; the expansion features new items for players to collect on their adventure and introduces previously unknown characters.",
-    "themes": [
-      {
-        "id": 1,
-        "name": "Action"
-      },
-      {
-        "id": 17,
-        "name": "Fantasy"
-      },
-      {
-        "id": 38,
-        "name": "Open world"
-      }
-    ],
-    "total_rating_count": 491,
-    "collections": [
-      {
-        "id": 62,
-        "name": "The Witcher"
-      }
-    ],
-    "game_type": 2
-  },
-  {
-    "id": 12503,
-    "cover": {
-      "id": 84518,
-      "url": "//images.igdb.com/igdb/image/upload/t_thumb/co1t7q.jpg"
-    },
-    "first_release_date": 1444608000,
-    "franchises": [
-      {
-        "id": 452,
-        "name": "The Witcher"
-      }
-    ],
-    "game_modes": [
-      {
-        "id": 1,
-        "name": "Single player"
-      }
-    ],
-    "genres": [
-      {
-        "id": 12,
-        "name": "Role-playing (RPG)"
-      },
-      {
-        "id": 31,
-        "name": "Adventure"
-      }
-    ],
-    "involved_companies": [
-      {
-        "id": 26898,
-        "company": {
-          "id": 908,
-          "name": "CD Projekt RED"
-        },
-        "developer": true,
-        "publisher": true
-      }
-    ],
-    "name": "The Witcher 3: Wild Hunt - Hearts of Stone",
-    "parent_game": 1942,
-    "platforms": [
-      {
-        "id": 169,
-        "name": "Xbox Series X|S"
-      },
-      {
-        "id": 48,
-        "name": "PlayStation 4"
-      },
-      {
-        "id": 6,
-        "name": "PC (Microsoft Windows)"
-      },
-      {
-        "id": 167,
-        "name": "PlayStation 5"
-      },
-      {
-        "id": 49,
-        "name": "Xbox One"
-      },
-      {
-        "id": 130,
-        "name": "Nintendo Switch"
-      }
-    ],
-    "release_dates": [
-      {
-        "id": 253826,
-        "date": 1444608000,
-        "platform": 6,
-        "date_format": {
-          "id": 0,
-          "format": "YYYYMMDD"
-        }
-      },
-      {
-        "id": 409024,
-        "date": 1444608000,
-        "platform": 6,
-        "date_format": {
-          "id": 0,
-          "format": "YYYYMMDD"
-        }
-      },
-      {
-        "id": 451680,
-        "date": 1611792000,
-        "platform": 130,
-        "date_format": {
-          "id": 0,
-          "format": "YYYYMMDD"
-        }
-      },
-      {
-        "id": 432095,
-        "date": 1670976000,
-        "platform": 167,
-        "date_format": {
-          "id": 0,
-          "format": "YYYYMMDD"
-        }
-      },
-      {
-        "id": 38586,
-        "date": 1444694400,
-        "platform": 49,
-        "date_format": {
-          "id": 0,
-          "format": "YYYYMMDD"
-        }
-      },
-      {
-        "id": 38587,
-        "date": 1444694400,
-        "platform": 48,
-        "date_format": {
-          "id": 0,
-          "format": "YYYYMMDD"
-        }
-      },
-      {
-        "id": 432096,
-        "date": 1670976000,
-        "platform": 169,
-        "date_format": {
-          "id": 0,
-          "format": "YYYYMMDD"
-        }
-      }
-    ],
-    "summary": "The Witcher 3: Wild Hunt – Hearts of Stone is the first major expansion for The Witcher 3: Wild Hunt, released in October 2015. It adds a new storyline set in the existing game world, where Geralt is hired to deal with Olgierd von Everec, a nobleman with a mysterious and cursed past.\n\nThe expansion introduces new characters, quests, enemies, and the Runewords system, which enhances gear with powerful effects. It emphasises narrative depth and moral choices, consistent with the tone of the main game.",
-    "themes": [
-      {
-        "id": 1,
-        "name": "Action"
-      },
-      {
-        "id": 17,
-        "name": "Fantasy"
-      },
-      {
-        "id": 38,
-        "name": "Open world"
-      }
-    ],
-    "total_rating_count": 564,
-    "collections": [
-      {
-        "id": 62,
-        "name": "The Witcher"
-      }
-    ],
-    "game_type": 2
   },
   {
     "id": 403150,
