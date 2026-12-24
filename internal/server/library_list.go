@@ -210,8 +210,7 @@ func filterLibrary(entries []database.LibraryEntry, statuses []database.GameStat
 		return entries
 	}
 	entries = slices.DeleteFunc(entries, func(e database.LibraryEntry) bool {
-		return e.UserGame.Status == nil ||
-			!slices.Contains(statuses, database.GameStatus(*e.UserGame.Status))
+		return !slices.Contains(statuses, e.Status)
 	})
 	return entries
 }
@@ -231,7 +230,7 @@ func sortLibrary(entries []database.LibraryEntry, sort librarySort, order sortOr
 		}
 	case librarySortAdded:
 		primarySort = func(a, b database.LibraryEntry) int {
-			return order.Apply(a.UserGame.AddedAt.Compare(b.UserGame.AddedAt))
+			return order.Apply(a.AddedAt.Compare(b.AddedAt))
 		}
 	default:
 		primarySort = func(a, b database.LibraryEntry) int {

@@ -199,8 +199,8 @@ func libraryCard(entry database.LibraryEntry) templ.Component {
 		ctx = templ.ClearChildren(ctx)
 		templ_7745c5c3_Err = gameCard(
 			entry.Game,
-			database.GameStatus(derefOrZero(entry.UserGame.Status)),
-			derefOrZero(entry.UserGame.Rating),
+			entry.Status,
+			entry.Rating,
 		).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -245,7 +245,7 @@ func librarySelectCard(entry database.LibraryEntry) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = gameCardContent(entry.Game, database.GameStatus(derefOrZero(entry.UserGame.Status)), 0).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = gameCardContent(entry.Game, entry.Status, 0).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

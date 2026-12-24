@@ -216,10 +216,13 @@ func (s *Store) GetGame(ctx context.Context, userID, igdbID int64) (GameOverview
 }
 
 // LibraryEntry is one game in the user's library, with all platforms it is owned on (for DLC: the base game's copies it
-// is owned on). LastStartedAt and LastFinishedAt are the latest playthrough dates, or nil if there are none.
+// is owned on). Rating is 0 for a game without a rating. LastStartedAt and LastFinishedAt are the latest playthrough
+// dates, or nil if there are none.
 type LibraryEntry struct {
 	Game           dbgen.Game
-	UserGame       dbgen.UserGame
+	Status         GameStatus
+	Rating         int64
+	AddedAt        time.Time
 	Platforms      []string
 	LastStartedAt  *time.Time
 	LastFinishedAt *time.Time
@@ -253,7 +256,9 @@ func (s *Store) ListLibrary(ctx context.Context, userID int64) ([]LibraryEntry, 
 			idx = len(library)
 			library = append(library, LibraryEntry{
 				Game:      g,
-				UserGame:  ug,
+				Status:    gameStatusFrom(ug.Status),
+				Rating:    ratingFrom(ug.Rating),
+				AddedAt:   ug.AddedAt,
 				Platforms: []string{},
 			})
 			indexByUserGame[ug.ID] = idx

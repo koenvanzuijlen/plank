@@ -29,18 +29,21 @@ func (s *Store) ListUserGameStates(ctx context.Context, userID int64, igdbIDs []
 
 	result := make(map[int64]UserGameState, len(rows))
 	for _, row := range rows {
-		state := UserGameState{
+		result[row.IgdbID] = UserGameState{
 			InLibrary:  !row.Wishlisted,
 			Wishlisted: row.Wishlisted,
+			Status:     gameStatusFrom(row.Status),
+			Rating:     ratingFrom(row.Rating),
 		}
-		if row.Status != nil {
-			state.Status = GameStatus(*row.Status)
-		}
-		if row.Rating != nil {
-			state.Rating = *row.Rating
-		}
-		result[row.IgdbID] = state
 	}
 
 	return result, nil
+}
+
+// ratingFrom converts the nullable rating column to a rating. A nil rating becomes 0, which means not rated.
+func ratingFrom(rating *int64) int64 {
+	if rating != nil {
+		return *rating
+	}
+	return 0
 }

@@ -163,15 +163,11 @@ func (s *Store) ListGameListEntries(ctx context.Context, userID, listID int64) (
 
 	entries := make([]GameListEntry, 0, len(rows))
 	for _, row := range rows {
-		var rating int64
-		if row.Rating != nil {
-			rating = *row.Rating
-		}
 		entries = append(entries, GameListEntry{
 			Game:    row.Game,
 			AddedAt: row.AddedAt,
 			Status:  gameStatusFrom(row.Status),
-			Rating:  rating,
+			Rating:  ratingFrom(row.Rating),
 		})
 	}
 	return entries, nil

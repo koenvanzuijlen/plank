@@ -17,7 +17,7 @@ func entryBuilder() func(title string, status database.GameStatus, started, fini
 		nextID++
 		return database.LibraryEntry{
 			Game:           dbgen.Game{Title: title, IgdbID: nextID},
-			UserGame:       dbgen.UserGame{Status: ptrIfNonZero(string(status))},
+			Status:         status,
 			LastStartedAt:  started,
 			LastFinishedAt: finished,
 		}
@@ -32,7 +32,7 @@ func day(month time.Month, d int) *time.Time {
 
 // addedOn sets the added date of entry to added and returns it.
 func addedOn(entry database.LibraryEntry, added *time.Time) database.LibraryEntry {
-	entry.UserGame.AddedAt = *added
+	entry.AddedAt = *added
 	return entry
 }
 

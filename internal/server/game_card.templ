@@ -45,8 +45,8 @@ templ gameCard(game dbgen.Game, status database.GameStatus, rating int64) {
 templ libraryCard(entry database.LibraryEntry) {
 	@gameCard(
 		entry.Game,
-		database.GameStatus(derefOrZero(entry.UserGame.Status)),
-		derefOrZero(entry.UserGame.Rating),
+		entry.Status,
+		entry.Rating,
 	)
 }
 
@@ -55,6 +55,6 @@ templ libraryCard(entry database.LibraryEntry) {
 templ librarySelectCard(entry database.LibraryEntry) {
 	<label class="game-card game-card--selectable">
 		<input class="game-card__checkbox" type="checkbox" name="igdb_id" value={ strconv.FormatInt(entry.Game.IgdbID, 10) }/>
-		@gameCardContent(entry.Game, database.GameStatus(derefOrZero(entry.UserGame.Status)), 0)
+		@gameCardContent(entry.Game, entry.Status, 0)
 	</label>
 }

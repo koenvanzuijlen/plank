@@ -798,6 +798,60 @@ func TestListLibraryOrder(t *testing.T) {
 	}
 }
 
+// TestListLibraryStatusAndRating checks the status, the rating and the added date of a library entry with a rating and
+// of one without a rating.
+func TestListLibraryStatusAndRating(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	store := newTestStore(t)
+	t1 := time.Date(2026, 1, 2, 3, 4, 0, 0, time.UTC)
+	t2 := time.Date(2026, 2, 3, 4, 5, 0, 0, time.UTC)
+
+	if err := store.AddToLibrary(ctx, 1, newCatalogGame(100, "A"), nil, t1); err != nil {
+		t.Fatalf("AddToLibrary(100) failed: %v", err)
+	}
+	details := GameDetails{Status: GameStatusCompleted, Rating: new(int64(9))}
+	if err := store.UpdateGameDetails(ctx, 1, 100, details); err != nil {
+		t.Fatalf("UpdateGameDetails(100) failed: %v", err)
+	}
+	if err := store.AddToLibrary(ctx, 1, newCatalogGame(200, "B"), nil, t2); err != nil {
+		t.Fatalf("AddToLibrary(200) failed: %v", err)
+	}
+
+	games, err := store.ListLibrary(ctx, 1)
+	if err != nil {
+		t.Fatalf("ListLibrary() failed: %v", err)
+	}
+	if len(games) != 2 {
+		t.Fatalf("len(ListLibrary()) = %d, want 2", len(games))
+	}
+
+	tests := []struct {
+		wantIGDBID  int64
+		wantStatus  GameStatus
+		wantRating  int64
+		wantAddedAt time.Time
+	}{
+		{wantIGDBID: 100, wantStatus: GameStatusCompleted, wantRating: 9, wantAddedAt: t1},
+		{wantIGDBID: 200, wantStatus: GameStatusBacklog, wantRating: 0, wantAddedAt: t2},
+	}
+	for i, tt := range tests {
+		got := games[i]
+		if got.Game.IgdbID != tt.wantIGDBID {
+			t.Errorf("games[%d].Game.IgdbID = %d, want %d", i, got.Game.IgdbID, tt.wantIGDBID)
+		}
+		if got.Status != tt.wantStatus {
+			t.Errorf("games[%d].Status = %q, want %q", i, got.Status, tt.wantStatus)
+		}
+		if got.Rating != tt.wantRating {
+			t.Errorf("games[%d].Rating = %d, want %d", i, got.Rating, tt.wantRating)
+		}
+		if !got.AddedAt.Equal(tt.wantAddedAt) {
+			t.Errorf("games[%d].AddedAt = %v, want %v", i, got.AddedAt, tt.wantAddedAt)
+		}
+	}
+}
+
 func TestListLibraryEntry(t *testing.T) {
 	t.Parallel()
 	date := func(month time.Month, day int) time.Time { return time.Date(2026, month, day, 0, 0, 0, 0, time.UTC) }
