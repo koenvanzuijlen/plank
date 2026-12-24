@@ -1,8 +1,6 @@
 package server
 
 import (
-	"time"
-
 	"github.com/koenvanzuijlen/plank/internal/database"
 	"github.com/koenvanzuijlen/plank/internal/igdb"
 )
@@ -52,16 +50,11 @@ func catalogPlatformsFromIGDB(game igdb.Game) []database.CatalogPlatform {
 	platforms := make([]database.CatalogPlatform, len(game.Platforms))
 	for i, platform := range game.Platforms {
 		release := releases[platform.ID]
-		var releasedAt *time.Time
-		if release.Date != 0 {
-			t := time.Unix(int64(release.Date), 0).UTC()
-			releasedAt = &t
-		}
 		platforms[i] = database.CatalogPlatform{
 			IGDBID: platform.ID,
 			Name:   platform.Name,
 			Release: database.PlatformRelease{
-				ReleasedAt:  releasedAt,
+				ReleasedAt:  ptrIfNonZero(release.ReleasedAt),
 				DateFormat:  ptrIfNonZero(release.DateFormat),
 				EarlyAccess: release.EarlyAccess,
 			},
@@ -73,17 +66,13 @@ func catalogPlatformsFromIGDB(game igdb.Game) []database.CatalogPlatform {
 // catalogGameFromIGDB converts an IGDB game to the catalog game that a catalog write saves. A value that IGDB does
 // not have becomes nil.
 func catalogGameFromIGDB(game igdb.Game) database.CatalogGame {
-	releasedAt := time.Time{}
-	if game.FirstReleaseDate != 0 {
-		releasedAt = time.Unix(int64(game.FirstReleaseDate), 0).UTC()
-	}
 	return database.CatalogGame{
 		IGDBID:       game.ID,
 		ParentIGDBID: ptrIfNonZero(game.ParentGameID),
 		Title:        game.Name,
 		GameType:     game.GameType,
 		CoverURL:     ptrIfNonZero(game.CoverURL()),
-		ReleasedAt:   ptrIfNonZero(releasedAt),
+		ReleasedAt:   ptrIfNonZero(game.ReleasedAt()),
 		Summary:      ptrIfNonZero(game.Summary),
 		Platforms:    catalogPlatformsFromIGDB(game),
 		Genres:       catalogItemsFromIGDB(game.Genres),

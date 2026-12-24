@@ -19,7 +19,7 @@ func TestCatalogGameFromIGDBFields(t *testing.T) {
 		Name:             "Halo: Combat Evolved",
 		GameType:         igdb.GameTypeRemaster,
 		Cover:            igdb.Cover{URL: "//images.igdb.com/igdb/image/upload/t_thumb/co2r2r.jpg"},
-		FirstReleaseDate: int(releasedAt.Unix()),
+		FirstReleaseDate: releasedAt.Unix(),
 		Summary:          "The first game in the Halo series.",
 	}
 
@@ -198,7 +198,7 @@ func TestCatalogGameFromIGDB(t *testing.T) {
 // TestCatalogPlatformsFromIGDB checks the release of a platform for each kind of IGDB release date.
 func TestCatalogPlatformsFromIGDB(t *testing.T) {
 	t.Parallel()
-	entry := func(date int, format, status string) igdb.ReleaseDate {
+	entry := func(date int64, format, status string) igdb.ReleaseDate {
 		e := igdb.ReleaseDate{Platform: 6, Date: date}
 		e.DateFormat.Format = format
 		e.Status.Name = status

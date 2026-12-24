@@ -2,6 +2,7 @@ package igdb
 
 import (
 	"strings"
+	"time"
 )
 
 // The values of the IGDB field date_format.format: how precise the date of a release is.
@@ -24,7 +25,7 @@ const (
 // ReleaseDate is one release of a game on one platform in one region, as IGDB returns it.
 type ReleaseDate struct {
 	Platform   int64 `json:"platform"`
-	Date       int   `json:"date"` // Unix seconds; 0 when IGDB has no date
+	Date       int64 `json:"date"` // Unix seconds; 0 when IGDB has no date
 	DateFormat struct {
 		Format string `json:"format"`
 	} `json:"date_format"`
@@ -33,10 +34,10 @@ type ReleaseDate struct {
 	} `json:"status"`
 }
 
-// PlatformRelease is the release of a game on one platform that Plank shows. Date is in Unix seconds, or 0 when
-// the date is unknown. DateFormat is one of the DateFormat constants, or another value when IGDB adds one.
+// PlatformRelease is the release of a game on one platform that Plank shows. ReleasedAt is in UTC, or the zero time
+// when the date is unknown. DateFormat is one of the DateFormat constants, or another value when IGDB adds one.
 type PlatformRelease struct {
-	Date        int
+	ReleasedAt  time.Time
 	DateFormat  string
 	EarlyAccess bool
 }
@@ -65,7 +66,7 @@ func (r ReleaseDate) release() (PlatformRelease, bool) {
 	}
 
 	return PlatformRelease{
-		Date:        r.Date,
+		ReleasedAt:  unixTime(r.Date),
 		DateFormat:  format,
 		EarlyAccess: earlyAccess,
 	}, true
@@ -77,10 +78,10 @@ func (r PlatformRelease) before(other PlatformRelease) bool {
 	if r.EarlyAccess != other.EarlyAccess {
 		return !r.EarlyAccess
 	}
-	if (r.Date == 0) != (other.Date == 0) {
-		return r.Date != 0
+	if r.ReleasedAt.IsZero() != other.ReleasedAt.IsZero() {
+		return !r.ReleasedAt.IsZero()
 	}
-	return r.Date < other.Date
+	return r.ReleasedAt.Before(other.ReleasedAt)
 }
 
 // PlatformReleases returns the release that Plank shows for each platform of g, by platform IGDB ID: the earliest
@@ -120,4 +121,12 @@ func QuarterOf(format string) (int, bool) {
 	default:
 		return 0, false
 	}
+}
+
+// unixTime returns the UTC time of seconds since 1970, or the zero time for 0, which means that IGDB has no date.
+func unixTime(seconds int64) time.Time {
+	if seconds == 0 {
+		return time.Time{}
+	}
+	return time.Unix(seconds, 0).UTC()
 }

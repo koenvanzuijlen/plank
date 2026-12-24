@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestGameCoverURL(t *testing.T) {
@@ -31,10 +32,30 @@ func TestGameCoverURL(t *testing.T) {
 	}
 }
 
+func TestGameReleasedAt(t *testing.T) {
+	tests := []struct {
+		name         string
+		firstRelease int64
+		want         time.Time
+	}{
+		{"unknown", 0, time.Time{}},
+		{"known", 1431993600, time.Date(2015, 5, 19, 0, 0, 0, 0, time.UTC)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			game := Game{FirstReleaseDate: tt.firstRelease}
+			// The comparison with == also checks that the time is in UTC.
+			if got := game.ReleasedAt(); got != tt.want {
+				t.Errorf("ReleasedAt() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestGameReleaseYear(t *testing.T) {
 	tests := []struct {
 		name         string
-		firstRelease int
+		firstRelease int64
 		want         int
 	}{
 		{"unknown", 0, 0},

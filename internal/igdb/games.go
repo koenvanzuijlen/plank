@@ -56,7 +56,7 @@ type Game struct {
 	Name              string            `json:"name"`
 	GameType          GameType          `json:"game_type"`
 	Cover             Cover             `json:"cover"`
-	FirstReleaseDate  int               `json:"first_release_date"`
+	FirstReleaseDate  int64             `json:"first_release_date"`
 	Summary           string            `json:"summary"`
 	Platforms         []NamedItem       `json:"platforms"`
 	Genres            []NamedItem       `json:"genres"`
@@ -79,12 +79,17 @@ func (g Game) CoverURL() string {
 	return "https:" + strings.ReplaceAll(g.Cover.URL, "t_thumb", "t_cover_big")
 }
 
+// ReleasedAt returns the first release date of the game in UTC, or the zero time if IGDB has no date.
+func (g Game) ReleasedAt() time.Time {
+	return unixTime(g.FirstReleaseDate)
+}
+
 // ReleaseYear returns the year the game was first released, or 0 if the release date is not available.
 func (g Game) ReleaseYear() int {
-	if g.FirstReleaseDate == 0 {
+	if g.ReleasedAt().IsZero() {
 		return 0
 	}
-	return time.Unix(int64(g.FirstReleaseDate), 0).UTC().Year()
+	return g.ReleasedAt().Year()
 }
 
 // queryStringEscaper escapes the characters that end or change a quoted string in an IGDB query.
