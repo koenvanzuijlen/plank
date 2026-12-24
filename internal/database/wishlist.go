@@ -2,6 +2,8 @@ package database
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
@@ -53,6 +55,34 @@ func (s *Store) AddToWishlist(
 		})
 		if err != nil {
 			return fmt.Errorf("create wishlisted user game: %w", err)
+		}
+
+		return nil
+	})
+}
+
+// RemoveFromWishlist removes a game from the user's wishlist. A game that is not on the wishlist, or that is in the
+// library, counts as success and is not changed. The game stays in the lists of the user.
+func (s *Store) RemoveFromWishlist(ctx context.Context, userID, igdbID int64) error {
+	return s.inTx(ctx, func(q *dbgen.Queries) error {
+		entry, err := q.GetUserGameByIGDBID(ctx, dbgen.GetUserGameByIGDBIDParams{
+			UserID: userID,
+			IgdbID: igdbID,
+		})
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("get user game by igdb id: %w", err)
+		}
+
+		if !entry.UserGame.Wishlisted {
+			return nil
+		}
+
+		err = q.DeleteUserGame(ctx, entry.UserGame.ID)
+		if err != nil {
+			return fmt.Errorf("delete user game: %w", err)
 		}
 
 		return nil

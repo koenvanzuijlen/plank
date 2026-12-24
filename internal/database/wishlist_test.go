@@ -136,3 +136,61 @@ func TestAddToWishlistOwnedGame(t *testing.T) {
 	}
 	assertPlatformIDs(t, details.OwnedPlatforms, 6)
 }
+
+func TestRemoveFromWishlist(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	store := newTestStore(t)
+	if err := store.AddToWishlist(ctx, 1, newCatalogGame(500, "Wishlisted Game"), time.Now().UTC()); err != nil {
+		t.Fatalf("AddToWishlist() failed: %v", err)
+	}
+
+	if err := store.RemoveFromWishlist(ctx, 1, 500); err != nil {
+		t.Fatalf("RemoveFromWishlist() failed: %v", err)
+	}
+
+	wishlisted, err := store.ListWishlist(ctx, 1)
+	if err != nil {
+		t.Fatalf("ListWishlist() failed: %v", err)
+	}
+	if len(wishlisted) != 0 {
+		t.Errorf("len(ListWishlist()) = %d, want 0", len(wishlisted))
+	}
+}
+
+func TestRemoveFromWishlistNoEntry(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	store := newTestStore(t)
+	if err := store.AddToWishlist(ctx, 1, newCatalogGame(500, "Wishlisted Game"), time.Now().UTC()); err != nil {
+		t.Fatalf("AddToWishlist() failed: %v", err)
+	}
+
+	if err := store.RemoveFromWishlist(ctx, 1, 999); err != nil {
+		t.Errorf("RemoveFromWishlist() error = %v, want nil", err)
+	}
+
+	wishlisted, err := store.ListWishlist(ctx, 1)
+	if err != nil {
+		t.Fatalf("ListWishlist() failed: %v", err)
+	}
+	if len(wishlisted) != 1 {
+		t.Errorf("len(ListWishlist()) = %d, want 1", len(wishlisted))
+	}
+}
+
+func TestRemoveFromWishlistLibraryGame(t *testing.T) {
+	t.Parallel()
+	store := newTestStore(t)
+	addOwnedGame(t, store, 100)
+
+	if err := store.RemoveFromWishlist(t.Context(), 1, 100); err != nil {
+		t.Errorf("RemoveFromWishlist() error = %v, want nil", err)
+	}
+
+	details := getGame(t, store, 100)
+	if details.UserGame == nil {
+		t.Fatal("UserGame = nil, want an entry")
+	}
+	assertPlatformIDs(t, details.OwnedPlatforms, 11)
+}

@@ -268,8 +268,8 @@ func (server *Server) handleRemoveFromWishlist(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	err := server.store.RemoveUserGame(r.Context(), currentUser(r).ID, igdbID, true)
-	if err != nil && !errors.Is(err, database.ErrUserGameNotFound) {
+	err := server.store.RemoveFromWishlist(r.Context(), currentUser(r).ID, igdbID)
+	if err != nil {
 		server.logger.Error("failed to remove from wishlist", "error", err)
 		server.renderServerError(w, r)
 		return
@@ -278,8 +278,8 @@ func (server *Server) handleRemoveFromWishlist(w http.ResponseWriter, r *http.Re
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
-// handleRemoveFromLibrary removes a game from the library, see database.Store.RemoveUserGame for what goes with it. It
-// reads path value igdbID and redirects to the home page. A game that isn't in the library counts as success and is
+// handleRemoveFromLibrary removes a game from the library, see database.Store.RemoveFromLibrary for what goes with it.
+// It reads path value igdbID and redirects to the home page. A game that isn't in the library counts as success and is
 // left as it is.
 func (server *Server) handleRemoveFromLibrary(w http.ResponseWriter, r *http.Request) {
 	igdbID, ok := pathID(r, "igdbID")
@@ -288,8 +288,8 @@ func (server *Server) handleRemoveFromLibrary(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	err := server.store.RemoveUserGame(r.Context(), currentUser(r).ID, igdbID, false)
-	if err != nil && !errors.Is(err, database.ErrUserGameNotFound) {
+	err := server.store.RemoveFromLibrary(r.Context(), currentUser(r).ID, igdbID)
+	if err != nil {
 		server.logger.Error("failed to remove from library", "error", err)
 		server.renderServerError(w, r)
 		return

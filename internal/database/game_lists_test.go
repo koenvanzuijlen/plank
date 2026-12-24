@@ -435,9 +435,9 @@ func TestRemoveFromGameList(t *testing.T) {
 	}
 }
 
-// TestRemoveUserGameKeepsGameListItem checks that a game removed from the library stays in its lists, without a
+// TestRemoveFromLibraryKeepsGameListItem checks that a game removed from the library stays in its lists, without a
 // status.
-func TestRemoveUserGameKeepsGameListItem(t *testing.T) {
+func TestRemoveFromLibraryKeepsGameListItem(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)
 	ctx := t.Context()
@@ -445,8 +445,8 @@ func TestRemoveUserGameKeepsGameListItem(t *testing.T) {
 	list := createGameList(t, store, 1, "RPGs")
 	addToGameList(t, store, 1, list.ID, newCatalogGame(100, "Test Game"), gameListT1)
 
-	if err := store.RemoveUserGame(ctx, 1, 100, false); err != nil {
-		t.Fatalf("RemoveUserGame() error = %v", err)
+	if err := store.RemoveFromLibrary(ctx, 1, 100); err != nil {
+		t.Fatalf("RemoveFromLibrary() error = %v", err)
 	}
 
 	entries, err := store.ListGameListEntries(ctx, 1, list.ID)

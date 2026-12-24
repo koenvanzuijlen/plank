@@ -358,9 +358,9 @@ func TestUpdateGameDetailsWishlistedGame(t *testing.T) {
 	}
 }
 
-// setupRemoveUserGame extends setupLibraryDLCs with playthroughs on 100 and 201 and adds game 300's DLC 401 to the
+// setupRemoveFromLibrary extends setupLibraryDLCs with playthroughs on 100 and 201 and adds game 300's DLC 401 to the
 // library.
-func setupRemoveUserGame(t *testing.T, store *Store) {
+func setupRemoveFromLibrary(t *testing.T, store *Store) {
 	t.Helper()
 	ctx := t.Context()
 	setupLibraryDLCs(t, store)
@@ -593,14 +593,14 @@ func TestEditLibraryGamesGameListNotFound(t *testing.T) {
 	}
 }
 
-func TestRemoveUserGame(t *testing.T) {
+func TestRemoveFromLibrary(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
-	setupRemoveUserGame(t, store)
+	setupRemoveFromLibrary(t, store)
 
-	if err := store.RemoveUserGame(ctx, 1, 100, false); err != nil {
-		t.Fatalf("RemoveUserGame() failed: %v", err)
+	if err := store.RemoveFromLibrary(ctx, 1, 100); err != nil {
+		t.Fatalf("RemoveFromLibrary() failed: %v", err)
 	}
 
 	for _, igdbID := range []int64{100, 201, 202} {
@@ -618,14 +618,14 @@ func TestRemoveUserGame(t *testing.T) {
 	}
 }
 
-func TestRemoveUserGameReAdd(t *testing.T) {
+func TestRemoveFromLibraryReAdd(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
-	setupRemoveUserGame(t, store)
+	setupRemoveFromLibrary(t, store)
 
-	if err := store.RemoveUserGame(ctx, 1, 100, false); err != nil {
-		t.Fatalf("RemoveUserGame() failed: %v", err)
+	if err := store.RemoveFromLibrary(ctx, 1, 100); err != nil {
+		t.Fatalf("RemoveFromLibrary() failed: %v", err)
 	}
 	game := newCatalogGame(100, "Test Game", newCatalogPlatform(6, "PC"))
 	if err := store.AddToLibrary(ctx, 1, game, new(int64(6)), time.Now().UTC()); err != nil {
@@ -648,14 +648,14 @@ func TestRemoveUserGameReAdd(t *testing.T) {
 	assertCopyDLCs(t, details.CopyDLCs[6], map[int64]bool{201: false, 202: false})
 }
 
-func TestRemoveUserGameLibraryDLC(t *testing.T) {
+func TestRemoveFromLibraryDLC(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
-	setupRemoveUserGame(t, store)
+	setupRemoveFromLibrary(t, store)
 
-	if err := store.RemoveUserGame(ctx, 1, 201, false); err != nil {
-		t.Fatalf("RemoveUserGame() failed: %v", err)
+	if err := store.RemoveFromLibrary(ctx, 1, 201); err != nil {
+		t.Fatalf("RemoveFromLibrary() failed: %v", err)
 	}
 
 	if details := getGame(t, store, 201); details.UserGame != nil {
@@ -664,28 +664,7 @@ func TestRemoveUserGameLibraryDLC(t *testing.T) {
 	assertCopyDLCs(t, getGame(t, store, 100).CopyDLCs[6], map[int64]bool{201: true, 202: false})
 }
 
-func TestRemoveUserGameWishlisted(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	store := newTestStore(t)
-	if err := store.AddToWishlist(ctx, 1, newCatalogGame(500, "Wishlisted Game"), time.Now().UTC()); err != nil {
-		t.Fatalf("AddToWishlist() failed: %v", err)
-	}
-
-	if err := store.RemoveUserGame(ctx, 1, 500, true); err != nil {
-		t.Fatalf("RemoveUserGame() failed: %v", err)
-	}
-
-	wishlisted, err := store.ListWishlist(ctx, 1)
-	if err != nil {
-		t.Fatalf("ListWishlist() failed: %v", err)
-	}
-	if len(wishlisted) != 0 {
-		t.Errorf("len(ListWishlist()) = %d, want 0", len(wishlisted))
-	}
-}
-
-func TestRemoveUserGameKeepsStandaloneExpansion(t *testing.T) {
+func TestRemoveFromLibraryKeepsStandaloneExpansion(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	store := newTestStore(t)
@@ -698,31 +677,41 @@ func TestRemoveUserGameKeepsStandaloneExpansion(t *testing.T) {
 		t.Fatalf("AddToLibrary() failed: %v", err)
 	}
 
-	if err := store.RemoveUserGame(ctx, 1, 100, false); err != nil {
-		t.Fatalf("RemoveUserGame() failed: %v", err)
+	if err := store.RemoveFromLibrary(ctx, 1, 100); err != nil {
+		t.Fatalf("RemoveFromLibrary() failed: %v", err)
 	}
 
 	assertPlatformIDs(t, getGame(t, store, 501).OwnedPlatforms, 130)
 }
 
-func TestRemoveUserGameNotFound(t *testing.T) {
+func TestRemoveFromLibraryWishlistedGame(t *testing.T) {
 	t.Parallel()
+	ctx := t.Context()
 	store := newTestStore(t)
+	if err := store.AddToWishlist(ctx, 1, newCatalogGame(500, "Wishlisted Game"), time.Now().UTC()); err != nil {
+		t.Fatalf("AddToWishlist() failed: %v", err)
+	}
 
-	err := store.RemoveUserGame(t.Context(), 1, 999, false)
-	if !errors.Is(err, ErrUserGameNotFound) {
-		t.Fatalf("RemoveUserGame() error = %v, want %v", err, ErrUserGameNotFound)
+	if err := store.RemoveFromLibrary(ctx, 1, 500); err != nil {
+		t.Errorf("RemoveFromLibrary() error = %v, want nil", err)
+	}
+
+	wishlisted, err := store.ListWishlist(ctx, 1)
+	if err != nil {
+		t.Fatalf("ListWishlist() failed: %v", err)
+	}
+	if len(wishlisted) != 1 {
+		t.Errorf("len(ListWishlist()) = %d, want 1", len(wishlisted))
 	}
 }
 
-func TestRemoveUserGameLibraryGameAsWishlisted(t *testing.T) {
+func TestRemoveFromLibraryNoEntry(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)
 	addOwnedGame(t, store, 100)
 
-	err := store.RemoveUserGame(t.Context(), 1, 100, true)
-	if !errors.Is(err, ErrUserGameNotFound) {
-		t.Fatalf("RemoveUserGame() error = %v, want %v", err, ErrUserGameNotFound)
+	if err := store.RemoveFromLibrary(t.Context(), 1, 999); err != nil {
+		t.Errorf("RemoveFromLibrary() error = %v, want nil", err)
 	}
 
 	details := getGame(t, store, 100)
