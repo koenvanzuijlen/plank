@@ -213,7 +213,7 @@ func (server *Server) handleGame(w http.ResponseWriter, r *http.Request) {
 		IsDLC:               igdb.GameType(details.Game.GameType).DLC(),
 		UpdatedAt:           details.Game.FetchedAt.In(userLocation(currentUser(r))),
 		Facts:               gameFacts(details),
-		ReleaseGroups:       releaseGroups(details.PlatformReleases),
+		ReleaseGroups:       releaseGroups(details.Releases),
 		CopyPlatformOptions: copyPlatformOptions,
 		Statuses:            database.GameStatuses,
 		OutcomeOptions:      outcomeOptions(),

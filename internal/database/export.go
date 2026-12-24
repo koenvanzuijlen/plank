@@ -21,7 +21,7 @@ type ExportGame struct {
 	Game         dbgen.Game
 	UserGame     dbgen.UserGame
 	Copies       []ExportCopy
-	Playthroughs []dbgen.ListPlaythroughsForUserIDRow
+	Playthroughs []PlaythroughEntry
 }
 
 // ExportGameListGame is one game in a list of the export, with the date it was added.
@@ -96,9 +96,12 @@ func (s *Store) Export(ctx context.Context, userID int64) (ExportData, error) {
 		})
 	}
 
-	playthroughsByUserGame := make(map[int64][]dbgen.ListPlaythroughsForUserIDRow)
+	playthroughsByUserGame := make(map[int64][]PlaythroughEntry)
 	for _, pt := range playthroughs {
-		playthroughsByUserGame[pt.Playthrough.UserGameID] = append(playthroughsByUserGame[pt.Playthrough.UserGameID], pt)
+		playthroughsByUserGame[pt.Playthrough.UserGameID] = append(
+			playthroughsByUserGame[pt.Playthrough.UserGameID],
+			PlaythroughEntry(pt),
+		)
 	}
 
 	var library []ExportGame

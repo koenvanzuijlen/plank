@@ -27,6 +27,14 @@ func dlcGameTypes() []int64 {
 	return dlcTypes
 }
 
+// GameDLC is a DLC on the page of its base game. Status is the status of its library entry, and is empty when the DLC
+// is not in the library.
+type GameDLC struct {
+	Game      dbgen.Game
+	InLibrary bool
+	Status    GameStatus
+}
+
 // CopyDLC is a DLC that is available on one owned copy. Owned reports whether the user owns the DLC on that copy.
 type CopyDLC struct {
 	Game  dbgen.Game

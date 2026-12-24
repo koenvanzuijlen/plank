@@ -219,9 +219,9 @@ var (
 	testPlatformXbox   = dbgen.Platform{ID: 3, IgdbID: 49, Name: "Xbox"}
 )
 
-// platformEntry returns a playthrough row that points at the given platform.
-func platformEntry(p dbgen.Platform) dbgen.ListPlaythroughsForUserGameIDRow {
-	return dbgen.ListPlaythroughsForUserGameIDRow{
+// platformEntry returns a playthrough entry that points at the given platform.
+func platformEntry(p dbgen.Platform) database.PlaythroughEntry {
+	return database.PlaythroughEntry{
 		Playthrough:    dbgen.Playthrough{PlatformID: new(p.ID)},
 		PlatformName:   new(p.Name),
 		PlatformIgdbID: new(p.IgdbID),
@@ -235,13 +235,13 @@ func TestPlaythroughPlatformOptions(t *testing.T) {
 	tests := []struct {
 		name  string
 		owned []dbgen.Platform
-		entry dbgen.ListPlaythroughsForUserGameIDRow
+		entry database.PlaythroughEntry
 		want  []int64
 	}{
 		{
 			name:  "no platform",
 			owned: []dbgen.Platform{testPlatformPC},
-			entry: dbgen.ListPlaythroughsForUserGameIDRow{},
+			entry: database.PlaythroughEntry{},
 			want:  []int64{6},
 		},
 		{

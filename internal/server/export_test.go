@@ -44,7 +44,7 @@ func TestExportJSON(t *testing.T) {
 						OwnedDLC: nil,
 					},
 				},
-				Playthroughs: []dbgen.ListPlaythroughsForUserIDRow{
+				Playthroughs: []database.PlaythroughEntry{
 					{
 						Playthrough: dbgen.Playthrough{
 							Outcome: "completed",
@@ -68,7 +68,7 @@ func TestExportJSON(t *testing.T) {
 					AddedAt: time.Date(2024, 2, 1, 0, 0, 0, 0, time.UTC),
 				},
 				Copies: nil,
-				Playthroughs: []dbgen.ListPlaythroughsForUserIDRow{
+				Playthroughs: []database.PlaythroughEntry{
 					{
 						Playthrough: dbgen.Playthrough{Name: new("New Game+"), Outcome: "playing"},
 					},

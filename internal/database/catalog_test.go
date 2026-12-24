@@ -96,30 +96,29 @@ func TestSaveGamePlatformReleases(t *testing.T) {
 	}
 
 	type release struct {
-		igdbID      int64
-		name        string
+		platform    string
 		releasedAt  string
 		dateFormat  string
 		earlyAccess bool
 	}
 	want := []release{
-		{6, "PC", "2015-05-19T00:00:00Z", "YYYYMMDD", false},
-		{130, "Switch", "2019-10-15T00:00:00Z", "YYYYMMDD", true},
-		{48, "PS4", "", "", false},
+		{"PC", "2015-05-19T00:00:00Z", "YYYYMMDD", false},
+		{"Switch", "2019-10-15T00:00:00Z", "YYYYMMDD", true},
+		{"PS4", "", "", false},
 	}
 	got := []release{}
-	for _, row := range getGame(t, store, 100).PlatformReleases {
-		r := release{igdbID: row.IgdbID, name: row.Name, earlyAccess: row.EarlyAccess}
-		if row.ReleasedAt != nil {
-			r.releasedAt = row.ReleasedAt.UTC().Format(time.RFC3339)
+	for _, gameRelease := range getGame(t, store, 100).Releases {
+		r := release{platform: gameRelease.PlatformName, earlyAccess: gameRelease.EarlyAccess}
+		if gameRelease.ReleasedAt != nil {
+			r.releasedAt = gameRelease.ReleasedAt.UTC().Format(time.RFC3339)
 		}
-		if row.ReleaseDateFormat != nil {
-			r.dateFormat = *row.ReleaseDateFormat
+		if gameRelease.DateFormat != nil {
+			r.dateFormat = *gameRelease.DateFormat
 		}
 		got = append(got, r)
 	}
 	if !slices.Equal(got, want) {
-		t.Errorf("PlatformReleases = %v, want %v", got, want)
+		t.Errorf("Releases = %v, want %v", got, want)
 	}
 }
 

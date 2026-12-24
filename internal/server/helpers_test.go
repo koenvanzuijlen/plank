@@ -19,7 +19,6 @@ import (
 
 	"github.com/koenvanzuijlen/plank/internal/auth"
 	"github.com/koenvanzuijlen/plank/internal/database"
-	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 	"github.com/koenvanzuijlen/plank/internal/igdb"
 )
 
@@ -310,7 +309,7 @@ func getTestGame(t *testing.T, server *Server) database.GameOverview {
 }
 
 // onlyPlaythrough returns the single playthrough of details. It fails the test if there isn't exactly one.
-func onlyPlaythrough(t *testing.T, details database.GameOverview) dbgen.ListPlaythroughsForUserGameIDRow {
+func onlyPlaythrough(t *testing.T, details database.GameOverview) database.PlaythroughEntry {
 	t.Helper()
 	if len(details.Playthroughs) != 1 {
 		t.Fatalf("len(Playthroughs) = %d, want 1", len(details.Playthroughs))

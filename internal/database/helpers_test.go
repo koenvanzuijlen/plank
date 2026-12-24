@@ -129,7 +129,7 @@ func getUserGame(t *testing.T, store *Store, igdbID int64) dbgen.UserGame {
 }
 
 // onlyPlaythrough returns the single playthrough of details. It fails the test if there isn't exactly one.
-func onlyPlaythrough(t *testing.T, details GameOverview) dbgen.ListPlaythroughsForUserGameIDRow {
+func onlyPlaythrough(t *testing.T, details GameOverview) PlaythroughEntry {
 	t.Helper()
 	if len(details.Playthroughs) != 1 {
 		t.Fatalf("len(Playthroughs) = %d, want 1", len(details.Playthroughs))
@@ -214,10 +214,10 @@ func setupLibraryDLCs(t *testing.T, store *Store) {
 	}
 }
 
-// findDLC returns the DLC row with the given IGDB ID from the library game, failing the test if it's missing.
-func findDLC(t *testing.T, game GameOverview, igdbID int64) dbgen.ListDLCGamesRow {
+// findDLC returns the DLC with the given IGDB ID from the library game, failing the test if it's missing.
+func findDLC(t *testing.T, game GameOverview, igdbID int64) GameDLC {
 	t.Helper()
-	i := slices.IndexFunc(game.DLCs, func(g dbgen.ListDLCGamesRow) bool { return g.Game.IgdbID == igdbID })
+	i := slices.IndexFunc(game.DLCs, func(g GameDLC) bool { return g.Game.IgdbID == igdbID })
 	if i == -1 {
 		t.Fatalf("DLC %d not found in DLCs", igdbID)
 	}
@@ -242,14 +242,14 @@ func assertCopyDLCs(t *testing.T, got []CopyDLC, want map[int64]bool) {
 	}
 }
 
-// assertDLCStatus checks that the DLC row is tracked with the given status.
-func assertDLCStatus(t *testing.T, dlc dbgen.ListDLCGamesRow, want GameStatus) {
+// assertDLCStatus checks that the DLC is tracked with the given status.
+func assertDLCStatus(t *testing.T, dlc GameDLC, want GameStatus) {
 	t.Helper()
 	if !dlc.InLibrary {
 		t.Errorf("DLC %d InLibrary = false, want true", dlc.Game.IgdbID)
 	}
-	if dlc.Status == nil || *dlc.Status != string(want) {
-		t.Errorf("DLC %d Status = %v, want %q", dlc.Game.IgdbID, derefOrNil(dlc.Status), want)
+	if dlc.Status != want {
+		t.Errorf("DLC %d Status = %q, want %q", dlc.Game.IgdbID, dlc.Status, want)
 	}
 }
 

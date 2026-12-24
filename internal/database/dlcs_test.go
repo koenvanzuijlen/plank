@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 	"github.com/koenvanzuijlen/plank/internal/igdb"
 )
 
@@ -172,7 +171,7 @@ func TestSaveDLCsTwice(t *testing.T) {
 	if len(details.DLCs) != 2 {
 		t.Fatalf("len(DLCs) = %d, want 2", len(details.DLCs))
 	}
-	i := slices.IndexFunc(details.DLCs, func(g dbgen.ListDLCGamesRow) bool { return g.Game.IgdbID == 201 })
+	i := slices.IndexFunc(details.DLCs, func(g GameDLC) bool { return g.Game.IgdbID == 201 })
 	if i == -1 {
 		t.Fatalf("DLC 201 not found in DLCs")
 	}
@@ -201,7 +200,7 @@ func TestSaveDLCsExcludesStandaloneExpansion(t *testing.T) {
 	if len(details.DLCs) != 1 {
 		t.Fatalf("len(DLCs) = %d, want 1", len(details.DLCs))
 	}
-	if slices.ContainsFunc(details.DLCs, func(g dbgen.ListDLCGamesRow) bool { return g.Game.IgdbID == 300 }) {
+	if slices.ContainsFunc(details.DLCs, func(g GameDLC) bool { return g.Game.IgdbID == 300 }) {
 		t.Errorf("DLCs contains standalone expansion 300, want it excluded")
 	}
 }
