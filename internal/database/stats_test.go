@@ -108,11 +108,11 @@ func TestListPlaythroughsInYear(t *testing.T) {
 	otherUserGameID := addOtherUserGame(t, store, 101)
 	addDatedPlaythrough(t, store, otherUserGameID, "other user", PlaythroughOutcomeCompleted, date(2026, 3, 1), date(2026, 4, 1))
 
-	rows, err := store.ListPlaythroughsInYear(ctx, 1, 2026)
+	playthroughs, err := store.ListPlaythroughsInYear(ctx, 1, 2026)
 	if err != nil {
 		t.Fatalf("ListPlaythroughsInYear() failed: %v", err)
 	}
-	got := itemNames(rows, func(row dbgen.ListPlaythroughsInPeriodRow) string { return *row.Playthrough.Name })
+	got := itemNames(playthroughs, func(p YearPlaythrough) string { return *p.Playthrough.Name })
 	if !slices.Equal(got, want) {
 		t.Errorf("ListPlaythroughsInYear() names = %q, want %q", got, want)
 	}

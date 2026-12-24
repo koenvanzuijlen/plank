@@ -55,9 +55,9 @@ func TestCountCompleted(t *testing.T) {
 		{"retired", finished(2026, 5, 1)},
 		{"playing", nil},
 	}
-	rows := make([]dbgen.ListPlaythroughsInPeriodRow, 0, len(tests))
+	rows := make([]database.YearPlaythrough, 0, len(tests))
 	for _, tt := range tests {
-		rows = append(rows, dbgen.ListPlaythroughsInPeriodRow{
+		rows = append(rows, database.YearPlaythrough{
 			Playthrough: dbgen.Playthrough{Outcome: tt.outcome, FinishedAt: tt.finishedAt},
 		})
 	}
@@ -176,10 +176,10 @@ func TestCountNoun(t *testing.T) {
 	}
 }
 
-// topRatedRow returns a row of the year query for the game with igdbID and title, with the rating of the user game and
-// the finish date of the playthrough.
-func topRatedRow(igdbID int64, title string, rating *int64, finished *time.Time) dbgen.ListPlaythroughsInPeriodRow {
-	return dbgen.ListPlaythroughsInPeriodRow{
+// topRatedRow returns a playthrough of the year for the game with igdbID and title, with the rating of the user game
+// and the finish date of the playthrough.
+func topRatedRow(igdbID int64, title string, rating *int64, finished *time.Time) database.YearPlaythrough {
+	return database.YearPlaythrough{
 		Playthrough: dbgen.Playthrough{FinishedAt: finished},
 		Game:        dbgen.Game{ID: igdbID, IgdbID: igdbID, Title: title},
 		Rating:      rating,
@@ -199,12 +199,12 @@ func TestTopRatedGames(t *testing.T) {
 	}
 	tests := []struct {
 		name string
-		rows []dbgen.ListPlaythroughsInPeriodRow
+		rows []database.YearPlaythrough
 		want []rank
 	}{
 		{
 			name: "order and limit",
-			rows: []dbgen.ListPlaythroughsInPeriodRow{
+			rows: []database.YearPlaythrough{
 				topRatedRow(1, "A", new(int64(8)), date(2026, 5, 1)),
 				topRatedRow(1, "A", new(int64(8)), date(2026, 9, 1)),
 				topRatedRow(2, "B", new(int64(10)), date(2026, 2, 1)),
@@ -216,7 +216,7 @@ func TestTopRatedGames(t *testing.T) {
 		},
 		{
 			name: "finish after the year counts as none",
-			rows: []dbgen.ListPlaythroughsInPeriodRow{
+			rows: []database.YearPlaythrough{
 				topRatedRow(6, "Mario", new(int64(6)), date(2027, 1, 5)),
 				topRatedRow(7, "Astro", new(int64(6)), nil),
 				topRatedRow(8, "Zelda", new(int64(6)), date(2026, 1, 10)),
@@ -225,7 +225,7 @@ func TestTopRatedGames(t *testing.T) {
 		},
 		{
 			name: "title breaks a tie",
-			rows: []dbgen.ListPlaythroughsInPeriodRow{
+			rows: []database.YearPlaythrough{
 				topRatedRow(9, "Zelda", new(int64(6)), nil),
 				topRatedRow(10, "Astro", new(int64(6)), nil),
 			},
@@ -233,14 +233,14 @@ func TestTopRatedGames(t *testing.T) {
 		},
 		{
 			name: "fewer than 3",
-			rows: []dbgen.ListPlaythroughsInPeriodRow{
+			rows: []database.YearPlaythrough{
 				topRatedRow(11, "Solo", new(int64(4)), date(2026, 1, 1)),
 			},
 			want: []rank{{11, 1}},
 		},
 		{
 			name: "no rated games",
-			rows: []dbgen.ListPlaythroughsInPeriodRow{
+			rows: []database.YearPlaythrough{
 				topRatedRow(12, "None", nil, date(2026, 1, 1)),
 			},
 			want: []rank{},
@@ -264,7 +264,7 @@ func TestTopRatedGames(t *testing.T) {
 // year.
 func TestTopRatedGamesLastFinishedAt(t *testing.T) {
 	t.Parallel()
-	rows := []dbgen.ListPlaythroughsInPeriodRow{
+	rows := []database.YearPlaythrough{
 		topRatedRow(1, "A", new(int64(8)), new(time.Date(2026, 5, 1, 0, 0, 0, 0, time.UTC))),
 		topRatedRow(1, "A", new(int64(8)), new(time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC))),
 		topRatedRow(1, "A", new(int64(8)), new(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC))),
@@ -296,7 +296,7 @@ func TestYearFinishTimes(t *testing.T) {
 
 	tests := []struct {
 		name         string
-		rows         []dbgen.ListPlaythroughsInPeriodRow
+		rows         []database.YearPlaythrough
 		wantOK       bool
 		wantAverage  int
 		wantLongest  side
@@ -304,7 +304,7 @@ func TestYearFinishTimes(t *testing.T) {
 	}{
 		{
 			name:         "mixed",
-			rows:         []dbgen.ListPlaythroughsInPeriodRow{witcher, celeste, hades, balatro, ori, late},
+			rows:         []database.YearPlaythrough{witcher, celeste, hades, balatro, ori, late},
 			wantOK:       true,
 			wantAverage:  45,
 			wantLongest:  side{"Witcher", 111},
@@ -312,7 +312,7 @@ func TestYearFinishTimes(t *testing.T) {
 		},
 		{
 			name: "tie on days",
-			rows: []dbgen.ListPlaythroughsInPeriodRow{
+			rows: []database.YearPlaythrough{
 				timelineTestRow(t, "Astro", nil, "completed", "2026-02-01", "2026-02-10", ""),
 				timelineTestRow(t, "Zelda", nil, "completed", "2026-01-01", "2026-01-10", ""),
 			},
@@ -323,7 +323,7 @@ func TestYearFinishTimes(t *testing.T) {
 		},
 		{
 			name: "tie on days and finish",
-			rows: []dbgen.ListPlaythroughsInPeriodRow{
+			rows: []database.YearPlaythrough{
 				timelineTestRow(t, "Zelda", nil, "completed", "2026-03-01", "2026-03-04", ""),
 				timelineTestRow(t, "Astro", nil, "completed", "2026-03-01", "2026-03-04", ""),
 			},
@@ -334,7 +334,7 @@ func TestYearFinishTimes(t *testing.T) {
 		},
 		{
 			name: "average rounds half up",
-			rows: []dbgen.ListPlaythroughsInPeriodRow{
+			rows: []database.YearPlaythrough{
 				timelineTestRow(t, "Two", nil, "completed", "2026-01-01", "2026-01-02", ""),
 				timelineTestRow(t, "Three", nil, "completed", "2026-02-01", "2026-02-03", ""),
 			},
@@ -345,7 +345,7 @@ func TestYearFinishTimes(t *testing.T) {
 		},
 		{
 			name:   "none",
-			rows:   []dbgen.ListPlaythroughsInPeriodRow{balatro},
+			rows:   []database.YearPlaythrough{balatro},
 			wantOK: false,
 		},
 	}
@@ -409,13 +409,12 @@ func TestDaysInclusive(t *testing.T) {
 	}
 }
 
-// timelineTestRow returns a row of ListPlaythroughsInPeriod for the timeline tests. An empty date or platform means
-// none.
+// timelineTestRow returns a playthrough of the year for the timeline tests. An empty date or platform means none.
 func timelineTestRow(
 	t *testing.T, title string, name *string, outcome, started, finished, platform string,
-) dbgen.ListPlaythroughsInPeriodRow {
+) database.YearPlaythrough {
 	t.Helper()
-	row := dbgen.ListPlaythroughsInPeriodRow{
+	row := database.YearPlaythrough{
 		Playthrough: dbgen.Playthrough{Name: name, Outcome: outcome},
 		Game:        dbgen.Game{Title: title},
 	}
@@ -434,7 +433,7 @@ func timelineTestRow(
 // TestTimelineItems checks the dates, the diamonds and the tooltips of each kind of playthrough, and their order.
 func TestTimelineItems(t *testing.T) {
 	t.Parallel()
-	rows := []dbgen.ListPlaythroughsInPeriodRow{
+	rows := []database.YearPlaythrough{
 		timelineTestRow(t, "Hades II", nil, "playing", "2026-10-20", "", ""),
 		timelineTestRow(t, "Balatro", nil, "retired", "2026-05-01", "", ""),
 		timelineTestRow(t, "Witcher", new("Replay"), "completed", "2025-11-10", "2026-05-12", "PC"),
@@ -482,7 +481,7 @@ func TestTimelineItems(t *testing.T) {
 // TestTimelineItemsOrder checks that playthroughs with the same start date are ordered by label.
 func TestTimelineItemsOrder(t *testing.T) {
 	t.Parallel()
-	rows := []dbgen.ListPlaythroughsInPeriodRow{
+	rows := []database.YearPlaythrough{
 		timelineTestRow(t, "Zelda", nil, "completed", "2026-03-01", "2026-03-05", ""),
 		timelineTestRow(t, "Astro", nil, "completed", "2026-03-01", "2026-03-02", ""),
 	}
@@ -511,7 +510,7 @@ func TestTimelineOutcomes(t *testing.T) {
 // month of the finish date.
 func TestMonthCounts(t *testing.T) {
 	t.Parallel()
-	rows := []dbgen.ListPlaythroughsInPeriodRow{
+	rows := []database.YearPlaythrough{
 		timelineTestRow(t, "A", nil, "completed", "", "2026-03-05", ""),
 		timelineTestRow(t, "B", nil, "completed", "", "2026-03-20", ""),
 		timelineTestRow(t, "C", nil, "completed", "", "2026-12-31", ""),
@@ -572,7 +571,7 @@ func TestMonthChartItems(t *testing.T) {
 // that finished after the year as in progress.
 func TestOutcomeCounts(t *testing.T) {
 	t.Parallel()
-	rows := []dbgen.ListPlaythroughsInPeriodRow{
+	rows := []database.YearPlaythrough{
 		timelineTestRow(t, "A", nil, "playing", "2026-10-01", "", ""),
 		timelineTestRow(t, "B", nil, "completed", "2026-01-01", "2026-02-01", ""),
 		timelineTestRow(t, "C", nil, "completed", "2026-12-20", "2027-01-05", ""),
@@ -626,7 +625,7 @@ func TestSortCategoryCounts(t *testing.T) {
 // playthroughs without a platform.
 func TestPlatformCounts(t *testing.T) {
 	t.Parallel()
-	rows := []dbgen.ListPlaythroughsInPeriodRow{
+	rows := []database.YearPlaythrough{
 		{PlatformName: new("PC")},
 		{PlatformName: new("PC")},
 		{PlatformName: new("Switch")},
@@ -644,7 +643,7 @@ func TestPlatformCounts(t *testing.T) {
 func TestGenreCounts(t *testing.T) {
 	t.Parallel()
 	genres := map[int64][]string{1: {"Adventure", "RPG"}, 2: {"Adventure"}}
-	rows := []dbgen.ListPlaythroughsInPeriodRow{
+	rows := []database.YearPlaythrough{
 		{Game: dbgen.Game{ID: 1}},
 		{Game: dbgen.Game{ID: 1}},
 		{Game: dbgen.Game{ID: 2}},
