@@ -50,9 +50,9 @@ type UserExportData struct {
 	Data ExportData
 }
 
-// Export returns all library and wishlist entries of the user, with their copies, the DLC owned on each copy and
+// GetExportData returns all library and wishlist entries of the user, with their copies, the DLC owned on each copy and
 // their playthroughs, and the lists of the user with their games.
-func (s *Store) Export(ctx context.Context, userID int64) (ExportData, error) {
+func (s *Store) GetExportData(ctx context.Context, userID int64) (ExportData, error) {
 	userGames, err := s.queries.ListUserGamesForUserID(ctx, userID)
 	if err != nil {
 		return ExportData{}, fmt.Errorf("list user games: %w", err)
@@ -142,9 +142,9 @@ func (s *Store) Export(ctx context.Context, userID int64) (ExportData, error) {
 	}, nil
 }
 
-// ExportAll returns the export data of every user, sorted by username. It reads each user separately, so a change
+// ListExportData returns the export data of every user, sorted by username. It reads each user separately, so a change
 // during the export can show in one user and not in another.
-func (s *Store) ExportAll(ctx context.Context) ([]UserExportData, error) {
+func (s *Store) ListExportData(ctx context.Context) ([]UserExportData, error) {
 	users, err := s.ListUsers(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("read users: %w", err)
@@ -152,7 +152,7 @@ func (s *Store) ExportAll(ctx context.Context) ([]UserExportData, error) {
 
 	result := make([]UserExportData, 0, len(users))
 	for _, user := range users {
-		data, err := s.Export(ctx, user.ID)
+		data, err := s.GetExportData(ctx, user.ID)
 		if err != nil {
 			return nil, fmt.Errorf("export user %d: %w", user.ID, err)
 		}

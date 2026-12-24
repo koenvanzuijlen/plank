@@ -33,10 +33,11 @@ func TestAddOwnedCopyAlreadyOwned(t *testing.T) {
 	store := newTestStore(t)
 	setupGameOnPCAndPS4(t, store)
 
-	err := store.AddOwnedCopy(t.Context(), 1, 100, 6)
-	if !errors.Is(err, ErrAlreadyOwnedOnPlatform) {
-		t.Errorf("AddOwnedCopy() error = %v, want %v", err, ErrAlreadyOwnedOnPlatform)
+	if err := store.AddOwnedCopy(t.Context(), 1, 100, 6); err != nil {
+		t.Errorf("AddOwnedCopy() error = %v, want nil", err)
 	}
+
+	assertPlatformIDs(t, getGame(t, store, 100).OwnedPlatforms, 6)
 }
 
 func TestAddOwnedCopyWishlisted(t *testing.T) {
@@ -127,10 +128,11 @@ func TestRemoveOwnedCopyNotFound(t *testing.T) {
 			store := newTestStore(t)
 			setupDLCOwnership(t, store)
 
-			err := store.RemoveOwnedCopy(t.Context(), 1, 100, tt.platformIGDBID)
-			if !errors.Is(err, ErrOwnedCopyNotFound) {
-				t.Errorf("RemoveOwnedCopy() error = %v, want %v", err, ErrOwnedCopyNotFound)
+			if err := store.RemoveOwnedCopy(t.Context(), 1, 100, tt.platformIGDBID); err != nil {
+				t.Errorf("RemoveOwnedCopy() error = %v, want nil", err)
 			}
+
+			assertPlatformIDs(t, getGame(t, store, 100).OwnedPlatforms, 6, 48)
 		})
 	}
 }

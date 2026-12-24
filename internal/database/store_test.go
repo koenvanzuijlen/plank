@@ -27,7 +27,7 @@ func TestInTx(t *testing.T) {
 			ctx := t.Context()
 
 			err := store.inTx(ctx, func(q *dbgen.Queries) error {
-				_, err := q.InsertUser(ctx, dbgen.InsertUserParams{Username: "anna", PasswordHash: "hash", Role: "user"})
+				_, err := q.CreateUser(ctx, dbgen.CreateUserParams{Username: "anna", PasswordHash: "hash", Role: "user"})
 				if err != nil {
 					return err
 				}
@@ -37,9 +37,9 @@ func TestInTx(t *testing.T) {
 				t.Errorf("inTx() = %v, want %v", err, tt.fnErr)
 			}
 
-			_, _, err = store.UserByUsername(ctx, "anna")
+			_, _, err = store.GetUserByUsername(ctx, "anna")
 			if !errors.Is(err, tt.wantUserErr) {
-				t.Errorf("UserByUsername() error = %v, want %v", err, tt.wantUserErr)
+				t.Errorf("GetUserByUsername() error = %v, want %v", err, tt.wantUserErr)
 			}
 
 			// This write fails when the transaction still holds the write lock.

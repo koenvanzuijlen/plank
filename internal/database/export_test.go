@@ -58,35 +58,35 @@ func findExportGame(t *testing.T, games []ExportGame, igdbID int64) ExportGame {
 	return games[i]
 }
 
-func TestExportLists(t *testing.T) {
+func TestGetExportDataLists(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)
 	setupExport(t, store)
 
-	data, err := store.Export(t.Context(), 1)
+	data, err := store.GetExportData(t.Context(), 1)
 	if err != nil {
-		t.Fatalf("Export() failed: %v", err)
+		t.Fatalf("GetExportData() failed: %v", err)
 	}
 
 	if got, want := exportIGDBIDs(data.Library), []int64{201, 202, 100, 300}; !slices.Equal(got, want) {
-		t.Errorf("Export() library IGDB IDs = %v, want %v", got, want)
+		t.Errorf("GetExportData() library IGDB IDs = %v, want %v", got, want)
 	}
 	if got, want := exportIGDBIDs(data.Wishlist), []int64{500}; !slices.Equal(got, want) {
-		t.Errorf("Export() wishlist IGDB IDs = %v, want %v", got, want)
+		t.Errorf("GetExportData() wishlist IGDB IDs = %v, want %v", got, want)
 	}
 	if slices.Contains(exportIGDBIDs(data.Library), 600) || slices.Contains(exportIGDBIDs(data.Wishlist), 600) {
-		t.Errorf("Export() contains game 600 of user 2, want it missing")
+		t.Errorf("GetExportData() contains game 600 of user 2, want it missing")
 	}
 }
 
-func TestExportCopies(t *testing.T) {
+func TestGetExportDataCopies(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)
 	setupExport(t, store)
 
-	data, err := store.Export(t.Context(), 1)
+	data, err := store.GetExportData(t.Context(), 1)
 	if err != nil {
-		t.Fatalf("Export() failed: %v", err)
+		t.Fatalf("GetExportData() failed: %v", err)
 	}
 
 	tests := []struct {
@@ -109,30 +109,30 @@ func TestExportCopies(t *testing.T) {
 			got[c.Platform.IgdbID] = dlcIDs
 		}
 		if len(got) != len(tt.want) {
-			t.Errorf("Export() game %d copies = %v, want %v", tt.igdbID, got, tt.want)
+			t.Errorf("GetExportData() game %d copies = %v, want %v", tt.igdbID, got, tt.want)
 			continue
 		}
 		for platformID, wantDLC := range tt.want {
 			if gotDLC, ok := got[platformID]; !ok || !slices.Equal(gotDLC, wantDLC) {
-				t.Errorf("Export() game %d platform %d owned DLC IDs = %v, want %v", tt.igdbID, platformID, gotDLC, wantDLC)
+				t.Errorf("GetExportData() game %d platform %d owned DLC IDs = %v, want %v", tt.igdbID, platformID, gotDLC, wantDLC)
 			}
 		}
 	}
 }
 
-func TestExportPlaythroughs(t *testing.T) {
+func TestGetExportDataPlaythroughs(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)
 	setupExport(t, store)
 
-	data, err := store.Export(t.Context(), 1)
+	data, err := store.GetExportData(t.Context(), 1)
 	if err != nil {
-		t.Fatalf("Export() failed: %v", err)
+		t.Fatalf("GetExportData() failed: %v", err)
 	}
 
 	game := findExportGame(t, data.Library, 100)
 	if len(game.Playthroughs) != 2 {
-		t.Fatalf("len(Export() game 100 playthroughs) = %d, want 2", len(game.Playthroughs))
+		t.Fatalf("len(GetExportData() game 100 playthroughs) = %d, want 2", len(game.Playthroughs))
 	}
 
 	wants := []struct {
@@ -146,24 +146,24 @@ func TestExportPlaythroughs(t *testing.T) {
 	for i, want := range wants {
 		got := game.Playthroughs[i]
 		if got.Playthrough.StartedAt == nil || !got.Playthrough.StartedAt.Equal(want.startedAt) {
-			t.Errorf("Export() playthrough %d StartedAt = %v, want %v", i, derefOrNil(got.Playthrough.StartedAt), want.startedAt)
+			t.Errorf("GetExportData() playthrough %d StartedAt = %v, want %v", i, derefOrNil(got.Playthrough.StartedAt), want.startedAt)
 		}
 		if gotName := derefOrNil(got.Playthrough.Name); gotName != want.name {
-			t.Errorf("Export() playthrough %d Name = %v, want %v", i, gotName, want.name)
+			t.Errorf("GetExportData() playthrough %d Name = %v, want %v", i, gotName, want.name)
 		}
 		if gotPlatform := derefOrNil(got.PlatformIgdbID); gotPlatform != want.platform {
-			t.Errorf("Export() playthrough %d platform IGDB ID = %v, want %v", i, gotPlatform, want.platform)
+			t.Errorf("GetExportData() playthrough %d platform IGDB ID = %v, want %v", i, gotPlatform, want.platform)
 		}
 	}
 
 	if got := findExportGame(t, data.Library, 300).Playthroughs; len(got) != 0 {
-		t.Errorf("len(Export() game 300 playthroughs) = %d, want 0", len(got))
+		t.Errorf("len(GetExportData() game 300 playthroughs) = %d, want 0", len(got))
 	}
 }
 
-// TestExportGameLists checks that the export holds the lists of the user sorted by name, with the games of each list
-// sorted by title and their dates, and without the lists of other users.
-func TestExportGameLists(t *testing.T) {
+// TestGetExportDataGameLists checks that the export holds the lists of the user sorted by name, with the games of each
+// list sorted by title and their dates, and without the lists of other users.
+func TestGetExportDataGameLists(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)
 	ctx := t.Context()
@@ -187,12 +187,12 @@ func TestExportGameLists(t *testing.T) {
 		t.Fatalf("AddToGameList(300) failed: %v", err)
 	}
 
-	data, err := store.Export(ctx, 1)
+	data, err := store.GetExportData(ctx, 1)
 	if err != nil {
-		t.Fatalf("Export() failed: %v", err)
+		t.Fatalf("GetExportData() failed: %v", err)
 	}
 	if len(data.Lists) != 2 {
-		t.Fatalf("len(Export() lists) = %d, want 2", len(data.Lists))
+		t.Fatalf("len(GetExportData() lists) = %d, want 2", len(data.Lists))
 	}
 
 	wants := []struct {
@@ -206,7 +206,7 @@ func TestExportGameLists(t *testing.T) {
 	for i, want := range wants {
 		got := data.Lists[i]
 		if got.List.Name != want.name {
-			t.Errorf("Export() list %d name = %q, want %q", i, got.List.Name, want.name)
+			t.Errorf("GetExportData() list %d name = %q, want %q", i, got.List.Name, want.name)
 		}
 		ids := make([]int64, 0, len(got.Games))
 		dates := make([]time.Time, 0, len(got.Games))
@@ -215,10 +215,10 @@ func TestExportGameLists(t *testing.T) {
 			dates = append(dates, item.AddedAt)
 		}
 		if !slices.Equal(ids, want.igdbIDs) {
-			t.Errorf("Export() list %d IGDB IDs = %v, want %v", i, ids, want.igdbIDs)
+			t.Errorf("GetExportData() list %d IGDB IDs = %v, want %v", i, ids, want.igdbIDs)
 		}
 		if !slices.EqualFunc(dates, want.addedAt, time.Time.Equal) {
-			t.Errorf("Export() list %d added at = %v, want %v", i, dates, want.addedAt)
+			t.Errorf("GetExportData() list %d added at = %v, want %v", i, dates, want.addedAt)
 		}
 	}
 }
@@ -232,8 +232,9 @@ func exportTitles(games []ExportGame) []string {
 	return titles
 }
 
-// TestExportAll checks that each user gets the own library, wishlist and lists, and that the users are sorted by username.
-func TestExportAll(t *testing.T) {
+// TestListExportData checks that each user gets the own library, wishlist and lists, and that the users are sorted by
+// username.
+func TestListExportData(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)
 	ctx := t.Context()
@@ -255,12 +256,12 @@ func TestExportAll(t *testing.T) {
 	}
 	createGameList(t, store, anna.ID, "Mine")
 
-	got, err := store.ExportAll(ctx)
+	got, err := store.ListExportData(ctx)
 	if err != nil {
-		t.Fatalf("ExportAll() failed: %v", err)
+		t.Fatalf("ListExportData() failed: %v", err)
 	}
 	if len(got) != 2 {
-		t.Fatalf("len(ExportAll()) = %d, want %d", len(got), 2)
+		t.Fatalf("len(ListExportData()) = %d, want %d", len(got), 2)
 	}
 
 	wants := []struct {
@@ -274,20 +275,20 @@ func TestExportAll(t *testing.T) {
 	}
 	for i, want := range wants {
 		if got[i].User.Username != want.username {
-			t.Errorf("ExportAll()[%d] username = %q, want %q", i, got[i].User.Username, want.username)
+			t.Errorf("ListExportData()[%d] username = %q, want %q", i, got[i].User.Username, want.username)
 		}
 		if titles := exportTitles(got[i].Data.Library); !slices.Equal(titles, want.library) {
-			t.Errorf("ExportAll()[%d] library titles = %v, want %v", i, titles, want.library)
+			t.Errorf("ListExportData()[%d] library titles = %v, want %v", i, titles, want.library)
 		}
 		if titles := exportTitles(got[i].Data.Wishlist); !slices.Equal(titles, want.wishlist) {
-			t.Errorf("ExportAll()[%d] wishlist titles = %v, want %v", i, titles, want.wishlist)
+			t.Errorf("ListExportData()[%d] wishlist titles = %v, want %v", i, titles, want.wishlist)
 		}
 		names := make([]string, 0, len(got[i].Data.Lists))
 		for _, list := range got[i].Data.Lists {
 			names = append(names, list.List.Name)
 		}
 		if !slices.Equal(names, want.lists) {
-			t.Errorf("ExportAll()[%d] list names = %v, want %v", i, names, want.lists)
+			t.Errorf("ListExportData()[%d] list names = %v, want %v", i, names, want.lists)
 		}
 	}
 }

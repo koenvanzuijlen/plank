@@ -20,7 +20,7 @@ const sessionRenewalInterval = 24 * time.Hour
 // ErrSessionNotFound is returned when no session has the given token hash, or the session has expired.
 var ErrSessionNotFound = errors.New("session not found")
 
-// Session is a valid session with its user. Renewed reports whether SessionUser extended the session,
+// Session is a valid session with its user. Renewed reports whether GetSession extended the session,
 // so the caller sends the cookie again with the new ExpiresAt.
 type Session struct {
 	User      User
@@ -40,14 +40,14 @@ func (s *Store) CreateSession(ctx context.Context, userID int64, tokenHash strin
 			return fmt.Errorf("delete expired sessions: %w", err)
 		}
 
-		err = q.InsertSession(ctx, dbgen.InsertSessionParams{
+		err = q.CreateSession(ctx, dbgen.CreateSessionParams{
 			TokenHash: tokenHash,
 			UserID:    userID,
 			CreatedAt: now,
 			ExpiresAt: expiresAt,
 		})
 		if err != nil {
-			return fmt.Errorf("insert session: %w", err)
+			return fmt.Errorf("create session: %w", err)
 		}
 
 		return nil
@@ -59,10 +59,10 @@ func (s *Store) CreateSession(ctx context.Context, userID int64, tokenHash strin
 	return expiresAt, nil
 }
 
-// SessionUser returns the session with tokenHash and its user. It renews the session to now plus SessionLifetime
+// GetSession returns the session with tokenHash and its user. It renews the session to now plus SessionLifetime
 // when the last renewal is more than a day ago.
 // Returns ErrSessionNotFound if the session does not exist or has expired.
-func (s *Store) SessionUser(ctx context.Context, tokenHash string, now time.Time) (Session, error) {
+func (s *Store) GetSession(ctx context.Context, tokenHash string, now time.Time) (Session, error) {
 	now = now.UTC()
 
 	row, err := s.queries.GetSessionUser(ctx, dbgen.GetSessionUserParams{

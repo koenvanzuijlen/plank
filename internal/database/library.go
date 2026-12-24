@@ -328,10 +328,10 @@ func (s *Store) ListLibrary(ctx context.Context, userID int64) ([]LibraryEntry, 
 
 // AddToLibrary adds a game to the user's library, and caches game in the catalog (see saveCatalogGame). A new library
 // entry gets status backlog; an existing one keeps its status and is taken off the wishlist. If platformIGDBID is not
-// nil, the user's copy on that platform is added too. Without a platform the game is in the library without being
-// owned, and adding it again is a no-op. now is the fetch time of the game and the date of the new entry. Returns
-// ErrPlatformNotForGame if the platform isn't in game.Platforms, or ErrAlreadyOwnedOnPlatform if the copy already
-// exists; nothing is saved then.
+// nil, the user's copy on that platform is added too. A copy that exists counts as success. Without a platform the game
+// is in the library without being owned. A repeated add saves the current data of the game. now is the fetch time of
+// the game and the date of the new entry. Returns ErrPlatformNotForGame if the platform isn't in game.Platforms;
+// nothing is saved then.
 func (s *Store) AddToLibrary(
 	ctx context.Context,
 	userID int64,
@@ -370,16 +370,7 @@ func (s *Store) AddToLibrary(
 				return fmt.Errorf("get platform ID: %w", err)
 			}
 
-			_, err = q.CreateOwnedCopy(ctx, dbgen.CreateOwnedCopyParams{
-				UserGameID: userGame.ID,
-				PlatformID: *platformID,
-			})
-			if err != nil {
-				if isUniqueViolation(err) {
-					return ErrAlreadyOwnedOnPlatform
-				}
-				return fmt.Errorf("create owned copy: %w", err)
-			}
+			return createOwnedCopy(ctx, q, userGame.ID, *platformID)
 		}
 
 		return nil
@@ -485,31 +476,29 @@ func (s *Store) EditLibraryGames(
 	})
 }
 
-// RemoveUserGame removes a game from the user's library (wishlisted false) or wishlist (wishlisted true). What else
-// goes with it depends on the entry:
-//   - A library game: its copies, the DLC ownership on those copies, its playthroughs, and the library entries of its
-//     DLC (in the same transaction, since no foreign key links them).
-//   - A library DLC: its status, rating and playthroughs. Ownership of the DLC on the base game's copies is kept.
-//   - A wishlisted game: only the wishlist entry.
+// RemoveFromLibrary removes a game from the user's library. A game that is not in the library, or that is on the
+// wishlist, counts as success and is not changed. What else goes with it depends on the game:
+//   - A base game: its copies, the DLC ownership on those copies, its playthroughs, and the library entries of its DLC
+//     (in the same transaction, since no foreign key links them).
+//   - A DLC: its status, rating and playthroughs. Ownership of the DLC on the base game's copies is kept.
 //
-// Catalog data (games, platforms, cached DLC lists) stays until the next scheduled refresh deletes the games that
-// nobody uses (DeleteUnusedGames). The game stays in the lists of the user. Returns ErrUserGameNotFound if the game
-// isn't in the given list; nothing is removed then.
-func (s *Store) RemoveUserGame(ctx context.Context, userID, igdbID int64, wishlisted bool) error {
+// Catalog data stays until the next scheduled refresh deletes the games that nobody uses (DeleteUnusedGames). The game
+// stays in the lists of the user.
+func (s *Store) RemoveFromLibrary(ctx context.Context, userID, igdbID int64) error {
 	return s.inTx(ctx, func(q *dbgen.Queries) error {
 		entry, err := q.GetUserGameByIGDBID(ctx, dbgen.GetUserGameByIGDBIDParams{
 			UserID: userID,
 			IgdbID: igdbID,
 		})
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
 		if err != nil {
-			if errors.Is(err, sql.ErrNoRows) {
-				return ErrUserGameNotFound
-			}
 			return fmt.Errorf("get user game by igdb id: %w", err)
 		}
 
-		if entry.UserGame.Wishlisted != wishlisted {
-			return ErrUserGameNotFound
+		if entry.UserGame.Wishlisted {
+			return nil
 		}
 
 		if !igdb.GameType(entry.Game.GameType).DLC() {

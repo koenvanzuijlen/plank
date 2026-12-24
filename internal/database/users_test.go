@@ -52,15 +52,15 @@ func TestCompleteSetup(t *testing.T) {
 		t.Errorf("CompleteSetup() = %v, want %v", user, want)
 	}
 
-	found, hash, err := store.UserByUsername(ctx, "koen")
+	found, hash, err := store.GetUserByUsername(ctx, "koen")
 	if err != nil {
-		t.Fatalf("UserByUsername() error = %v", err)
+		t.Fatalf("GetUserByUsername() error = %v", err)
 	}
 	if found != wantStored {
-		t.Errorf("UserByUsername() user = %v, want %v", found, wantStored)
+		t.Errorf("GetUserByUsername() user = %v, want %v", found, wantStored)
 	}
 	if hash != "hash" {
-		t.Errorf("UserByUsername() hash = %q, want %q", hash, "hash")
+		t.Errorf("GetUserByUsername() hash = %q, want %q", hash, "hash")
 	}
 
 	_, err = store.CompleteSetup(ctx, "other", "hash2")
@@ -68,9 +68,9 @@ func TestCompleteSetup(t *testing.T) {
 		t.Errorf("second CompleteSetup() error = %v, want %v", err, ErrSetupDone)
 	}
 
-	_, _, err = store.UserByUsername(ctx, "other")
+	_, _, err = store.GetUserByUsername(ctx, "other")
 	if !errors.Is(err, ErrUserNotFound) {
-		t.Errorf("UserByUsername(other) error = %v, want %v", err, ErrUserNotFound)
+		t.Errorf("GetUserByUsername(other) error = %v, want %v", err, ErrUserNotFound)
 	}
 }
 
@@ -100,14 +100,14 @@ func TestCompleteSetupKeepsLibrary(t *testing.T) {
 	}
 }
 
-// TestUserByUsernameNotFound checks that an unknown username returns ErrUserNotFound.
-func TestUserByUsernameNotFound(t *testing.T) {
+// TestGetUserByUsernameNotFound checks that an unknown username returns ErrUserNotFound.
+func TestGetUserByUsernameNotFound(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)
 
-	_, _, err := store.UserByUsername(t.Context(), "nobody")
+	_, _, err := store.GetUserByUsername(t.Context(), "nobody")
 	if !errors.Is(err, ErrUserNotFound) {
-		t.Errorf("UserByUsername() error = %v, want %v", err, ErrUserNotFound)
+		t.Errorf("GetUserByUsername() error = %v, want %v", err, ErrUserNotFound)
 	}
 }
 
@@ -164,12 +164,12 @@ func TestRenameUserStoresUsername(t *testing.T) {
 		t.Fatalf("RenameUser() error = %v", err)
 	}
 
-	user, _, err := store.UserByUsername(ctx, "koen2")
+	user, _, err := store.GetUserByUsername(ctx, "koen2")
 	if err != nil {
-		t.Fatalf("UserByUsername() error = %v", err)
+		t.Fatalf("GetUserByUsername() error = %v", err)
 	}
 	if user.ID != 1 {
-		t.Errorf("UserByUsername() ID = %d, want %d", user.ID, 1)
+		t.Errorf("GetUserByUsername() ID = %d, want %d", user.ID, 1)
 	}
 }
 
@@ -199,12 +199,12 @@ func TestChangePassword(t *testing.T) {
 		t.Fatalf("ChangePassword() error = %v", err)
 	}
 
-	hash, err := store.PasswordHash(ctx, 1)
+	hash, err := store.GetPasswordHash(ctx, 1)
 	if err != nil {
-		t.Fatalf("PasswordHash() error = %v", err)
+		t.Fatalf("GetPasswordHash() error = %v", err)
 	}
 	if hash != "new-hash" {
-		t.Errorf("PasswordHash() = %q, want %q", hash, "new-hash")
+		t.Errorf("GetPasswordHash() = %q, want %q", hash, "new-hash")
 	}
 
 	tests := []struct {
@@ -217,9 +217,9 @@ func TestChangePassword(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.tokenHash, func(t *testing.T) {
-			_, err := store.SessionUser(ctx, tt.tokenHash, t0.Add(time.Hour))
+			_, err := store.GetSession(ctx, tt.tokenHash, t0.Add(time.Hour))
 			if !errors.Is(err, tt.wantErr) {
-				t.Errorf("SessionUser(%q) error = %v, want %v", tt.tokenHash, err, tt.wantErr)
+				t.Errorf("GetSession(%q) error = %v, want %v", tt.tokenHash, err, tt.wantErr)
 			}
 		})
 	}
@@ -239,9 +239,9 @@ func TestChangePasswordAllSessions(t *testing.T) {
 		t.Fatalf("ChangePassword() error = %v", err)
 	}
 
-	_, err := store.SessionUser(ctx, "keep", t0.Add(time.Hour))
+	_, err := store.GetSession(ctx, "keep", t0.Add(time.Hour))
 	if !errors.Is(err, ErrSessionNotFound) {
-		t.Errorf("SessionUser() error = %v, want %v", err, ErrSessionNotFound)
+		t.Errorf("GetSession() error = %v, want %v", err, ErrSessionNotFound)
 	}
 }
 
@@ -256,14 +256,14 @@ func TestChangePasswordUnknownUser(t *testing.T) {
 	}
 }
 
-// TestPasswordHashUnknownUser checks that the password hash of an unknown user returns ErrUserNotFound.
-func TestPasswordHashUnknownUser(t *testing.T) {
+// TestGetPasswordHashUnknownUser checks that the password hash of an unknown user returns ErrUserNotFound.
+func TestGetPasswordHashUnknownUser(t *testing.T) {
 	t.Parallel()
 	store := newTwoUserStore(t)
 
-	_, err := store.PasswordHash(t.Context(), 99)
+	_, err := store.GetPasswordHash(t.Context(), 99)
 	if !errors.Is(err, ErrUserNotFound) {
-		t.Errorf("PasswordHash() error = %v, want %v", err, ErrUserNotFound)
+		t.Errorf("GetPasswordHash() error = %v, want %v", err, ErrUserNotFound)
 	}
 }
 
@@ -298,18 +298,18 @@ func TestCreateUser(t *testing.T) {
 				return
 			}
 
-			found, hash, err := store.UserByUsername(ctx, tt.username)
+			found, hash, err := store.GetUserByUsername(ctx, tt.username)
 			if err != nil {
-				t.Fatalf("UserByUsername() error = %v", err)
+				t.Fatalf("GetUserByUsername() error = %v", err)
 			}
 			if found != created {
-				t.Errorf("UserByUsername() user = %v, want %v", found, created)
+				t.Errorf("GetUserByUsername() user = %v, want %v", found, created)
 			}
 			if found.Role != tt.role {
-				t.Errorf("UserByUsername() role = %q, want %q", found.Role, tt.role)
+				t.Errorf("GetUserByUsername() role = %q, want %q", found.Role, tt.role)
 			}
 			if hash != "hash2" {
-				t.Errorf("UserByUsername() hash = %q, want %q", hash, "hash2")
+				t.Errorf("GetUserByUsername() hash = %q, want %q", hash, "hash2")
 			}
 		})
 	}
@@ -371,12 +371,12 @@ func TestSetUserRole(t *testing.T) {
 				return
 			}
 
-			user, _, err := store.UserByUsername(ctx, "anna")
+			user, _, err := store.GetUserByUsername(ctx, "anna")
 			if err != nil {
-				t.Fatalf("UserByUsername() error = %v", err)
+				t.Fatalf("GetUserByUsername() error = %v", err)
 			}
 			if user.Role != tt.role {
-				t.Errorf("UserByUsername() role = %q, want %q", user.Role, tt.role)
+				t.Errorf("GetUserByUsername() role = %q, want %q", user.Role, tt.role)
 			}
 		})
 	}
@@ -410,13 +410,13 @@ func TestSetUserTimeZone(t *testing.T) {
 			}
 		}
 
-		user, _, err := store.UserByUsername(ctx, "koen")
+		user, _, err := store.GetUserByUsername(ctx, "koen")
 		if err != nil {
-			t.Fatalf("%s: UserByUsername() error = %v", step.name, err)
+			t.Fatalf("%s: GetUserByUsername() error = %v", step.name, err)
 		}
 		got := user.TimeZone
 		if (got == nil) != (step.want == nil) || (got != nil && *got != *step.want) {
-			t.Errorf("%s: UserByUsername() time zone = %s, want %s", step.name, timeZoneText(got), timeZoneText(step.want))
+			t.Errorf("%s: GetUserByUsername() time zone = %s, want %s", step.name, timeZoneText(got), timeZoneText(step.want))
 		}
 	}
 }
@@ -490,12 +490,12 @@ func TestSetUserTheme(t *testing.T) {
 			}
 		}
 
-		user, _, err := store.UserByUsername(ctx, "koen")
+		user, _, err := store.GetUserByUsername(ctx, "koen")
 		if err != nil {
-			t.Fatalf("%s: UserByUsername() error = %v", step.name, err)
+			t.Fatalf("%s: GetUserByUsername() error = %v", step.name, err)
 		}
 		if user.Theme != step.want {
-			t.Errorf("%s: UserByUsername() theme = %q, want %q", step.name, user.Theme, step.want)
+			t.Errorf("%s: GetUserByUsername() theme = %q, want %q", step.name, user.Theme, step.want)
 		}
 	}
 }
@@ -526,12 +526,12 @@ func TestSetUserThemeErrors(t *testing.T) {
 				t.Errorf("SetUserTheme() error = %v, want %v", err, tt.wantErr)
 			}
 
-			user, _, err := store.UserByUsername(ctx, "koen")
+			user, _, err := store.GetUserByUsername(ctx, "koen")
 			if err != nil {
-				t.Fatalf("UserByUsername() error = %v", err)
+				t.Fatalf("GetUserByUsername() error = %v", err)
 			}
 			if user.Theme != tt.wantStored {
-				t.Errorf("UserByUsername() theme = %q, want %q", user.Theme, tt.wantStored)
+				t.Errorf("GetUserByUsername() theme = %q, want %q", user.Theme, tt.wantStored)
 			}
 		})
 	}
@@ -594,9 +594,8 @@ func TestDeleteUser(t *testing.T) {
 		})
 	}
 
-	err = store.DeleteUser(ctx, anna.ID)
-	if !errors.Is(err, ErrUserNotFound) {
-		t.Errorf("second DeleteUser() error = %v, want %v", err, ErrUserNotFound)
+	if err := store.DeleteUser(ctx, anna.ID); err != nil {
+		t.Errorf("second DeleteUser() error = %v, want nil", err)
 	}
 }
 

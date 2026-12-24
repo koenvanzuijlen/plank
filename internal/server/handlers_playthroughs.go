@@ -152,7 +152,7 @@ func (server *Server) handleDeletePlaythrough(w http.ResponseWriter, r *http.Req
 	}
 
 	err := server.store.DeletePlaythrough(r.Context(), currentUser(r).ID, igdbID, playthroughID)
-	if err != nil && !errors.Is(err, database.ErrPlaythroughNotFound) {
+	if err != nil {
 		if errors.Is(err, database.ErrUserGameNotFound) {
 			server.renderError(w, r, http.StatusNotFound, "Game not in library")
 		} else {

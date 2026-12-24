@@ -483,8 +483,8 @@ func TestDeletePlaythroughTwice(t *testing.T) {
 	}
 
 	err = store.DeletePlaythrough(ctx, 1, 100, playthrough.ID)
-	if !errors.Is(err, ErrPlaythroughNotFound) {
-		t.Fatalf("err = %v, want %v", err, ErrPlaythroughNotFound)
+	if err != nil {
+		t.Errorf("second DeletePlaythrough() error = %v, want nil", err)
 	}
 }
 
@@ -509,8 +509,13 @@ func TestDeletePlaythroughOtherGame(t *testing.T) {
 	}
 
 	err = store.DeletePlaythrough(ctx, 1, 101, playthrough.ID)
-	if !errors.Is(err, ErrPlaythroughNotFound) {
-		t.Fatalf("err = %v, want %v", err, ErrPlaythroughNotFound)
+	if err != nil {
+		t.Errorf("DeletePlaythrough() error = %v, want nil", err)
+	}
+
+	got := onlyPlaythrough(t, getGame(t, store, 100))
+	if got.Playthrough.ID != playthrough.ID {
+		t.Errorf("Playthrough ID = %d, want %d", got.Playthrough.ID, playthrough.ID)
 	}
 }
 

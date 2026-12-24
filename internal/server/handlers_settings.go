@@ -102,7 +102,7 @@ func (server *Server) handleChangePassword(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	currentHash, err := server.store.PasswordHash(r.Context(), user.ID)
+	currentHash, err := server.store.GetPasswordHash(r.Context(), user.ID)
 	if err != nil {
 		server.logger.Error("failed to get password hash", "error", err)
 		server.renderServerError(w, r)

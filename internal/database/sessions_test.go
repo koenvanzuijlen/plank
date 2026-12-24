@@ -22,8 +22,8 @@ func newSessionStore(t *testing.T) *Store {
 	return store
 }
 
-// TestSessionUser checks expiry, renewal and lookup of sessions.
-func TestSessionUser(t *testing.T) {
+// TestGetSession checks expiry, renewal and lookup of sessions.
+func TestGetSession(t *testing.T) {
 	t.Parallel()
 	t0 := sessionT0
 	tests := []struct {
@@ -44,35 +44,35 @@ func TestSessionUser(t *testing.T) {
 			store := newSessionStore(t)
 			ctx := t.Context()
 
-			session, err := store.SessionUser(ctx, tt.token, tt.now)
+			session, err := store.GetSession(ctx, tt.token, tt.now)
 			if !errors.Is(err, tt.wantErr) {
-				t.Fatalf("SessionUser() error = %v, want %v", err, tt.wantErr)
+				t.Fatalf("GetSession() error = %v, want %v", err, tt.wantErr)
 			}
 			if tt.wantErr != nil {
 				return
 			}
 			if session.User.Username != "koen" {
-				t.Errorf("SessionUser() username = %q, want %q", session.User.Username, "koen")
+				t.Errorf("GetSession() username = %q, want %q", session.User.Username, "koen")
 			}
 			if session.Renewed != tt.wantRenewed {
-				t.Errorf("SessionUser() renewed = %v, want %v", session.Renewed, tt.wantRenewed)
+				t.Errorf("GetSession() renewed = %v, want %v", session.Renewed, tt.wantRenewed)
 			}
 			if !session.ExpiresAt.Equal(tt.wantExpires) {
-				t.Errorf("SessionUser() expires at = %v, want %v", session.ExpiresAt, tt.wantExpires)
+				t.Errorf("GetSession() expires at = %v, want %v", session.ExpiresAt, tt.wantExpires)
 			}
 
 			if !tt.wantRenewed {
 				return
 			}
-			again, err := store.SessionUser(ctx, tt.token, t0.Add(26*time.Hour))
+			again, err := store.GetSession(ctx, tt.token, t0.Add(26*time.Hour))
 			if err != nil {
-				t.Fatalf("second SessionUser() error = %v", err)
+				t.Fatalf("second GetSession() error = %v", err)
 			}
 			if !again.ExpiresAt.Equal(tt.wantExpires) {
-				t.Errorf("second SessionUser() expires at = %v, want %v", again.ExpiresAt, tt.wantExpires)
+				t.Errorf("second GetSession() expires at = %v, want %v", again.ExpiresAt, tt.wantExpires)
 			}
 			if again.Renewed {
-				t.Errorf("second SessionUser() renewed = %v, want %v", again.Renewed, false)
+				t.Errorf("second GetSession() renewed = %v, want %v", again.Renewed, false)
 			}
 		})
 	}
@@ -135,9 +135,9 @@ func TestDeleteSession(t *testing.T) {
 	if err := store.DeleteSession(ctx, "token-a"); err != nil {
 		t.Fatalf("DeleteSession() error = %v", err)
 	}
-	_, err := store.SessionUser(ctx, "token-a", sessionT0.Add(time.Hour))
+	_, err := store.GetSession(ctx, "token-a", sessionT0.Add(time.Hour))
 	if !errors.Is(err, ErrSessionNotFound) {
-		t.Errorf("SessionUser() error = %v, want %v", err, ErrSessionNotFound)
+		t.Errorf("GetSession() error = %v, want %v", err, ErrSessionNotFound)
 	}
 	if err := store.DeleteSession(ctx, "token-a"); err != nil {
 		t.Errorf("second DeleteSession() error = %v, want nil", err)
@@ -164,9 +164,9 @@ func TestSessionNonUTC(t *testing.T) {
 
 	// One hour after the expiry instant, written in a zone that sorts before the stored text.
 	later := time.Date(2026, 1, 31, 13, 0, 0, 0, time.UTC).In(time.FixedZone("y", -12*3600))
-	_, err = store.SessionUser(ctx, "old", later)
+	_, err = store.GetSession(ctx, "old", later)
 	if !errors.Is(err, ErrSessionNotFound) {
-		t.Errorf("SessionUser() error = %v, want %v", err, ErrSessionNotFound)
+		t.Errorf("GetSession() error = %v, want %v", err, ErrSessionNotFound)
 	}
 
 	if _, err := store.CreateSession(ctx, 1, "new", later); err != nil {

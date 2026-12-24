@@ -189,9 +189,9 @@ func (s *Store) UpdatePlaythroughDetails(ctx context.Context, userID, igdbID, pl
 	})
 }
 
-// DeletePlaythrough deletes a playthrough of a library game. The game status is not changed. Returns
-// ErrUserGameNotFound if the game isn't in the library, or ErrPlaythroughNotFound if the playthrough doesn't belong to
-// it.
+// DeletePlaythrough deletes a playthrough of a library game. The game status is not changed. A playthrough that does
+// not exist, or that belongs to another game, counts as success and is not changed. Returns ErrUserGameNotFound if the
+// game isn't in the library.
 func (s *Store) DeletePlaythrough(
 	ctx context.Context,
 	userID,
@@ -203,15 +203,12 @@ func (s *Store) DeletePlaythrough(
 		return fmt.Errorf("get library user game: %w", err)
 	}
 
-	deletedRows, err := s.queries.DeletePlaythrough(ctx, dbgen.DeletePlaythroughParams{
+	_, err = s.queries.DeletePlaythrough(ctx, dbgen.DeletePlaythroughParams{
 		ID:         playthroughID,
 		UserGameID: userGame.ID,
 	})
 	if err != nil {
 		return fmt.Errorf("delete playthrough: %w", err)
-	}
-	if deletedRows == 0 {
-		return ErrPlaythroughNotFound
 	}
 
 	return nil

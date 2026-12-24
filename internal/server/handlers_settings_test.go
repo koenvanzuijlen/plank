@@ -99,13 +99,13 @@ func TestHandleSetTimeZone(t *testing.T) {
 			}
 			assertLocation(t, w, tt.wantLocation)
 
-			user, _, err := server.store.UserByUsername(t.Context(), "admin")
+			user, _, err := server.store.GetUserByUsername(t.Context(), "admin")
 			if err != nil {
-				t.Fatalf("UserByUsername() error = %v", err)
+				t.Fatalf("GetUserByUsername() error = %v", err)
 			}
 			got := user.TimeZone
 			if (got == nil) != (tt.wantStored == nil) || (got != nil && *got != *tt.wantStored) {
-				t.Errorf("UserByUsername() time zone = %v, want %v", derefOrNil(got), derefOrNil(tt.wantStored))
+				t.Errorf("GetUserByUsername() time zone = %v, want %v", derefOrNil(got), derefOrNil(tt.wantStored))
 			}
 		})
 	}
@@ -172,12 +172,12 @@ func TestHandleSetTheme(t *testing.T) {
 			}
 			assertLocation(t, w, tt.wantLocation)
 
-			user, _, err := server.store.UserByUsername(t.Context(), "admin")
+			user, _, err := server.store.GetUserByUsername(t.Context(), "admin")
 			if err != nil {
-				t.Fatalf("UserByUsername() error = %v", err)
+				t.Fatalf("GetUserByUsername() error = %v", err)
 			}
 			if user.Theme != tt.wantStored {
-				t.Errorf("UserByUsername() theme = %q, want %q", user.Theme, tt.wantStored)
+				t.Errorf("GetUserByUsername() theme = %q, want %q", user.Theme, tt.wantStored)
 			}
 		})
 	}
@@ -222,12 +222,12 @@ func TestHandleChangeUsernameStoresNormalized(t *testing.T) {
 		t.Fatalf("status = %d, want %d", w.Code, http.StatusSeeOther)
 	}
 
-	user, _, err := server.store.UserByUsername(t.Context(), "admin2")
+	user, _, err := server.store.GetUserByUsername(t.Context(), "admin2")
 	if err != nil {
-		t.Fatalf("UserByUsername() error = %v", err)
+		t.Fatalf("GetUserByUsername() error = %v", err)
 	}
 	if user.ID != testUserID {
-		t.Errorf("UserByUsername() ID = %d, want %d", user.ID, testUserID)
+		t.Errorf("GetUserByUsername() ID = %d, want %d", user.ID, testUserID)
 	}
 }
 
@@ -286,9 +286,9 @@ func TestHandleChangePasswordKeepsSession(t *testing.T) {
 		t.Fatalf("status = %d, want %d", w.Code, http.StatusSeeOther)
 	}
 
-	hash, err := server.store.PasswordHash(t.Context(), testUserID)
+	hash, err := server.store.GetPasswordHash(t.Context(), testUserID)
 	if err != nil {
-		t.Fatalf("PasswordHash() error = %v", err)
+		t.Fatalf("GetPasswordHash() error = %v", err)
 	}
 	ok, err := auth.VerifyPassword(hash, "new password 123")
 	if err != nil || !ok {

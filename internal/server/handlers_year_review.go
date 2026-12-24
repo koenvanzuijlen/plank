@@ -84,7 +84,7 @@ func (server *Server) handleYearReview(w http.ResponseWriter, r *http.Request) {
 	}
 	slices.Sort(gameIDs)
 	gameIDs = slices.Compact(gameIDs)
-	genresByGame, err := server.store.GenresOfGames(r.Context(), gameIDs)
+	genresByGame, err := server.store.ListGenresOfGames(r.Context(), gameIDs)
 	if err != nil {
 		server.logger.Error("failed to list genres of games", "error", err)
 		server.renderServerError(w, r)

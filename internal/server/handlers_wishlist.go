@@ -73,7 +73,7 @@ func (server *Server) handleWishlist(w http.ResponseWriter, r *http.Request) {
 	wishlistEmpty := len(wishlistedGames) == 0
 
 	if genre != 0 {
-		gameIDs, err := server.store.GameIDsWithGenre(ctx, genre)
+		gameIDs, err := server.store.ListGameIDsWithGenre(ctx, genre)
 		if err != nil {
 			server.logger.Error("failed to list games by genre", "error", err)
 			server.renderServerError(w, r)
@@ -137,7 +137,7 @@ func (server *Server) handleAddToWishlist(w http.ResponseWriter, r *http.Request
 		catalogGameFromIGDB(game),
 		now,
 	)
-	if err != nil && !errors.Is(err, database.ErrAlreadyAdded) {
+	if err != nil {
 		server.logger.Error("failed to add to wishlist", "error", err)
 		server.renderServerError(w, r)
 		return

@@ -162,7 +162,7 @@ func (server *Server) handleSignIn(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	user, hash, err := server.store.UserByUsername(r.Context(), username)
+	user, hash, err := server.store.GetUserByUsername(r.Context(), username)
 	if err != nil {
 		if errors.Is(err, database.ErrUserNotFound) {
 			// Perform dummy password hash to mitigate timing attacks
