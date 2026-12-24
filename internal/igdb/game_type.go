@@ -3,8 +3,6 @@ package igdb
 import (
 	"fmt"
 	"slices"
-	"strconv"
-	"strings"
 )
 
 // GameType is the type of a game as defined by IGDB, such as main game, expansion or remake. See
@@ -95,13 +93,4 @@ func (gt GameType) Standalone() bool {
 // DLC reports whether gt is a DLC type (DLCGameTypes): one that is managed from its parent game.
 func (gt GameType) DLC() bool {
 	return slices.Contains(DLCGameTypes, gt)
-}
-
-// gameTypeFilter returns types as a comma-separated list of IDs, for a game_type = (...) filter in an IGDB query.
-func gameTypeFilter(types []GameType) string {
-	str := make([]string, 0, len(types))
-	for _, t := range types {
-		str = append(str, strconv.Itoa(int(t)))
-	}
-	return strings.Join(str, ",")
 }

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -16,10 +15,6 @@ var ErrGameNotFound = errors.New("game not found")
 
 // searchLimit is the most games that SearchGames asks for. IGDB accepts at most 500 games in one request.
 const searchLimit = 500
-
-// batchSize is the most IDs that GamesByIDs and DLCsOfGames put in one request, and the most records that IGDB returns
-// for one request. DLCsOfGames and NamedItems ask for pages of this size.
-const batchSize = 500
 
 // searchFields defines the fields that SearchGames requests: enough for a search result. The search never saves a
 // game, so it leaves out the data that only the catalog needs.
@@ -104,7 +99,7 @@ func (c *Client) SearchGames(ctx context.Context, query string) ([]Game, error) 
 	body := fmt.Sprintf(
 		`search "%s"; where platforms != null & game_type = (%s); fields %s; limit %d;`,
 		escaped,
-		gameTypeFilter(StandaloneGameTypes),
+		idList(StandaloneGameTypes),
 		searchFields,
 		searchLimit,
 	)
@@ -153,7 +148,12 @@ func (c *Client) GamesByIDs(ctx context.Context, ids []int64) ([]Game, error) {
 // DLCs returns the DLC of the game with the given IGDB ID (types in DLCGameTypes). A game without DLC gives an empty
 // slice, not an error.
 func (c *Client) DLCs(ctx context.Context, parentID int64) ([]Game, error) {
-	body := fmt.Sprintf(`where parent_game = %d & game_type = (%s); fields %s; limit 500;`, parentID, gameTypeFilter(DLCGameTypes), gameFields)
+	body := fmt.Sprintf(
+		`where parent_game = %d & game_type = (%s); fields %s; limit 500;`,
+		parentID,
+		idList(DLCGameTypes),
+		gameFields,
+	)
 
 	var dlcs []Game
 	if err := c.query(ctx, "/games", body, &dlcs); err != nil {
@@ -169,26 +169,17 @@ func (c *Client) DLCs(ctx context.Context, parentID int64) ([]Game, error) {
 func (c *Client) DLCsOfGames(ctx context.Context, parentIDs []int64) ([]Game, error) {
 	var dlcs []Game
 	for chunk := range slices.Chunk(parentIDs, batchSize) {
-		for offset := 0; ; offset += batchSize {
-			body := fmt.Sprintf(`where parent_game = (%s) & game_type = (%s); fields %s; sort id asc; limit %d; offset %d;`, idList(chunk), gameTypeFilter(DLCGameTypes), gameFields, batchSize, offset)
-			var page []Game
-			if err := c.query(ctx, "/games", body, &page); err != nil {
-				return nil, fmt.Errorf("query DLCs: %w", err)
-			}
-			dlcs = append(dlcs, page...)
-			if len(page) < batchSize {
-				break
-			}
+		body := fmt.Sprintf(
+			`where parent_game = (%s) & game_type = (%s); fields %s;`,
+			idList(chunk),
+			idList(DLCGameTypes),
+			gameFields,
+		)
+		chunkDLCs, err := queryAll[Game](ctx, c, "/games", body)
+		if err != nil {
+			return nil, fmt.Errorf("query DLCs: %w", err)
 		}
+		dlcs = append(dlcs, chunkDLCs...)
 	}
 	return dlcs, nil
-}
-
-// idList returns ids as a comma-separated list for an APICalypse filter, for example "1942,13166".
-func idList(ids []int64) string {
-	strIDs := make([]string, len(ids))
-	for i, id := range ids {
-		strIDs[i] = strconv.FormatInt(id, 10)
-	}
-	return strings.Join(strIDs, ",")
 }
