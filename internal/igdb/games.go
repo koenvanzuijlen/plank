@@ -145,28 +145,10 @@ func (c *Client) GamesByIDs(ctx context.Context, ids []int64) ([]Game, error) {
 	return games, nil
 }
 
-// DLCs returns the DLC of the game with the given IGDB ID (types in DLCGameTypes). A game without DLC gives an empty
-// slice, not an error.
-func (c *Client) DLCs(ctx context.Context, parentID int64) ([]Game, error) {
-	body := fmt.Sprintf(
-		`where parent_game = %d & game_type = (%s); fields %s; limit 500;`,
-		parentID,
-		idList(DLCGameTypes),
-		gameFields,
-	)
-
-	var dlcs []Game
-	if err := c.query(ctx, "/games", body, &dlcs); err != nil {
-		return nil, fmt.Errorf("query DLCs: %w", err)
-	}
-
-	return dlcs, nil
-}
-
-// DLCsOfGames returns the DLC (types in DLCGameTypes) of the games with the given IGDB IDs. Each DLC has the IGDB ID of
-// its game in ParentGameID. It asks for at most batchSize parents per request, and pages through the results in pages
-// of batchSize. No IDs gives no request and no DLC. Returns an error if a request fails.
-func (c *Client) DLCsOfGames(ctx context.Context, parentIDs []int64) ([]Game, error) {
+// DLCs returns the DLC (types in DLCGameTypes) of the games with the given IGDB IDs. Each DLC has the IGDB ID of its
+// game in ParentGameID. It asks for at most batchSize parents per request, and pages through the results in pages of
+// batchSize. No IDs gives no request and no DLC. Returns an error if a request fails.
+func (c *Client) DLCs(ctx context.Context, parentIDs []int64) ([]Game, error) {
 	var dlcs []Game
 	for chunk := range slices.Chunk(parentIDs, batchSize) {
 		body := fmt.Sprintf(

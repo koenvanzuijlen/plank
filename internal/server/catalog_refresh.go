@@ -43,7 +43,7 @@ func (server *Server) RefreshCatalog(ctx context.Context) error {
 		}
 	}
 
-	dlcs, err := server.igdbClient.DLCsOfGames(ctx, parentIDs)
+	dlcs, err := server.igdbClient.DLCs(ctx, parentIDs)
 	if err != nil {
 		return fmt.Errorf("fetch DLCs: %w", err)
 	}

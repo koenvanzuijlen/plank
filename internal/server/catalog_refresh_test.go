@@ -89,9 +89,9 @@ func TestRefreshCatalogDeletesUnusedGames(t *testing.T) {
 func TestRefreshCatalogDLCs(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name        string
-		dlcsOfGames []igdb.Game
-		wantDLCs    int
+		name     string
+		dlcs     []igdb.Game
+		wantDLCs int
 	}{
 		{"with DLC", loadIGDBGames(t, "dlcs.json"), 8},
 		{"without DLC", nil, 0},
@@ -101,14 +101,14 @@ func TestRefreshCatalogDLCs(t *testing.T) {
 			server := newTestServer(t)
 			fake := addStaleTestGame(t, server)
 			fake.games = []igdb.Game{loadIGDBGame(t, "game_by_id.json")}
-			fake.dlcsOfGames = tt.dlcsOfGames
+			fake.dlcs = tt.dlcs
 
 			if err := server.RefreshCatalog(t.Context()); err != nil {
 				t.Fatalf("RefreshCatalog() failed: %v", err)
 			}
 
-			if len(fake.dlcsOfGamesIDs) != 1 || fake.dlcsOfGamesIDs[0] != 1942 {
-				t.Errorf("RefreshCatalog() DLCsOfGames IDs = %v, want %v", fake.dlcsOfGamesIDs, []int64{1942})
+			if len(fake.dlcsParentIDs) != 1 || fake.dlcsParentIDs[0] != 1942 {
+				t.Errorf("RefreshCatalog() DLCs parent IDs = %v, want %v", fake.dlcsParentIDs, []int64{1942})
 			}
 			details := getTestGame(t, server)
 			if len(details.DLCs) != tt.wantDLCs {
@@ -134,8 +134,8 @@ func TestRefreshCatalogSkipsDLCLists(t *testing.T) {
 		t.Fatalf("RefreshCatalog() failed: %v", err)
 	}
 
-	if len(fake.dlcsOfGamesIDs) != 1 || fake.dlcsOfGamesIDs[0] != 1942 {
-		t.Errorf("RefreshCatalog() DLCsOfGames IDs = %v, want %v", fake.dlcsOfGamesIDs, []int64{1942})
+	if len(fake.dlcsParentIDs) != 1 || fake.dlcsParentIDs[0] != 1942 {
+		t.Errorf("RefreshCatalog() DLCs parent IDs = %v, want %v", fake.dlcsParentIDs, []int64{1942})
 	}
 }
 
@@ -152,19 +152,19 @@ func TestRefreshCatalogMissingGame(t *testing.T) {
 	if title := getTestGame(t, server).Game.Title; title != "Old title" {
 		t.Errorf("RefreshCatalog() title = %v, want %v", title, "Old title")
 	}
-	if len(fake.dlcsOfGamesIDs) != 0 {
-		t.Errorf("RefreshCatalog() DLCsOfGames IDs = %v, want none", fake.dlcsOfGamesIDs)
+	if len(fake.dlcsParentIDs) != 0 {
+		t.Errorf("RefreshCatalog() DLCs parent IDs = %v, want none", fake.dlcsParentIDs)
 	}
 }
 
 func TestRefreshCatalogErrors(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name           string
-		withGame       bool
-		gamesErr       error
-		dlcsOfGamesErr error
-		wantTitle      string
+		name      string
+		withGame  bool
+		gamesErr  error
+		dlcsErr   error
+		wantTitle string
 	}{
 		{"games fail", false, errors.New("down"), nil, "Old title"},
 		{"DLC fail", true, nil, errors.New("down"), "The Witcher 3: Wild Hunt"},
@@ -177,7 +177,7 @@ func TestRefreshCatalogErrors(t *testing.T) {
 				fake.games = []igdb.Game{loadIGDBGame(t, "game_by_id.json")}
 			}
 			fake.gamesErr = tt.gamesErr
-			fake.dlcsOfGamesErr = tt.dlcsOfGamesErr
+			fake.dlcsErr = tt.dlcsErr
 
 			if err := server.RefreshCatalog(t.Context()); err == nil {
 				t.Error("RefreshCatalog() error = nil, want an error")

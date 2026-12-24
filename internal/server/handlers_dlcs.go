@@ -18,7 +18,7 @@ func (server *Server) fetchDLCs(ctx context.Context, igdbID int64) error {
 
 	igdbCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	dlcs, err := server.igdbClient.DLCs(igdbCtx, igdbID)
+	dlcs, err := server.igdbClient.DLCs(igdbCtx, []int64{igdbID})
 	if err != nil {
 		return fmt.Errorf("fetch from igdb: %w", err)
 	}

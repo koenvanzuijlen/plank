@@ -17,8 +17,7 @@ type IGDBClient interface {
 	SearchGames(ctx context.Context, query string) ([]igdb.Game, error)
 	GameByID(ctx context.Context, id int64) (igdb.Game, error)
 	GamesByIDs(ctx context.Context, ids []int64) ([]igdb.Game, error)
-	DLCs(ctx context.Context, parentID int64) ([]igdb.Game, error)
-	DLCsOfGames(ctx context.Context, parentIDs []int64) ([]igdb.Game, error)
+	DLCs(ctx context.Context, parentIDs []int64) ([]igdb.Game, error)
 	NamedItems(ctx context.Context, endpoint string) ([]igdb.NamedItem, error)
 }
 
