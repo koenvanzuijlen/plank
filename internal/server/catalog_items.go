@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/koenvanzuijlen/plank/internal/database"
-	"github.com/koenvanzuijlen/plank/internal/igdb"
 )
 
 // RefreshCatalogItems fetches the full lists of genres, themes, game modes and platforms from IGDB and saves them in
@@ -15,28 +14,18 @@ func (server *Server) RefreshCatalogItems(ctx context.Context) error {
 	started := time.Now()
 	fetchedAt := server.now().UTC()
 
-	lists := make(map[string][]igdb.NamedItem)
-	endpoints := []string{
-		igdb.GenresEndpoint,
-		igdb.ThemesEndpoint,
-		igdb.GameModesEndpoint,
-		igdb.PlatformsEndpoint,
-	}
-	for _, endpoint := range endpoints {
-		items, err := server.igdbClient.NamedItems(ctx, endpoint)
-		if err != nil {
-			return fmt.Errorf("fetch %s: %w", endpoint, err)
-		}
-		lists[endpoint] = items
+	lists, err := server.igdbClient.ItemLists(ctx)
+	if err != nil {
+		return fmt.Errorf("fetch item lists: %w", err)
 	}
 
 	catalogItems := database.CatalogItems{
-		Genres:    catalogItemsFromIGDB(lists[igdb.GenresEndpoint]),
-		Themes:    catalogItemsFromIGDB(lists[igdb.ThemesEndpoint]),
-		GameModes: catalogItemsFromIGDB(lists[igdb.GameModesEndpoint]),
-		Platforms: catalogItemsFromIGDB(lists[igdb.PlatformsEndpoint]),
+		Genres:    catalogItemsFromIGDB(lists.Genres),
+		Themes:    catalogItemsFromIGDB(lists.Themes),
+		GameModes: catalogItemsFromIGDB(lists.GameModes),
+		Platforms: catalogItemsFromIGDB(lists.Platforms),
 	}
-	err := server.store.SaveCatalogItems(ctx, catalogItems, fetchedAt)
+	err = server.store.SaveCatalogItems(ctx, catalogItems, fetchedAt)
 	if err != nil {
 		return fmt.Errorf("save catalog items: %w", err)
 	}

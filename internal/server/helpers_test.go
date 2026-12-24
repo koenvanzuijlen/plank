@@ -41,9 +41,8 @@ type fakeIGDB struct {
 	gamesErr error
 	gamesIDs []int64 // the IDs of the last GamesByIDs call
 
-	namedItems          map[string][]igdb.NamedItem // by endpoint
-	namedItemsErr       error
-	namedItemsEndpoints []string // the endpoints of all NamedItems calls, in order
+	itemLists    igdb.ItemLists
+	itemListsErr error
 }
 
 // SearchGames returns the configured search results and error.
@@ -70,10 +69,9 @@ func (c *fakeIGDB) DLCs(_ context.Context, parentIDs []int64) ([]igdb.Game, erro
 	return c.dlcs, c.dlcsErr
 }
 
-// NamedItems records the endpoint and returns the configured items of endpoint and error.
-func (c *fakeIGDB) NamedItems(_ context.Context, endpoint string) ([]igdb.NamedItem, error) {
-	c.namedItemsEndpoints = append(c.namedItemsEndpoints, endpoint)
-	return c.namedItems[endpoint], c.namedItemsErr
+// ItemLists returns the configured lists and error.
+func (c *fakeIGDB) ItemLists(_ context.Context) (igdb.ItemLists, error) {
+	return c.itemLists, c.itemListsErr
 }
 
 // loadIGDBGames loads a list of IGDB games from a fixture located in the testdata directory.
