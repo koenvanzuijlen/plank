@@ -268,7 +268,7 @@ func (server *Server) handleAddToGameList(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	game, err := server.igdbClient.GameByID(r.Context(), int(igdbID))
+	game, err := server.igdbClient.GameByID(r.Context(), igdbID)
 	if err != nil {
 		if errors.Is(err, igdb.ErrGameNotFound) {
 			server.renderError(w, r, http.StatusNotFound, "Game not found")

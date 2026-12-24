@@ -41,7 +41,7 @@ func TestSearchPanelID(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		panel  string
-		igdbID int
+		igdbID int64
 		want   string
 	}{
 		{"library", 1942, "library-1942"},

@@ -102,7 +102,7 @@ func TestCatalogItemsFromIGDB(t *testing.T) {
 
 func TestCompaniesFromIGDB(t *testing.T) {
 	t.Parallel()
-	involved := func(id int, name string, developer, publisher bool) igdb.InvolvedCompany {
+	involved := func(id int64, name string, developer, publisher bool) igdb.InvolvedCompany {
 		return igdb.InvolvedCompany{Company: igdb.NamedItem{ID: id, Name: name}, Developer: developer, Publisher: publisher}
 	}
 	catalog := func(id int64, name string, developer, publisher bool) database.CatalogCompany {

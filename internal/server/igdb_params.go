@@ -12,7 +12,7 @@ func catalogItemsFromIGDB(items []igdb.NamedItem) []database.CatalogItem {
 	result := make([]database.CatalogItem, len(items))
 	for i, item := range items {
 		result[i] = database.CatalogItem{
-			IGDBID: int64(item.ID),
+			IGDBID: item.ID,
 			Name:   item.Name,
 		}
 	}
@@ -23,7 +23,7 @@ func catalogItemsFromIGDB(items []igdb.NamedItem) []database.CatalogItem {
 // all its roles, in the order of their first appearance. It skips a company without the role developer or publisher.
 func companiesFromIGDB(involved []igdb.InvolvedCompany) []database.CatalogCompany {
 	companies := []database.CatalogCompany{}
-	index := make(map[int]int)
+	index := make(map[int64]int)
 	for _, company := range involved {
 		if !company.Developer && !company.Publisher {
 			continue
@@ -35,7 +35,7 @@ func companiesFromIGDB(involved []igdb.InvolvedCompany) []database.CatalogCompan
 			continue
 		}
 		companies = append(companies, database.CatalogCompany{
-			IGDBID:    int64(company.Company.ID),
+			IGDBID:    company.Company.ID,
 			Name:      company.Company.Name,
 			Developer: company.Developer,
 			Publisher: company.Publisher,
@@ -58,7 +58,7 @@ func catalogPlatformsFromIGDB(game igdb.Game) []database.CatalogPlatform {
 			releasedAt = &t
 		}
 		platforms[i] = database.CatalogPlatform{
-			IGDBID: int64(platform.ID),
+			IGDBID: platform.ID,
 			Name:   platform.Name,
 			Release: database.PlatformRelease{
 				ReleasedAt:  releasedAt,
@@ -78,8 +78,8 @@ func catalogGameFromIGDB(game igdb.Game) database.CatalogGame {
 		releasedAt = time.Unix(int64(game.FirstReleaseDate), 0).UTC()
 	}
 	return database.CatalogGame{
-		IGDBID:       int64(game.ID),
-		ParentIGDBID: ptrIfNonZero(int64(game.ParentGameID)),
+		IGDBID:       game.ID,
+		ParentIGDBID: ptrIfNonZero(game.ParentGameID),
 		Title:        game.Name,
 		GameType:     game.GameType,
 		CoverURL:     ptrIfNonZero(game.CoverURL()),

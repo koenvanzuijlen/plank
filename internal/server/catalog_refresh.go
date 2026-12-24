@@ -25,17 +25,13 @@ func (server *Server) RefreshCatalog(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("list catalog: %w", err)
 	}
-	igdbIDs := make([]int, len(catalogIDs))
-	for i, id := range catalogIDs {
-		igdbIDs[i] = int(id)
-	}
 
-	games, err := server.igdbClient.GamesByIDs(ctx, igdbIDs)
+	games, err := server.igdbClient.GamesByIDs(ctx, catalogIDs)
 	if err != nil {
 		return fmt.Errorf("fetch games: %w", err)
 	}
 
-	var parentIDs []int
+	var parentIDs []int64
 	for _, game := range games {
 		err := server.store.SaveGame(ctx, catalogGameFromIGDB(game), fetchedAt)
 		if err != nil {
@@ -52,13 +48,13 @@ func (server *Server) RefreshCatalog(ctx context.Context) error {
 		return fmt.Errorf("fetch DLCs: %w", err)
 	}
 
-	dlcsByParent := make(map[int][]database.CatalogGame, len(parentIDs))
+	dlcsByParent := make(map[int64][]database.CatalogGame, len(parentIDs))
 	for _, dlc := range dlcs {
 		dlcsByParent[dlc.ParentGameID] = append(dlcsByParent[dlc.ParentGameID], catalogGameFromIGDB(dlc))
 	}
 
 	for _, parentID := range parentIDs {
-		err := server.store.SaveDLCs(ctx, int64(parentID), dlcsByParent[parentID], fetchedAt)
+		err := server.store.SaveDLCs(ctx, parentID, dlcsByParent[parentID], fetchedAt)
 		if err != nil {
 			return fmt.Errorf("save DLCs of %d: %w", parentID, err)
 		}

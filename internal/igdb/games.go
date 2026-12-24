@@ -37,7 +37,7 @@ type Cover struct {
 // NamedItem is an IGDB record that Plank uses only by its ID and its name, such as a platform, a genre, a theme, a
 // game mode, a company, a series or a franchise.
 type NamedItem struct {
-	ID   int    `json:"id"`
+	ID   int64  `json:"id"`
 	Name string `json:"name"`
 }
 
@@ -51,8 +51,8 @@ type InvolvedCompany struct {
 
 // Game represents a video game retrieved from the IGDB API.
 type Game struct {
-	ID                int               `json:"id"`
-	ParentGameID      int               `json:"parent_game"`
+	ID                int64             `json:"id"`
+	ParentGameID      int64             `json:"parent_game"`
 	Name              string            `json:"name"`
 	GameType          GameType          `json:"game_type"`
 	Cover             Cover             `json:"cover"`
@@ -116,7 +116,7 @@ func (c *Client) SearchGames(ctx context.Context, query string) ([]Game, error) 
 }
 
 // GameByID returns the game with the given IGDB ID. Returns ErrGameNotFound if there is no such game.
-func (c *Client) GameByID(ctx context.Context, id int) (Game, error) {
+func (c *Client) GameByID(ctx context.Context, id int64) (Game, error) {
 	body := fmt.Sprintf(`where id = %d; fields %s;`, id, gameFields)
 
 	var games []Game
@@ -132,7 +132,7 @@ func (c *Client) GameByID(ctx context.Context, id int) (Game, error) {
 // GamesByIDs returns the games with the given IGDB IDs, in requests of at most batchSize IDs. IGDB IDs without a game
 // are left out of the result, so the result can be shorter than ids. No IDs gives no request and no games. Returns an
 // error if a request fails.
-func (c *Client) GamesByIDs(ctx context.Context, ids []int) ([]Game, error) {
+func (c *Client) GamesByIDs(ctx context.Context, ids []int64) ([]Game, error) {
 	var games []Game
 	for chunk := range slices.Chunk(ids, batchSize) {
 		body := fmt.Sprintf(`where id = (%s); fields %s; limit %d;`, idList(chunk), gameFields, batchSize)
@@ -147,7 +147,7 @@ func (c *Client) GamesByIDs(ctx context.Context, ids []int) ([]Game, error) {
 
 // DLCs returns the DLC of the game with the given IGDB ID (types in DLCGameTypes). A game without DLC gives an empty
 // slice, not an error.
-func (c *Client) DLCs(ctx context.Context, parentID int) ([]Game, error) {
+func (c *Client) DLCs(ctx context.Context, parentID int64) ([]Game, error) {
 	body := fmt.Sprintf(`where parent_game = %d & game_type = (%s); fields %s; limit 500;`, parentID, gameTypeFilter(DLCGameTypes), gameFields)
 
 	var dlcs []Game
@@ -161,7 +161,7 @@ func (c *Client) DLCs(ctx context.Context, parentID int) ([]Game, error) {
 // DLCsOfGames returns the DLC (types in DLCGameTypes) of the games with the given IGDB IDs. Each DLC has the IGDB ID of
 // its game in ParentGameID. It asks for at most batchSize parents per request, and pages through the results in pages
 // of batchSize. No IDs gives no request and no DLC. Returns an error if a request fails.
-func (c *Client) DLCsOfGames(ctx context.Context, parentIDs []int) ([]Game, error) {
+func (c *Client) DLCsOfGames(ctx context.Context, parentIDs []int64) ([]Game, error) {
 	var dlcs []Game
 	for chunk := range slices.Chunk(parentIDs, batchSize) {
 		for offset := 0; ; offset += batchSize {
@@ -180,10 +180,10 @@ func (c *Client) DLCsOfGames(ctx context.Context, parentIDs []int) ([]Game, erro
 }
 
 // idList returns ids as a comma-separated list for an APICalypse filter, for example "1942,13166".
-func idList(ids []int) string {
+func idList(ids []int64) string {
 	strIDs := make([]string, len(ids))
 	for i, id := range ids {
-		strIDs[i] = strconv.Itoa(id)
+		strIDs[i] = strconv.FormatInt(id, 10)
 	}
 	return strings.Join(strIDs, ",")
 }

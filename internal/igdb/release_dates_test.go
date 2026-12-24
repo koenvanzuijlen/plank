@@ -6,7 +6,7 @@ import (
 )
 
 // releaseDate returns an IGDB release date entry with the given fields.
-func releaseDate(platform, date int, format, status string) ReleaseDate {
+func releaseDate(platform int64, date int, format, status string) ReleaseDate {
 	entry := ReleaseDate{Platform: platform, Date: date}
 	entry.DateFormat.Format = format
 	entry.Status.Name = status
@@ -44,44 +44,44 @@ func TestPlatformReleases(t *testing.T) {
 	tests := []struct {
 		name    string
 		entries []ReleaseDate
-		want    map[int]PlatformRelease
+		want    map[int64]PlatformRelease
 	}{
-		{"none", nil, map[int]PlatformRelease{}},
+		{"none", nil, map[int64]PlatformRelease{}},
 		{
 			"earliest region",
 			[]ReleaseDate{releaseDate(6, 1432080000, day, "Full Release"), releaseDate(6, 1431993600, day, "Full Release")},
-			map[int]PlatformRelease{6: {1431993600, day, false}},
+			map[int64]PlatformRelease{6: {1431993600, day, false}},
 		},
 		{
 			"earliest region first",
 			[]ReleaseDate{releaseDate(6, 1431993600, day, "Full Release"), releaseDate(6, 1432080000, day, "Full Release")},
-			map[int]PlatformRelease{6: {1431993600, day, false}},
+			map[int64]PlatformRelease{6: {1431993600, day, false}},
 		},
 		{
 			"full release first",
 			[]ReleaseDate{releaseDate(169, 1670976000, day, "Full Release"), releaseDate(169, 1640995200, day, "Early Access")},
-			map[int]PlatformRelease{169: {1670976000, day, false}},
+			map[int64]PlatformRelease{169: {1670976000, day, false}},
 		},
 		{
 			"full beats early access",
 			[]ReleaseDate{releaseDate(169, 1640995200, day, "Early Access"), releaseDate(169, 1670976000, day, "Full Release")},
-			map[int]PlatformRelease{169: {1670976000, day, false}},
+			map[int64]PlatformRelease{169: {1670976000, day, false}},
 		},
 		{
 			"early access only",
 			[]ReleaseDate{releaseDate(169, 1640995200, day, "Early Access")},
-			map[int]PlatformRelease{169: {1640995200, day, true}},
+			map[int64]PlatformRelease{169: {1640995200, day, true}},
 		},
 		{
 			"known date beats TBD",
 			[]ReleaseDate{releaseDate(130, 0, "TBD", "Full Release"), releaseDate(130, 1571097600, day, "Full Release")},
-			map[int]PlatformRelease{130: {1571097600, day, false}},
+			map[int64]PlatformRelease{130: {1571097600, day, false}},
 		},
-		{"beta skipped", []ReleaseDate{releaseDate(6, 1400000000, day, "Beta")}, map[int]PlatformRelease{}},
+		{"beta skipped", []ReleaseDate{releaseDate(6, 1400000000, day, "Beta")}, map[int64]PlatformRelease{}},
 		{
 			"two platforms",
 			[]ReleaseDate{releaseDate(6, 1431993600, day, "Full Release"), releaseDate(48, 1431993600, day, "Full Release")},
-			map[int]PlatformRelease{6: {1431993600, day, false}, 48: {1431993600, day, false}},
+			map[int64]PlatformRelease{6: {1431993600, day, false}, 48: {1431993600, day, false}},
 		},
 	}
 	for _, tt := range tests {

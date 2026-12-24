@@ -62,8 +62,8 @@ func readSearchFixture(t *testing.T) []byte {
 }
 
 // gameIDs returns the IGDB IDs of games, in order.
-func gameIDs(games []Game) []int {
-	ids := make([]int, len(games))
+func gameIDs(games []Game) []int64 {
+	ids := make([]int64, len(games))
 	for i, g := range games {
 		ids[i] = g.ID
 	}
@@ -104,7 +104,7 @@ func TestSearchGames(t *testing.T) {
 	}
 
 	// Rated games come first, most rated first. Unrated games follow in the order of the text search.
-	wantIDs := []int{
+	wantIDs := []int64{
 		1942, 478, 80, 20275, 20740, 107300, 19474, 27832, 8765, 9689, 137125, 16209, 387351, 22319, 23473,
 		194662, 220277, 198179, 187249, 128295, 80342, 357524, 44549, 372654,
 	}
@@ -328,10 +328,10 @@ func newRecordingClient(t *testing.T, responses ...[]byte) (*Client, *[]string) 
 }
 
 // numbers returns the integers 1 to n, in order.
-func numbers(n int) []int {
-	ids := make([]int, n)
+func numbers(n int) []int64 {
+	ids := make([]int64, n)
 	for i := range ids {
-		ids[i] = i + 1
+		ids[i] = int64(i + 1)
 	}
 	return ids
 }
@@ -339,13 +339,13 @@ func numbers(n int) []int {
 func TestGamesByIDs(t *testing.T) {
 	tests := []struct {
 		name         string
-		ids          []int
+		ids          []int64
 		response     string
 		wantRequests int
 		wantLastBody []string
 		wantGames    int
 	}{
-		{"one request", []int{1942, 13166}, "game_by_id.json", 1, []string{"where id = (1942,13166)", "limit 500;"}, 1},
+		{"one request", []int64{1942, 13166}, "game_by_id.json", 1, []string{"where id = (1942,13166)", "limit 500;"}, 1},
 		{"no IDs", nil, "game_by_id.json", 0, nil, 0},
 		{"two requests", numbers(501), "empty.json", 2, []string{"where id = (501)"}, 0},
 	}
@@ -377,7 +377,7 @@ func TestGamesByIDsError(t *testing.T) {
 	client := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
 		http.Error(w, "boom", http.StatusInternalServerError)
 	})
-	if _, err := client.GamesByIDs(t.Context(), []int{1942}); err == nil {
+	if _, err := client.GamesByIDs(t.Context(), []int64{1942}); err == nil {
 		t.Error("GamesByIDs() error = nil, want an error")
 	}
 }
@@ -385,7 +385,7 @@ func TestGamesByIDsError(t *testing.T) {
 func TestDLCsOfGames(t *testing.T) {
 	client, bodies := newRecordingClient(t, readFixture(t, "dlcs.json"))
 
-	dlcs, err := client.DLCsOfGames(t.Context(), []int{1942, 1000})
+	dlcs, err := client.DLCsOfGames(t.Context(), []int64{1942, 1000})
 	if err != nil {
 		t.Fatalf("DLCsOfGames() failed: %v", err)
 	}
@@ -406,7 +406,7 @@ func TestDLCsOfGames(t *testing.T) {
 func TestDLCsOfGamesPages(t *testing.T) {
 	fullPage := make([]Game, 500)
 	for i := range fullPage {
-		fullPage[i] = Game{ID: i + 1, ParentGameID: 1942}
+		fullPage[i] = Game{ID: int64(i + 1), ParentGameID: 1942}
 	}
 	first, err := json.Marshal(fullPage)
 	if err != nil {
@@ -414,7 +414,7 @@ func TestDLCsOfGamesPages(t *testing.T) {
 	}
 	client, bodies := newRecordingClient(t, first, []byte("[]"))
 
-	dlcs, err := client.DLCsOfGames(t.Context(), []int{1942})
+	dlcs, err := client.DLCsOfGames(t.Context(), []int64{1942})
 	if err != nil {
 		t.Fatalf("DLCsOfGames() failed: %v", err)
 	}
@@ -433,7 +433,7 @@ func TestDLCsOfGamesError(t *testing.T) {
 	client := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
 		http.Error(w, "boom", http.StatusInternalServerError)
 	})
-	if _, err := client.DLCsOfGames(t.Context(), []int{1942}); err == nil {
+	if _, err := client.DLCsOfGames(t.Context(), []int64{1942}); err == nil {
 		t.Error("DLCsOfGames() error = nil, want an error")
 	}
 }

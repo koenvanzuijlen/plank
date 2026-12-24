@@ -124,7 +124,7 @@ func (server *Server) fetchGame(ctx context.Context, igdbID int64) (igdb.Game, e
 
 	igdbCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	game, err := server.igdbClient.GameByID(igdbCtx, int(igdbID))
+	game, err := server.igdbClient.GameByID(igdbCtx, igdbID)
 	if err != nil {
 		return igdb.Game{}, fmt.Errorf("fetch from igdb: %w", err)
 	}

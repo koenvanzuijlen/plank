@@ -23,8 +23,8 @@ const (
 
 // ReleaseDate is one release of a game on one platform in one region, as IGDB returns it.
 type ReleaseDate struct {
-	Platform   int `json:"platform"`
-	Date       int `json:"date"` // Unix seconds; 0 when IGDB has no date
+	Platform   int64 `json:"platform"`
+	Date       int   `json:"date"` // Unix seconds; 0 when IGDB has no date
 	DateFormat struct {
 		Format string `json:"format"`
 	} `json:"date_format"`
@@ -86,8 +86,8 @@ func (r PlatformRelease) before(other PlatformRelease) bool {
 // PlatformReleases returns the release that Plank shows for each platform of g, by platform IGDB ID: the earliest
 // full release in any region, or the earliest early access release when the platform has no full release. A platform
 // without a release is not in the map.
-func (g Game) PlatformReleases() map[int]PlatformRelease {
-	releases := make(map[int]PlatformRelease)
+func (g Game) PlatformReleases() map[int64]PlatformRelease {
+	releases := make(map[int64]PlatformRelease)
 	for _, entry := range g.ReleaseDates {
 		pr, ok := entry.release()
 		if !ok {

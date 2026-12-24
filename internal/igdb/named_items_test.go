@@ -46,7 +46,7 @@ func TestNamedItems(t *testing.T) {
 func TestNamedItemsPages(t *testing.T) {
 	fullPage := make([]NamedItem, 500)
 	for i := range fullPage {
-		fullPage[i] = NamedItem{ID: i + 1, Name: "Item"}
+		fullPage[i] = NamedItem{ID: int64(i + 1), Name: "Item"}
 	}
 	first, err := json.Marshal(fullPage)
 	if err != nil {

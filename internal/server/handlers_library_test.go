@@ -159,7 +159,7 @@ func postAddDLCVariant(t *testing.T, dlc igdb.Game, body string) *httptest.Respo
 	server := newTestServer(t)
 	fake := addTestGameWithDLCs(t, server)
 	fake.game = dlc
-	return postForm(t, server, "/games/"+strconv.Itoa(dlc.ID)+"/library", body)
+	return postForm(t, server, "/games/"+strconv.FormatInt(dlc.ID, 10)+"/library", body)
 }
 
 func TestHandleAddToLibraryDLCWithPlatform(t *testing.T) {

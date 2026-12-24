@@ -33,7 +33,7 @@ templ searchView(page searchPage) {
 					for _, result := range page.Results {
 						{{
 							game := result.Game
-							url := gameURL(int64(game.ID))
+							url := gameURL(game.ID)
 							cover := game.CoverURL()
 							next := page.ReturnURL + "#" + searchResultID(game.ID)
 							canAdd := result.CanAddToLibrary() || result.CanAddToWishlist() || len(page.GameLists) > 0
@@ -83,7 +83,7 @@ templ searchView(page searchPage) {
 														Owned on
 														<select class="input" name="platform_id">
 															for _, platform := range game.Platforms {
-																<option value={ strconv.Itoa(platform.ID) }>{ platform.Name }</option>
+																<option value={ strconv.FormatInt(platform.ID, 10) }>{ platform.Name }</option>
 															}
 															<option value="">Not owned</option>
 														</select>

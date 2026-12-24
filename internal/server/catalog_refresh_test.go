@@ -40,7 +40,7 @@ func TestRefreshCatalogGames(t *testing.T) {
 	}
 
 	if len(fake.gamesIDs) != 1 || fake.gamesIDs[0] != 1942 {
-		t.Errorf("RefreshCatalog() GamesByIDs IDs = %v, want %v", fake.gamesIDs, []int{1942})
+		t.Errorf("RefreshCatalog() GamesByIDs IDs = %v, want %v", fake.gamesIDs, []int64{1942})
 	}
 	details := getTestGame(t, server)
 	if details.Game.Title != "The Witcher 3: Wild Hunt" {
@@ -79,7 +79,7 @@ func TestRefreshCatalogDeletesUnusedGames(t *testing.T) {
 	}
 
 	if len(fake.gamesIDs) != 1 || fake.gamesIDs[0] != 1942 {
-		t.Errorf("RefreshCatalog() GamesByIDs IDs = %v, want %v", fake.gamesIDs, []int{1942})
+		t.Errorf("RefreshCatalog() GamesByIDs IDs = %v, want %v", fake.gamesIDs, []int64{1942})
 	}
 	if _, err := server.store.GetGame(ctx, testUserID, 1000); !errors.Is(err, database.ErrGameNotInCatalog) {
 		t.Errorf("GetGame(1000) error = %v, want %v", err, database.ErrGameNotInCatalog)
@@ -108,7 +108,7 @@ func TestRefreshCatalogDLCs(t *testing.T) {
 			}
 
 			if len(fake.dlcsOfGamesIDs) != 1 || fake.dlcsOfGamesIDs[0] != 1942 {
-				t.Errorf("RefreshCatalog() DLCsOfGames IDs = %v, want %v", fake.dlcsOfGamesIDs, []int{1942})
+				t.Errorf("RefreshCatalog() DLCsOfGames IDs = %v, want %v", fake.dlcsOfGamesIDs, []int64{1942})
 			}
 			details := getTestGame(t, server)
 			if len(details.DLCs) != tt.wantDLCs {
@@ -135,7 +135,7 @@ func TestRefreshCatalogSkipsDLCLists(t *testing.T) {
 	}
 
 	if len(fake.dlcsOfGamesIDs) != 1 || fake.dlcsOfGamesIDs[0] != 1942 {
-		t.Errorf("RefreshCatalog() DLCsOfGames IDs = %v, want %v", fake.dlcsOfGamesIDs, []int{1942})
+		t.Errorf("RefreshCatalog() DLCsOfGames IDs = %v, want %v", fake.dlcsOfGamesIDs, []int64{1942})
 	}
 }
 

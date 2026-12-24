@@ -17,7 +17,7 @@ func searchResults(games []igdb.Game, states map[int64]database.UserGameState) [
 	for i, game := range games {
 		result[i] = searchResult{
 			Game:  game,
-			State: states[int64(game.ID)],
+			State: states[game.ID],
 		}
 	}
 	return result
