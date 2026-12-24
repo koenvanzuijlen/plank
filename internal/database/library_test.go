@@ -1108,11 +1108,39 @@ func TestAddToLibrarySameGameSamePlatform(t *testing.T) {
 	if err := store.AddToLibrary(ctx, 1, game, new(int64(6)), time.Now().UTC()); err != nil {
 		t.Fatalf("AddToLibrary() first failed: %v", err)
 	}
-	if err := store.AddToLibrary(ctx, 1, game, new(int64(6)), time.Now().UTC()); !errors.Is(err, ErrAlreadyOwnedOnPlatform) {
-		t.Fatalf("AddToLibrary() error = %v, want %v", err, ErrAlreadyOwnedOnPlatform)
+	if err := store.AddToLibrary(ctx, 1, game, new(int64(6)), time.Now().UTC()); err != nil {
+		t.Fatalf("AddToLibrary() second error = %v, want nil", err)
 	}
 
-	assertPlatformIDs(t, getGame(t, store, 100).OwnedPlatforms, 6)
+	library, err := store.ListLibrary(ctx, 1)
+	if err != nil {
+		t.Fatalf("ListLibrary() failed: %v", err)
+	}
+	if len(library) != 1 {
+		t.Fatalf("len(ListLibrary()) = %d, want 1", len(library))
+	}
+	if got, want := library[0].Platforms, []string{"PC"}; !slices.Equal(got, want) {
+		t.Errorf("Platforms = %v, want %v", got, want)
+	}
+}
+
+// TestAddToLibrarySavesGameForExistingCopy checks that an add of a copy that exists commits the new game data: the
+// transaction stays usable after the unique violation.
+func TestAddToLibrarySavesGameForExistingCopy(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	store := newTestStore(t)
+
+	for _, title := range []string{"Old", "New"} {
+		game := newCatalogGame(100, title, newCatalogPlatform(6, "PC"))
+		if err := store.AddToLibrary(ctx, 1, game, new(int64(6)), time.Now().UTC()); err != nil {
+			t.Fatalf("AddToLibrary(%q) failed: %v", title, err)
+		}
+	}
+
+	if got := getGame(t, store, 100).Game.Title; got != "New" {
+		t.Errorf("Title = %q, want %q", got, "New")
+	}
 }
 
 func TestAddToLibraryPreservesStatus(t *testing.T) {

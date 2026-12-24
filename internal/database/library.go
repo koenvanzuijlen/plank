@@ -328,10 +328,10 @@ func (s *Store) ListLibrary(ctx context.Context, userID int64) ([]LibraryEntry, 
 
 // AddToLibrary adds a game to the user's library, and caches game in the catalog (see saveCatalogGame). A new library
 // entry gets status backlog; an existing one keeps its status and is taken off the wishlist. If platformIGDBID is not
-// nil, the user's copy on that platform is added too. Without a platform the game is in the library without being
-// owned, and adding it again is a no-op. now is the fetch time of the game and the date of the new entry. Returns
-// ErrPlatformNotForGame if the platform isn't in game.Platforms, or ErrAlreadyOwnedOnPlatform if the copy already
-// exists; nothing is saved then.
+// nil, the user's copy on that platform is added too. A copy that exists counts as success. Without a platform the game
+// is in the library without being owned. A repeated add saves the current data of the game. now is the fetch time of
+// the game and the date of the new entry. Returns ErrPlatformNotForGame if the platform isn't in game.Platforms;
+// nothing is saved then.
 func (s *Store) AddToLibrary(
 	ctx context.Context,
 	userID int64,
@@ -370,16 +370,7 @@ func (s *Store) AddToLibrary(
 				return fmt.Errorf("get platform ID: %w", err)
 			}
 
-			_, err = q.CreateOwnedCopy(ctx, dbgen.CreateOwnedCopyParams{
-				UserGameID: userGame.ID,
-				PlatformID: *platformID,
-			})
-			if err != nil {
-				if isUniqueViolation(err) {
-					return ErrAlreadyOwnedOnPlatform
-				}
-				return fmt.Errorf("create owned copy: %w", err)
-			}
+			return createOwnedCopy(ctx, q, userGame.ID, *platformID)
 		}
 
 		return nil

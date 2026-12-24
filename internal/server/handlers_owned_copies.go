@@ -25,7 +25,7 @@ func (server *Server) handleAddOwnedCopy(w http.ResponseWriter, r *http.Request)
 	}
 
 	err := server.store.AddOwnedCopy(r.Context(), currentUser(r).ID, igdbID, *platformIGDBID)
-	if err != nil && !errors.Is(err, database.ErrAlreadyOwnedOnPlatform) {
+	if err != nil {
 		if errors.Is(err, database.ErrUserGameNotFound) {
 			server.renderError(w, r, http.StatusNotFound, "Game not in library")
 		} else if errors.Is(err, database.ErrPlatformNotFound) {
@@ -58,7 +58,7 @@ func (server *Server) handleRemoveOwnedCopy(w http.ResponseWriter, r *http.Reque
 	}
 
 	err := server.store.RemoveOwnedCopy(r.Context(), currentUser(r).ID, igdbID, platformIGDBID)
-	if err != nil && !errors.Is(err, database.ErrOwnedCopyNotFound) {
+	if err != nil {
 		if errors.Is(err, database.ErrUserGameNotFound) {
 			server.renderError(w, r, http.StatusNotFound, "Game not in library")
 		} else {

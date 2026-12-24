@@ -228,7 +228,7 @@ func (server *Server) handleAddToLibrary(w http.ResponseWriter, r *http.Request)
 			server.renderError(w, r, http.StatusBadRequest, "Game not available for this platform")
 			return
 		}
-		if err != nil && !errors.Is(err, database.ErrAlreadyOwnedOnPlatform) {
+		if err != nil {
 			server.logger.Error("failed to add to library", "error", err)
 			server.renderServerError(w, r)
 			return
