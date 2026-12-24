@@ -218,7 +218,7 @@ func (server *Server) handleDeleteUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	err := server.store.DeleteUser(r.Context(), userID)
-	if err != nil && !errors.Is(err, database.ErrUserNotFound) {
+	if err != nil {
 		server.logger.Error("failed to delete user", "error", err)
 		server.renderServerError(w, r)
 		return

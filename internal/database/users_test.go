@@ -594,9 +594,8 @@ func TestDeleteUser(t *testing.T) {
 		})
 	}
 
-	err = store.DeleteUser(ctx, anna.ID)
-	if !errors.Is(err, ErrUserNotFound) {
-		t.Errorf("second DeleteUser() error = %v, want %v", err, ErrUserNotFound)
+	if err := store.DeleteUser(ctx, anna.ID); err != nil {
+		t.Errorf("second DeleteUser() error = %v, want nil", err)
 	}
 }
 

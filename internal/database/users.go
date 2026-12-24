@@ -314,8 +314,8 @@ func (s *Store) SetUserTheme(ctx context.Context, userID int64, theme Theme) err
 }
 
 // DeleteUser deletes the user with the library, the wishlist, the lists, the copies, the DLC ownership, the
-// playthroughs and the sessions of the user. The catalog games and platforms stay. Returns ErrUserNotFound if the
-// user does not exist.
+// playthroughs and the sessions of the user. The catalog games and platforms stay. A user that does not exist counts as
+// success.
 func (s *Store) DeleteUser(ctx context.Context, userID int64) error {
 	return s.inTx(ctx, func(q *dbgen.Queries) error {
 		err := q.DeleteUserGamesForUser(ctx, userID)
@@ -323,12 +323,9 @@ func (s *Store) DeleteUser(ctx context.Context, userID int64) error {
 			return fmt.Errorf("delete user games: %w", err)
 		}
 
-		rows, err := q.DeleteUser(ctx, userID)
+		_, err = q.DeleteUser(ctx, userID)
 		if err != nil {
 			return fmt.Errorf("delete user: %w", err)
-		}
-		if rows == 0 {
-			return ErrUserNotFound
 		}
 
 		return nil

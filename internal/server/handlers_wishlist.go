@@ -137,7 +137,7 @@ func (server *Server) handleAddToWishlist(w http.ResponseWriter, r *http.Request
 		catalogGameFromIGDB(game),
 		now,
 	)
-	if err != nil && !errors.Is(err, database.ErrAlreadyAdded) {
+	if err != nil {
 		server.logger.Error("failed to add to wishlist", "error", err)
 		server.renderServerError(w, r)
 		return

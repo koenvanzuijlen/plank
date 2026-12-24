@@ -2,15 +2,11 @@ package database
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 )
-
-// ErrAlreadyAdded is returned when wishlisting a game that is already in the library or on the wishlist.
-var ErrAlreadyAdded = errors.New("game is already in the library or wishlist")
 
 // WishlistEntry is one game on the wishlist of a user, with the date it was added.
 type WishlistEntry struct {
@@ -36,8 +32,8 @@ func (s *Store) ListWishlist(ctx context.Context, userID int64) ([]WishlistEntry
 }
 
 // AddToWishlist adds a game to the user's wishlist, and caches game in the catalog (see saveCatalogGame). now is the
-// fetch time of the game and the date of the new entry. Returns ErrAlreadyAdded if the game is already in the library
-// or on the wishlist.
+// fetch time of the game and the date of the new entry. A game that is already in the library or on the wishlist counts
+// as success and keeps its entry. A repeated add saves the current data of the game.
 func (s *Store) AddToWishlist(
 	ctx context.Context,
 	userID int64,
@@ -50,16 +46,13 @@ func (s *Store) AddToWishlist(
 			return fmt.Errorf("save game: %w", err)
 		}
 
-		insertedRows, err := q.CreateWishlistedUserGame(ctx, dbgen.CreateWishlistedUserGameParams{
+		_, err = q.CreateWishlistedUserGame(ctx, dbgen.CreateWishlistedUserGameParams{
 			UserID:  userID,
 			GameID:  storedGame.ID,
 			AddedAt: now,
 		})
 		if err != nil {
 			return fmt.Errorf("create wishlisted user game: %w", err)
-		}
-		if insertedRows == 0 {
-			return ErrAlreadyAdded
 		}
 
 		return nil
