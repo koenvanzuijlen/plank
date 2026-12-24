@@ -7,7 +7,6 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"reflect"
-	"slices"
 	"strings"
 	"testing"
 
@@ -15,48 +14,6 @@ import (
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 	"github.com/koenvanzuijlen/plank/internal/igdb"
 )
-
-// TestSplitGameLists checks that the lists that hold the game and the other lists keep the order of the rows.
-func TestSplitGameLists(t *testing.T) {
-	t.Parallel()
-	ids := func(lists []dbgen.GameList) []int64 {
-		got := []int64{}
-		for _, l := range lists {
-			got = append(got, l.ID)
-		}
-		return got
-	}
-	row := func(id int64, hasGame bool) dbgen.ListGameListsForGameRow {
-		return dbgen.ListGameListsForGameRow{GameList: dbgen.GameList{ID: id}, HasGame: hasGame}
-	}
-
-	tests := []struct {
-		name        string
-		rows        []dbgen.ListGameListsForGameRow
-		wantWith    []int64
-		wantWithout []int64
-	}{
-		{
-			name:        "mixed",
-			rows:        []dbgen.ListGameListsForGameRow{row(1, true), row(2, false), row(3, true)},
-			wantWith:    []int64{1, 3},
-			wantWithout: []int64{2},
-		},
-		{name: "no rows", rows: nil, wantWith: []int64{}, wantWithout: []int64{}},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			withGame, withoutGame := splitGameLists(tt.rows)
-			if got := ids(withGame); !slices.Equal(got, tt.wantWith) {
-				t.Errorf("splitGameLists() withGame = %v, want %v", got, tt.wantWith)
-			}
-			if got := ids(withoutGame); !slices.Equal(got, tt.wantWithout) {
-				t.Errorf("splitGameLists() withoutGame = %v, want %v", got, tt.wantWithout)
-			}
-		})
-	}
-}
 
 // TestHandleGameListsSection checks what the section "Your lists" of the game page shows without lists, with a list
 // that does not hold the game, and with a list that holds it.

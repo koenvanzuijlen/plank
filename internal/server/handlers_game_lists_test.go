@@ -68,6 +68,31 @@ func TestHandleGameListShowsGames(t *testing.T) {
 	assertBodyContains(t, w, `href="/lists/1?order=asc&amp;sort=added"`)
 }
 
+// TestHandleGameListShowsStatusAndRating checks that the cards of a list show the status and the rating of a library
+// game, and that select mode shows only the status.
+func TestHandleGameListShowsStatusAndRating(t *testing.T) {
+	t.Parallel()
+	server := newTestServer(t)
+	addTestGame(t, server)
+	if w := postForm(t, server, "/games/1942/details", "status=completed&rating=9"); w.Code != http.StatusSeeOther {
+		t.Fatalf("update details status = %d, want %d", w.Code, http.StatusSeeOther)
+	}
+	addToTestGameList(t, server, createTestGameList(t, server, "RPGs"))
+
+	const (
+		badge = `aria-label="Completed"`
+		stars = `4.5 out of 5`
+	)
+
+	w := getPage(t, server, "/lists/1")
+	assertBodyContains(t, w, badge)
+	assertBodyContains(t, w, stars)
+
+	w = getPage(t, server, "/lists/1?select=true")
+	assertBodyContains(t, w, badge)
+	assertBodyNotContains(t, w, stars)
+}
+
 // TestHandleUpdateGameList checks which edits of a list succeed, and that a failed edit keeps the stored name.
 func TestHandleUpdateGameList(t *testing.T) {
 	t.Parallel()

@@ -6,6 +6,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 )
 
 // TestCreateGameList checks that a new list stores its name, its description and its owner.
@@ -320,7 +322,7 @@ func TestAddToGameListErrors(t *testing.T) {
 }
 
 // TestListGameListEntriesStatus checks that the status and the rating come only from the library of the owner of the
-// list, and stay nil for a wishlisted game and a game outside the library.
+// list, and stay empty for a wishlisted game and a game outside the library.
 func TestListGameListEntriesStatus(t *testing.T) {
 	t.Parallel()
 	store := newTwoUserStore(t)
@@ -360,13 +362,13 @@ func TestListGameListEntriesStatus(t *testing.T) {
 
 	tests := []struct {
 		igdbID     int64
-		wantStatus any
-		wantRating any
+		wantStatus GameStatus
+		wantRating int64
 	}{
-		{igdbID: 100, wantStatus: "completed", wantRating: int64(8)},
-		{igdbID: 200, wantStatus: nil, wantRating: nil},
-		{igdbID: 300, wantStatus: nil, wantRating: nil},
-		{igdbID: 400, wantStatus: nil, wantRating: nil},
+		{igdbID: 100, wantStatus: GameStatusCompleted, wantRating: 8},
+		{igdbID: 200, wantStatus: "", wantRating: 0},
+		{igdbID: 300, wantStatus: "", wantRating: 0},
+		{igdbID: 400, wantStatus: "", wantRating: 0},
 	}
 	for i, tt := range tests {
 		got := entries[i]
@@ -374,11 +376,11 @@ func TestListGameListEntriesStatus(t *testing.T) {
 			t.Errorf("entry %d IgdbID = %d, want %d", i, got.Game.IgdbID, tt.igdbID)
 			continue
 		}
-		if status := derefOrNil(got.Status); status != tt.wantStatus {
-			t.Errorf("game %d Status = %v, want %v", tt.igdbID, status, tt.wantStatus)
+		if got.Status != tt.wantStatus {
+			t.Errorf("game %d Status = %q, want %q", tt.igdbID, got.Status, tt.wantStatus)
 		}
-		if rating := derefOrNil(got.Rating); rating != tt.wantRating {
-			t.Errorf("game %d Rating = %v, want %v", tt.igdbID, rating, tt.wantRating)
+		if got.Rating != tt.wantRating {
+			t.Errorf("game %d Rating = %d, want %d", tt.igdbID, got.Rating, tt.wantRating)
 		}
 	}
 }
@@ -454,8 +456,8 @@ func TestRemoveUserGameKeepsGameListItem(t *testing.T) {
 	if len(entries) != 1 || entries[0].Game.IgdbID != 100 {
 		t.Fatalf("ListGameListEntries() = %v, want game 100", entries)
 	}
-	if status := derefOrNil(entries[0].Status); status != nil {
-		t.Errorf("ListGameListEntries() Status = %v, want nil", status)
+	if got := entries[0].Status; got != "" {
+		t.Errorf("ListGameListEntries() Status = %q, want empty", got)
 	}
 }
 
@@ -544,39 +546,58 @@ func TestListGameListsWithoutGames(t *testing.T) {
 	}
 }
 
-// TestListGameListsForGame checks that every list of the user appears, marked when it holds the game, and that the
-// lists of another user do not appear.
+// TestListGameListsForGame checks that the lists of the user are split into the lists that hold the game and the other
+// lists, both sorted by name, and that the lists of another user do not appear.
 func TestListGameListsForGame(t *testing.T) {
 	t.Parallel()
 	store := newTwoUserStore(t)
-	a := createGameList(t, store, 1, "A")
+	d := createGameList(t, store, 1, "D")
 	createGameList(t, store, 1, "B")
+	a := createGameList(t, store, 1, "A")
 	c := createGameList(t, store, 2, "C")
+	addToGameList(t, store, 1, d.ID, newCatalogGame(100, "Halo"), gameListT1)
 	addToGameList(t, store, 1, a.ID, newCatalogGame(100, "Halo"), gameListT1)
 	addToGameList(t, store, 2, c.ID, newCatalogGame(100, "Halo"), gameListT1)
 	gameID := getGame(t, store, 100).Game.ID
 
-	got, err := store.ListGameListsForGame(t.Context(), 1, gameID)
+	withGame, withoutGame, err := store.ListGameListsForGame(t.Context(), 1, gameID)
 	if err != nil {
 		t.Fatalf("ListGameListsForGame() error = %v", err)
 	}
-	if len(got) != 2 {
-		t.Fatalf("len(ListGameListsForGame()) = %d, want 2", len(got))
-	}
 
 	tests := []struct {
-		wantName    string
-		wantHasGame bool
+		name  string
+		lists []dbgen.GameList
+		want  []string
 	}{
-		{wantName: "A", wantHasGame: true},
-		{wantName: "B", wantHasGame: false},
+		{name: "withGame", lists: withGame, want: []string{"A", "D"}},
+		{name: "withoutGame", lists: withoutGame, want: []string{"B"}},
 	}
-	for i, tt := range tests {
-		if got[i].GameList.Name != tt.wantName {
-			t.Errorf("ListGameListsForGame()[%d] Name = %q, want %q", i, got[i].GameList.Name, tt.wantName)
+	for _, tt := range tests {
+		got := make([]string, len(tt.lists))
+		for i, list := range tt.lists {
+			got[i] = list.Name
 		}
-		if got[i].HasGame != tt.wantHasGame {
-			t.Errorf("ListGameListsForGame()[%d] HasGame = %v, want %v", i, got[i].HasGame, tt.wantHasGame)
+		if !slices.Equal(got, tt.want) {
+			t.Errorf("ListGameListsForGame() %s = %v, want %v", tt.name, got, tt.want)
 		}
+	}
+}
+
+// TestListGameListsForGameWithoutLists checks that a user without lists gets no lists, also when another user has a
+// list that holds the game.
+func TestListGameListsForGameWithoutLists(t *testing.T) {
+	t.Parallel()
+	store := newTwoUserStore(t)
+	list := createGameList(t, store, 1, "A")
+	addToGameList(t, store, 1, list.ID, newCatalogGame(100, "Halo"), gameListT1)
+	gameID := getGame(t, store, 100).Game.ID
+
+	withGame, withoutGame, err := store.ListGameListsForGame(t.Context(), 2, gameID)
+	if err != nil {
+		t.Fatalf("ListGameListsForGame() error = %v", err)
+	}
+	if len(withGame) != 0 || len(withoutGame) != 0 {
+		t.Errorf("ListGameListsForGame() = %v, %v, want no lists", withGame, withoutGame)
 	}
 }

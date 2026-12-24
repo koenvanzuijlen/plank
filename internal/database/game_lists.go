@@ -93,6 +93,15 @@ type GameListSummary struct {
 	Covers    []string
 }
 
+// GameListEntry is one game in a list, with the date it was added. Status and Rating come from the library entry of
+// the user. They are empty for a game outside the library, on the wishlist, or without a rating.
+type GameListEntry struct {
+	Game    dbgen.Game
+	AddedAt time.Time
+	Status  GameStatus
+	Rating  int64
+}
+
 // ListGameLists returns the lists of the user, sorted by name, with the game count and the covers of each list.
 func (s *Store) ListGameLists(ctx context.Context, userID int64) ([]GameListSummary, error) {
 	lists, err := s.queries.ListGameListsForUser(ctx, userID)
@@ -140,10 +149,10 @@ func (s *Store) ListGameListsWithoutGames(ctx context.Context, userID int64) ([]
 }
 
 // ListGameListEntries returns the games in the list of the user with the ID listID, sorted by title, with the date
-// each game was added. Status and Rating come from the library entry of the user, and are nil for a game outside
+// each game was added. Status and Rating come from the library entry of the user, and are empty for a game outside
 // the library or on the wishlist. A list that does not exist, or that belongs to another user, gives an empty
 // slice.
-func (s *Store) ListGameListEntries(ctx context.Context, userID, listID int64) ([]dbgen.ListGameListEntriesRow, error) {
+func (s *Store) ListGameListEntries(ctx context.Context, userID, listID int64) ([]GameListEntry, error) {
 	rows, err := s.queries.ListGameListEntries(ctx, dbgen.ListGameListEntriesParams{
 		UserID:     userID,
 		GameListID: listID,
@@ -151,20 +160,46 @@ func (s *Store) ListGameListEntries(ctx context.Context, userID, listID int64) (
 	if err != nil {
 		return nil, fmt.Errorf("list game list entries: %w", err)
 	}
-	return rows, nil
+
+	entries := make([]GameListEntry, 0, len(rows))
+	for _, row := range rows {
+		var rating int64
+		if row.Rating != nil {
+			rating = *row.Rating
+		}
+		entries = append(entries, GameListEntry{
+			Game:    row.Game,
+			AddedAt: row.AddedAt,
+			Status:  gameStatusFrom(row.Status),
+			Rating:  rating,
+		})
+	}
+	return entries, nil
 }
 
-// ListGameListsForGame returns all lists of the user, sorted by name, and reports per list whether it holds the
-// game with the internal ID gameID.
-func (s *Store) ListGameListsForGame(ctx context.Context, userID, gameID int64) ([]dbgen.ListGameListsForGameRow, error) {
+// ListGameListsForGame returns the lists of the user, split into the lists that hold the game with the internal ID
+// gameID and the other lists. Both are sorted by name.
+func (s *Store) ListGameListsForGame(
+	ctx context.Context,
+	userID, gameID int64,
+) (withGame, withoutGame []dbgen.GameList, err error) {
 	rows, err := s.queries.ListGameListsForGame(ctx, dbgen.ListGameListsForGameParams{
 		UserID: userID,
 		GameID: gameID,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("list game lists for game: %w", err)
+		return nil, nil, fmt.Errorf("list game lists for game: %w", err)
 	}
-	return rows, nil
+
+	for _, row := range rows {
+		if row.HasGame {
+			withGame = append(withGame, row.GameList)
+		} else {
+			withoutGame = append(withoutGame, row.GameList)
+		}
+	}
+
+	return withGame, withoutGame, nil
 }
 
 // AddToGameList adds a game to the list of the user with the ID listID, and caches game in the catalog (see

@@ -3,6 +3,7 @@ package database
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 )
@@ -23,10 +24,16 @@ type ExportGame struct {
 	Playthroughs []dbgen.ListPlaythroughsForUserIDRow
 }
 
+// ExportGameListGame is one game in a list of the export, with the date it was added.
+type ExportGameListGame struct {
+	Game    dbgen.Game
+	AddedAt time.Time
+}
+
 // ExportGameList is one list of the user with its games. Games are sorted by title, then by IGDB ID.
 type ExportGameList struct {
 	List  dbgen.GameList
-	Games []dbgen.ListGameListItemsForUserRow
+	Games []ExportGameListGame
 }
 
 // ExportData is all data of one user, as the export writes it.
@@ -110,9 +117,12 @@ func (s *Store) Export(ctx context.Context, userID int64) (ExportData, error) {
 		}
 	}
 
-	itemsByList := make(map[int64][]dbgen.ListGameListItemsForUserRow)
+	itemsByList := make(map[int64][]ExportGameListGame)
 	for _, item := range listItems {
-		itemsByList[item.GameListID] = append(itemsByList[item.GameListID], item)
+		itemsByList[item.GameListID] = append(itemsByList[item.GameListID], ExportGameListGame{
+			Game:    item.Game,
+			AddedAt: item.AddedAt,
+		})
 	}
 	lists := make([]ExportGameList, 0, len(gameLists))
 	for _, list := range gameLists {
