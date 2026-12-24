@@ -5,7 +5,6 @@ import (
 	"slices"
 
 	"github.com/koenvanzuijlen/plank/internal/database"
-	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 )
 
 // homeSampleSize is the number of random games shown in the backlog and wishlist sections of the home page. It
@@ -18,7 +17,7 @@ type homePage struct {
 	PlayingGames  []database.LibraryEntry
 	BacklogGames  []database.LibraryEntry
 	BacklogCount  int
-	WishlistGames []dbgen.ListWishlistedUserGamesRow
+	WishlistGames []database.WishlistEntry
 	WishlistCount int
 }
 

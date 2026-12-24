@@ -5,22 +5,23 @@ import (
 	"testing"
 	"time"
 
+	"github.com/koenvanzuijlen/plank/internal/database"
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 )
 
-// wishlistRowBuilder returns a function that builds wishlist rows with IGDB IDs counting up from 1.
+// wishlistEntryBuilder returns a function that builds wishlist entries with IGDB IDs counting up from 1.
 // A nil added gives the zero time.
-func wishlistRowBuilder() func(title string, released, added *time.Time) dbgen.ListWishlistedUserGamesRow {
+func wishlistEntryBuilder() func(title string, released, added *time.Time) database.WishlistEntry {
 	var nextID int64
-	return func(title string, released, added *time.Time) dbgen.ListWishlistedUserGamesRow {
+	return func(title string, released, added *time.Time) database.WishlistEntry {
 		nextID++
-		row := dbgen.ListWishlistedUserGamesRow{
+		entry := database.WishlistEntry{
 			Game: dbgen.Game{Title: title, IgdbID: nextID, ReleasedAt: released},
 		}
 		if added != nil {
-			row.UserGame.AddedAt = *added
+			entry.AddedAt = *added
 		}
-		return row
+		return entry
 	}
 }
 
@@ -44,32 +45,32 @@ func TestWishlistQueryURL(t *testing.T) {
 	}
 }
 
-// wishlistTitles returns the titles of rows in order.
-func wishlistTitles(rows []dbgen.ListWishlistedUserGamesRow) []string {
-	out := make([]string, 0, len(rows))
-	for _, r := range rows {
-		out = append(out, r.Game.Title)
+// wishlistTitles returns the titles of entries in order.
+func wishlistTitles(entries []database.WishlistEntry) []string {
+	out := make([]string, 0, len(entries))
+	for _, e := range entries {
+		out = append(out, e.Game.Title)
 	}
 	return out
 }
 
 func TestSortWishlist(t *testing.T) {
 	t.Parallel()
-	released := func() []dbgen.ListWishlistedUserGamesRow {
-		r := wishlistRowBuilder()
-		return []dbgen.ListWishlistedUserGamesRow{
-			r("B", day(time.March, 1), nil),
-			r("A", nil, nil),
-			r("C", day(time.January, 1), nil),
+	released := func() []database.WishlistEntry {
+		e := wishlistEntryBuilder()
+		return []database.WishlistEntry{
+			e("B", day(time.March, 1), nil),
+			e("A", nil, nil),
+			e("C", day(time.January, 1), nil),
 		}
 	}
-	added := func() []dbgen.ListWishlistedUserGamesRow {
-		r := wishlistRowBuilder()
-		return []dbgen.ListWishlistedUserGamesRow{
-			r("C", nil, day(time.January, 1)),
-			r("B", nil, day(time.March, 1)),
-			r("A", nil, day(time.March, 1)),
-			r("D", nil, day(time.February, 1)),
+	added := func() []database.WishlistEntry {
+		e := wishlistEntryBuilder()
+		return []database.WishlistEntry{
+			e("C", nil, day(time.January, 1)),
+			e("B", nil, day(time.March, 1)),
+			e("A", nil, day(time.March, 1)),
+			e("D", nil, day(time.February, 1)),
 		}
 	}
 
@@ -77,7 +78,7 @@ func TestSortWishlist(t *testing.T) {
 		name  string
 		sort  wishlistSort
 		order sortOrder
-		games []dbgen.ListWishlistedUserGamesRow
+		games []database.WishlistEntry
 		want  []string
 	}{
 		{
@@ -98,11 +99,11 @@ func TestSortWishlist(t *testing.T) {
 			name:  "same release date ties by title",
 			sort:  wishlistSortReleased,
 			order: sortOrderAsc,
-			games: func() []dbgen.ListWishlistedUserGamesRow {
-				r := wishlistRowBuilder()
-				return []dbgen.ListWishlistedUserGamesRow{
-					r("B", day(time.February, 1), nil),
-					r("A", day(time.February, 1), nil),
+			games: func() []database.WishlistEntry {
+				e := wishlistEntryBuilder()
+				return []database.WishlistEntry{
+					e("B", day(time.February, 1), nil),
+					e("A", day(time.February, 1), nil),
 				}
 			}(),
 			want: []string{"A", "B"},
@@ -125,13 +126,13 @@ func TestSortWishlist(t *testing.T) {
 			name:  "title descending",
 			sort:  wishlistSortTitle,
 			order: sortOrderDesc,
-			games: func() []dbgen.ListWishlistedUserGamesRow {
-				r := wishlistRowBuilder()
-				return []dbgen.ListWishlistedUserGamesRow{
-					r("C", nil, nil),
-					r("A", nil, nil),
-					r("D", nil, nil),
-					r("B", nil, nil),
+			games: func() []database.WishlistEntry {
+				e := wishlistEntryBuilder()
+				return []database.WishlistEntry{
+					e("C", nil, nil),
+					e("A", nil, nil),
+					e("D", nil, nil),
+					e("B", nil, nil),
 				}
 			}(),
 			want: []string{"D", "C", "B", "A"},
