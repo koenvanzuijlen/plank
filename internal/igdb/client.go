@@ -18,6 +18,9 @@ import (
 // maxAttempts is the number of times query sends a request that IGDB rejects with 429 Too Many Requests.
 const maxAttempts = 3
 
+// requestTimeout is the longest time that query may take: the token, all attempts and the waits between them.
+const requestTimeout = 10 * time.Second
+
 // errRateLimited is returned by queryOnce when IGDB responds with 429 Too Many Requests (more than 4 requests per
 // second).
 var errRateLimited = errors.New("rate limited")
@@ -38,9 +41,7 @@ type Client struct {
 // New creates a new IGDB API client with the provided Twitch client ID and client secret.
 func New(clientID, clientSecret string) *Client {
 	return &Client{
-		httpClient: &http.Client{
-			Timeout: 10 * time.Second,
-		},
+		httpClient:   &http.Client{},
 		clientID:     clientID,
 		clientSecret: clientSecret,
 		baseURL:      "https://api.igdb.com/v4",
@@ -104,8 +105,9 @@ func (c *Client) accessToken(ctx context.Context) (string, error) {
 // query dispatches a request to the specified IGDB API endpoint with the given request body and decodes the response
 // into the provided output parameter. A request that IGDB rejects with 429 is sent again, up to maxAttempts times in
 // total, after a wait of retryDelay that doubles each time. The wait stops when ctx ends; ctx.Err() is returned then.
+// The whole call takes at most requestTimeout.
 func (c *Client) query(ctx context.Context, endpoint, body string, out any) error {
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
 
 	token, err := c.accessToken(ctx)
