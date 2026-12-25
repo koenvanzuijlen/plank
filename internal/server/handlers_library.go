@@ -6,7 +6,6 @@ import (
 
 	"github.com/koenvanzuijlen/plank/internal/database"
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
-	"github.com/koenvanzuijlen/plank/internal/igdb"
 )
 
 // libraryPage represents the data needed to render the library page: the filtered and sorted entries, whether the
@@ -46,8 +45,7 @@ func (server *Server) handleLibrary(w http.ResponseWriter, r *http.Request) {
 
 	genres, err := server.store.ListGenres(ctx)
 	if err != nil {
-		server.logger.Error("failed to list genres", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "list genres", err)
 		return
 	}
 	if !knownGenre(genres, query.Genre) {
@@ -57,8 +55,7 @@ func (server *Server) handleLibrary(w http.ResponseWriter, r *http.Request) {
 
 	games, err := server.store.ListLibrary(ctx, currentUser(r).ID)
 	if err != nil {
-		server.logger.Error("failed to list library", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "list library", err)
 		return
 	}
 	libraryEmpty := len(games) == 0
@@ -68,8 +65,7 @@ func (server *Server) handleLibrary(w http.ResponseWriter, r *http.Request) {
 	if query.Genre != 0 {
 		gameIDs, err := server.store.ListGameIDsWithGenre(ctx, query.Genre)
 		if err != nil {
-			server.logger.Error("failed to list games by genre", "error", err)
-			server.renderServerError(w, r)
+			server.renderFailure(w, r, "list games by genre", err)
 			return
 		}
 		games = filterByGenre(games, func(e database.LibraryEntry) int64 {
@@ -83,8 +79,7 @@ func (server *Server) handleLibrary(w http.ResponseWriter, r *http.Request) {
 	if query.Selecting {
 		gameLists, err = server.store.ListGameListsWithoutGames(ctx, currentUser(r).ID)
 		if err != nil {
-			server.logger.Error("failed to list lists", "error", err)
-			server.renderServerError(w, r)
+			server.renderFailure(w, r, "list lists", err)
 			return
 		}
 	}
@@ -162,16 +157,7 @@ func (server *Server) handleEditLibrary(w http.ResponseWriter, r *http.Request) 
 		server.now().UTC(),
 	)
 	if err != nil {
-		if errors.Is(err, database.ErrInvalidGameStatus) {
-			server.renderError(w, r, http.StatusBadRequest, "Invalid game status")
-			return
-		}
-		if errors.Is(err, database.ErrGameListNotFound) {
-			server.renderError(w, r, http.StatusNotFound, "List not found")
-			return
-		}
-		server.logger.Error("failed to edit library games", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "edit library games", err)
 		return
 	}
 
@@ -199,12 +185,7 @@ func (server *Server) handleAddToLibrary(w http.ResponseWriter, r *http.Request)
 
 	game, err := server.igdbClient.GameByID(r.Context(), igdbID)
 	if err != nil {
-		if errors.Is(err, igdb.ErrGameNotFound) {
-			server.renderError(w, r, http.StatusNotFound, "Game not found")
-		} else {
-			server.logger.Error("failed to fetch game", "error", err)
-			server.renderServerError(w, r)
-		}
+		server.renderFailure(w, r, "fetch game", err)
 		return
 	}
 
@@ -224,13 +205,8 @@ func (server *Server) handleAddToLibrary(w http.ResponseWriter, r *http.Request)
 			platformIGDBID,
 			now,
 		)
-		if errors.Is(err, database.ErrPlatformNotForGame) {
-			server.renderError(w, r, http.StatusBadRequest, "Game not available for this platform")
-			return
-		}
 		if err != nil {
-			server.logger.Error("failed to add to library", "error", err)
-			server.renderServerError(w, r)
+			server.renderFailure(w, r, "add to library", err)
 			return
 		}
 	} else {
@@ -247,11 +223,8 @@ func (server *Server) handleAddToLibrary(w http.ResponseWriter, r *http.Request)
 		if err != nil {
 			if errors.Is(err, database.ErrUserGameNotFound) {
 				server.renderError(w, r, http.StatusNotFound, "Base game not in library")
-			} else if errors.Is(err, database.ErrDLCNotFound) {
-				server.renderError(w, r, http.StatusNotFound, "DLC not found")
 			} else {
-				server.logger.Error("failed to add DLC to library", "error", err)
-				server.renderServerError(w, r)
+				server.renderFailure(w, r, "add DLC to library", err)
 			}
 			return
 		}
@@ -270,8 +243,7 @@ func (server *Server) handleRemoveFromWishlist(w http.ResponseWriter, r *http.Re
 
 	err := server.store.RemoveFromWishlist(r.Context(), currentUser(r).ID, igdbID)
 	if err != nil {
-		server.logger.Error("failed to remove from wishlist", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "remove from wishlist", err)
 		return
 	}
 
@@ -290,8 +262,7 @@ func (server *Server) handleRemoveFromLibrary(w http.ResponseWriter, r *http.Req
 
 	err := server.store.RemoveFromLibrary(r.Context(), currentUser(r).ID, igdbID)
 	if err != nil {
-		server.logger.Error("failed to remove from library", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "remove from library", err)
 		return
 	}
 

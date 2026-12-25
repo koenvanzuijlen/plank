@@ -157,24 +157,17 @@ func (server *Server) handleGame(w http.ResponseWriter, r *http.Request) {
 		// Game found in the catalog, proceed.
 	case errors.Is(err, database.ErrGameNotInCatalog):
 		_, fetchErr := server.fetchGame(ctx, igdbID)
-		if errors.Is(fetchErr, igdb.ErrGameNotFound) {
-			server.renderError(w, r, http.StatusNotFound, "Game not found")
-			return
-		}
 		if fetchErr != nil {
-			server.logger.Error("failed to fetch game", "igdb_id", igdbID, "error", fetchErr)
-			server.renderServerError(w, r)
+			server.renderFailure(w, r, "fetch game", fetchErr)
 			return
 		}
 		details, err = server.store.GetGame(ctx, userID, igdbID)
 		if err != nil {
-			server.logger.Error("failed to get game", "error", err)
-			server.renderServerError(w, r)
+			server.renderFailure(w, r, "get game", err)
 			return
 		}
 	default:
-		server.logger.Error("failed to get game", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "get game", err)
 		return
 	}
 
@@ -185,8 +178,7 @@ func (server *Server) handleGame(w http.ResponseWriter, r *http.Request) {
 		} else {
 			details, err = server.store.GetGame(ctx, userID, igdbID)
 			if err != nil {
-				server.logger.Error("failed to get game", "error", err)
-				server.renderServerError(w, r)
+				server.renderFailure(w, r, "get game", err)
 				return
 			}
 		}
@@ -194,8 +186,7 @@ func (server *Server) handleGame(w http.ResponseWriter, r *http.Request) {
 
 	gameLists, gameListOptions, err := server.store.ListGameListsForGame(ctx, userID, details.Game.ID)
 	if err != nil {
-		server.logger.Error("failed to list lists of game", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "list lists of game", err)
 		return
 	}
 
@@ -248,20 +239,14 @@ func (server *Server) handleRefreshGame(w http.ResponseWriter, r *http.Request) 
 
 	game, err := server.fetchGame(r.Context(), igdbID)
 	if err != nil {
-		if errors.Is(err, igdb.ErrGameNotFound) {
-			server.renderError(w, r, http.StatusNotFound, "Game not found")
-		} else {
-			server.logger.Error("failed to refresh game", "igdb_id", igdbID, "error", err)
-			server.renderServerError(w, r)
-		}
+		server.renderFailure(w, r, "refresh game", err)
 		return
 	}
 
 	if !game.GameType.DLC() {
 		err = server.fetchDLCs(r.Context(), igdbID)
 		if err != nil {
-			server.logger.Error("failed to refresh DLCs", "igdb_id", igdbID, "error", err)
-			server.renderServerError(w, r)
+			server.renderFailure(w, r, "refresh DLCs", err)
 			return
 		}
 	}
@@ -302,14 +287,7 @@ func (server *Server) handleUpdateGameDetails(w http.ResponseWriter, r *http.Req
 		Notes:  ptrIfNonZero(notes),
 	})
 	if err != nil {
-		if errors.Is(err, database.ErrUserGameNotFound) {
-			server.renderError(w, r, http.StatusNotFound, "Game not in library")
-		} else if errors.Is(err, database.ErrInvalidGameStatus) {
-			server.renderError(w, r, http.StatusBadRequest, "Invalid game status")
-		} else {
-			server.logger.Error("failed to update library game", "error", err)
-			server.renderServerError(w, r)
-		}
+		server.renderFailure(w, r, "update game details", err)
 		return
 	}
 

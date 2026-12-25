@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -65,14 +64,7 @@ func (server *Server) handleSetDLCOwned(w http.ResponseWriter, r *http.Request) 
 
 	err := server.store.SetDLCOwned(r.Context(), currentUser(r).ID, igdbID, platformIGDBID, dlcIGDBID, owned)
 	if err != nil {
-		if errors.Is(err, database.ErrUserGameNotFound) {
-			server.renderError(w, r, http.StatusNotFound, "Game not in library")
-		} else if errors.Is(err, database.ErrDLCNotOnCopy) {
-			server.renderError(w, r, http.StatusNotFound, "DLC not available for this copy")
-		} else {
-			server.logger.Error("failed to set dlc owned status", "error", err)
-			server.renderServerError(w, r)
-		}
+		server.renderFailure(w, r, "set dlc owned status", err)
 		return
 	}
 

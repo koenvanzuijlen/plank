@@ -1,7 +1,6 @@
 package server
 
 import (
-	"errors"
 	"net/http"
 	"strings"
 
@@ -27,14 +26,7 @@ func (server *Server) handleStartPlaythrough(w http.ResponseWriter, r *http.Requ
 
 	playthrough, err := server.store.StartPlaythrough(r.Context(), currentUser(r).ID, igdbID, platformIGDBID, name, server.userNow(r))
 	if err != nil {
-		if errors.Is(err, database.ErrUserGameNotFound) {
-			server.renderError(w, r, http.StatusNotFound, "Game not in library")
-		} else if errors.Is(err, database.ErrPlatformNotFound) {
-			server.renderError(w, r, http.StatusBadRequest, "Unknown platform")
-		} else {
-			server.logger.Error("failed to start playthrough", "error", err)
-			server.renderServerError(w, r)
-		}
+		server.renderFailure(w, r, "start playthrough", err)
 		return
 	}
 
@@ -60,16 +52,7 @@ func (server *Server) handleSetPlaythroughOutcome(w http.ResponseWriter, r *http
 
 	err := server.store.SetPlaythroughOutcome(r.Context(), currentUser(r).ID, igdbID, playthroughID, outcome, server.userNow(r))
 	if err != nil {
-		if errors.Is(err, database.ErrUserGameNotFound) {
-			server.renderError(w, r, http.StatusNotFound, "Game not in library")
-		} else if errors.Is(err, database.ErrPlaythroughNotFound) {
-			server.renderError(w, r, http.StatusNotFound, "Unknown playthrough")
-		} else if errors.Is(err, database.ErrInvalidPlaythroughOutcome) {
-			server.renderError(w, r, http.StatusBadRequest, "Invalid playthrough outcome")
-		} else {
-			server.logger.Error("failed to set playthrough outcome", "error", err)
-			server.renderServerError(w, r)
-		}
+		server.renderFailure(w, r, "set playthrough outcome", err)
 		return
 	}
 
@@ -118,18 +101,7 @@ func (server *Server) handleUpdatePlaythrough(w http.ResponseWriter, r *http.Req
 		FinishedAt:     finishedAt,
 	})
 	if err != nil {
-		if errors.Is(err, database.ErrUserGameNotFound) {
-			server.renderError(w, r, http.StatusNotFound, "Game not in library")
-		} else if errors.Is(err, database.ErrPlaythroughNotFound) {
-			server.renderError(w, r, http.StatusNotFound, "Unknown playthrough")
-		} else if errors.Is(err, database.ErrPlatformNotFound) {
-			server.renderError(w, r, http.StatusBadRequest, "Invalid platform")
-		} else if errors.Is(err, database.ErrInvalidPlaythroughDates) {
-			server.renderError(w, r, http.StatusBadRequest, "Invalid playthrough dates")
-		} else {
-			server.logger.Error("failed to update playthrough", "error", err)
-			server.renderServerError(w, r)
-		}
+		server.renderFailure(w, r, "update playthrough", err)
 		return
 	}
 
@@ -153,12 +125,7 @@ func (server *Server) handleDeletePlaythrough(w http.ResponseWriter, r *http.Req
 
 	err := server.store.DeletePlaythrough(r.Context(), currentUser(r).ID, igdbID, playthroughID)
 	if err != nil {
-		if errors.Is(err, database.ErrUserGameNotFound) {
-			server.renderError(w, r, http.StatusNotFound, "Game not in library")
-		} else {
-			server.logger.Error("failed to delete playthrough", "error", err)
-			server.renderServerError(w, r)
-		}
+		server.renderFailure(w, r, "delete playthrough", err)
 		return
 	}
 

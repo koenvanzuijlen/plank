@@ -8,7 +8,6 @@ import (
 
 	"github.com/koenvanzuijlen/plank/internal/database"
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
-	"github.com/koenvanzuijlen/plank/internal/igdb"
 )
 
 // The maximum lengths of the name and the description of a list, in characters.
@@ -72,19 +71,13 @@ func (server *Server) renderGameList(w http.ResponseWriter, r *http.Request, sta
 
 	list, err := server.store.GetGameList(ctx, userID, query.ListID)
 	if err != nil {
-		if errors.Is(err, database.ErrGameListNotFound) {
-			server.renderError(w, r, http.StatusNotFound, "List not found")
-			return
-		}
-		server.logger.Error("failed to get list", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "get list", err)
 		return
 	}
 
 	entries, err := server.store.ListGameListEntries(ctx, userID, query.ListID)
 	if err != nil {
-		server.logger.Error("failed to list games of list", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "list games of list", err)
 		return
 	}
 
@@ -150,10 +143,6 @@ func (server *Server) handleUpdateGameList(w http.ResponseWriter, r *http.Reques
 
 	err := server.store.UpdateGameList(r.Context(), currentUser(r).ID, listID, details)
 	if err != nil {
-		if errors.Is(err, database.ErrGameListNotFound) {
-			server.renderError(w, r, http.StatusNotFound, "List not found")
-			return
-		}
 		if errors.Is(err, database.ErrGameListNameTaken) {
 			server.renderGameList(w, r, http.StatusBadRequest, query, gameListPage{
 				Name:        details.Name,
@@ -162,8 +151,7 @@ func (server *Server) handleUpdateGameList(w http.ResponseWriter, r *http.Reques
 			})
 			return
 		}
-		server.logger.Error("failed to update list", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "update list", err)
 		return
 	}
 
@@ -181,8 +169,7 @@ func (server *Server) handleDeleteGameList(w http.ResponseWriter, r *http.Reques
 
 	err := server.store.DeleteGameList(r.Context(), currentUser(r).ID, listID)
 	if err != nil {
-		server.logger.Error("failed to delete list", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "delete list", err)
 		return
 	}
 
@@ -202,8 +189,7 @@ type gameListsPage struct {
 func (server *Server) renderGameLists(w http.ResponseWriter, r *http.Request, status int, page gameListsPage) {
 	lists, err := server.store.ListGameLists(r.Context(), currentUser(r).ID)
 	if err != nil {
-		server.logger.Error("failed to list lists", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "list lists", err)
 		return
 	}
 	page.Lists = lists
@@ -239,8 +225,7 @@ func (server *Server) handleCreateGameList(w http.ResponseWriter, r *http.Reques
 			})
 			return
 		}
-		server.logger.Error("failed to create list", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "create list", err)
 		return
 	}
 
@@ -270,12 +255,7 @@ func (server *Server) handleAddToGameList(w http.ResponseWriter, r *http.Request
 
 	game, err := server.igdbClient.GameByID(r.Context(), igdbID)
 	if err != nil {
-		if errors.Is(err, igdb.ErrGameNotFound) {
-			server.renderError(w, r, http.StatusNotFound, "Game not found")
-		} else {
-			server.logger.Error("failed to fetch game", "error", err)
-			server.renderServerError(w, r)
-		}
+		server.renderFailure(w, r, "fetch game", err)
 		return
 	}
 
@@ -288,12 +268,7 @@ func (server *Server) handleAddToGameList(w http.ResponseWriter, r *http.Request
 		now,
 	)
 	if err != nil {
-		if errors.Is(err, database.ErrGameListNotFound) {
-			server.renderError(w, r, http.StatusNotFound, "List not found")
-			return
-		}
-		server.logger.Error("failed to add to list", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "add to list", err)
 		return
 	}
 
@@ -318,8 +293,7 @@ func (server *Server) handleRemoveFromGameList(w http.ResponseWriter, r *http.Re
 
 	err := server.store.RemoveFromGameList(r.Context(), currentUser(r).ID, listID, []int64{igdbID})
 	if err != nil {
-		server.logger.Error("failed to remove from list", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "remove from list", err)
 		return
 	}
 
@@ -355,8 +329,7 @@ func (server *Server) handleRemoveGamesFromGameList(w http.ResponseWriter, r *ht
 
 	err := server.store.RemoveFromGameList(r.Context(), currentUser(r).ID, listID, igdbIDs)
 	if err != nil {
-		server.logger.Error("failed to remove games from list", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "remove games from list", err)
 		return
 	}
 

@@ -201,6 +201,7 @@ func TestHandleAddToLibraryDLCBaseNotInLibrary(t *testing.T) {
 	if w.Code != http.StatusNotFound {
 		t.Errorf("status = %d, want %d", w.Code, http.StatusNotFound)
 	}
+	assertBodyContains(t, w, "Base game not in library")
 }
 
 func TestHandleAddToLibraryTwice(t *testing.T) {

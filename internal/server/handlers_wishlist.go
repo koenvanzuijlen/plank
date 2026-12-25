@@ -1,12 +1,10 @@
 package server
 
 import (
-	"errors"
 	"net/http"
 
 	"github.com/koenvanzuijlen/plank/internal/database"
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
-	"github.com/koenvanzuijlen/plank/internal/igdb"
 )
 
 // wishlistPage represents the data needed to render the wishlist page: the filtered and sorted games, whether the
@@ -55,8 +53,7 @@ func (server *Server) handleWishlist(w http.ResponseWriter, r *http.Request) {
 
 	genres, err := server.store.ListGenres(ctx)
 	if err != nil {
-		server.logger.Error("failed to list genres", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "list genres", err)
 		return
 	}
 	if !knownGenre(genres, genre) {
@@ -66,8 +63,7 @@ func (server *Server) handleWishlist(w http.ResponseWriter, r *http.Request) {
 
 	wishlistedGames, err := server.store.ListWishlist(ctx, currentUser(r).ID)
 	if err != nil {
-		server.logger.Error("failed to list wishlisted games", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "list wishlisted games", err)
 		return
 	}
 	wishlistEmpty := len(wishlistedGames) == 0
@@ -75,8 +71,7 @@ func (server *Server) handleWishlist(w http.ResponseWriter, r *http.Request) {
 	if genre != 0 {
 		gameIDs, err := server.store.ListGameIDsWithGenre(ctx, genre)
 		if err != nil {
-			server.logger.Error("failed to list games by genre", "error", err)
-			server.renderServerError(w, r)
+			server.renderFailure(w, r, "list games by genre", err)
 			return
 		}
 		wishlistedGames = filterByGenre(wishlistedGames, func(g database.WishlistEntry) int64 {
@@ -116,12 +111,7 @@ func (server *Server) handleAddToWishlist(w http.ResponseWriter, r *http.Request
 
 	game, err := server.igdbClient.GameByID(r.Context(), igdbID)
 	if err != nil {
-		if errors.Is(err, igdb.ErrGameNotFound) {
-			server.renderError(w, r, http.StatusNotFound, "Game not found")
-		} else {
-			server.logger.Error("failed to fetch game", "error", err)
-			server.renderServerError(w, r)
-		}
+		server.renderFailure(w, r, "fetch game", err)
 		return
 	}
 
@@ -138,8 +128,7 @@ func (server *Server) handleAddToWishlist(w http.ResponseWriter, r *http.Request
 		now,
 	)
 	if err != nil {
-		server.logger.Error("failed to add to wishlist", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "add to wishlist", err)
 		return
 	}
 	http.Redirect(w, r, formNextPath(r, gameURL(igdbID)), http.StatusSeeOther)

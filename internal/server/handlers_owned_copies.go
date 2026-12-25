@@ -1,11 +1,8 @@
 package server
 
 import (
-	"errors"
 	"net/http"
 	"strconv"
-
-	"github.com/koenvanzuijlen/plank/internal/database"
 )
 
 // handleAddOwnedCopy adds a copy of a library game on another platform. It reads path value igdbID and form value
@@ -26,16 +23,7 @@ func (server *Server) handleAddOwnedCopy(w http.ResponseWriter, r *http.Request)
 
 	err := server.store.AddOwnedCopy(r.Context(), currentUser(r).ID, igdbID, *platformIGDBID)
 	if err != nil {
-		if errors.Is(err, database.ErrUserGameNotFound) {
-			server.renderError(w, r, http.StatusNotFound, "Game not in library")
-		} else if errors.Is(err, database.ErrPlatformNotFound) {
-			server.renderError(w, r, http.StatusBadRequest, "Platform not found")
-		} else if errors.Is(err, database.ErrPlatformNotForGame) {
-			server.renderError(w, r, http.StatusBadRequest, "Game not available on this platform")
-		} else {
-			server.logger.Error("failed to add owned copy", "error", err)
-			server.renderServerError(w, r)
-		}
+		server.renderFailure(w, r, "add owned copy", err)
 		return
 	}
 
@@ -59,12 +47,7 @@ func (server *Server) handleRemoveOwnedCopy(w http.ResponseWriter, r *http.Reque
 
 	err := server.store.RemoveOwnedCopy(r.Context(), currentUser(r).ID, igdbID, platformIGDBID)
 	if err != nil {
-		if errors.Is(err, database.ErrUserGameNotFound) {
-			server.renderError(w, r, http.StatusNotFound, "Game not in library")
-		} else {
-			server.logger.Error("failed to remove owned copy", "error", err)
-			server.renderServerError(w, r)
-		}
+		server.renderFailure(w, r, "remove owned copy", err)
 		return
 	}
 
