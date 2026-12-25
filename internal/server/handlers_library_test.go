@@ -16,14 +16,15 @@ import (
 func TestHandleAddToLibraryValidation(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name string
-		path string
-		body string
+		name       string
+		path       string
+		body       string
+		wantStatus int
 	}{
-		{"invalid id", "/games/abc/library", "platform_id=6"},
-		{"negative id", "/games/-1/library", "platform_id=6"},
-		{"invalid platform", "/games/1942/library", "platform_id=abc"},
-		{"negative platform", "/games/1942/library", "platform_id=-1"},
+		{"invalid id", "/games/abc/library", "platform_id=6", http.StatusNotFound},
+		{"negative id", "/games/-1/library", "platform_id=6", http.StatusNotFound},
+		{"invalid platform", "/games/1942/library", "platform_id=abc", http.StatusBadRequest},
+		{"negative platform", "/games/1942/library", "platform_id=-1", http.StatusBadRequest},
 	}
 
 	for _, tt := range tests {
@@ -31,8 +32,8 @@ func TestHandleAddToLibraryValidation(t *testing.T) {
 			server := newTestServer(t)
 			w := postForm(t, server, tt.path, tt.body)
 
-			if w.Code != http.StatusBadRequest {
-				t.Errorf("status = %d, want %d", w.Code, http.StatusBadRequest)
+			if w.Code != tt.wantStatus {
+				t.Errorf("status = %d, want %d", w.Code, tt.wantStatus)
 			}
 		})
 	}
@@ -201,6 +202,7 @@ func TestHandleAddToLibraryDLCBaseNotInLibrary(t *testing.T) {
 	if w.Code != http.StatusNotFound {
 		t.Errorf("status = %d, want %d", w.Code, http.StatusNotFound)
 	}
+	assertBodyContains(t, w, "Base game not in library")
 }
 
 func TestHandleAddToLibraryTwice(t *testing.T) {
@@ -857,8 +859,8 @@ func TestHandleRemoveFromLibraryNonNumericID(t *testing.T) {
 	server := newTestServer(t)
 
 	w := postForm(t, server, "/games/abc/library/remove", "")
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("status = %d, want %d", w.Code, http.StatusBadRequest)
+	if w.Code != http.StatusNotFound {
+		t.Errorf("status = %d, want %d", w.Code, http.StatusNotFound)
 	}
 }
 

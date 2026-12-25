@@ -30,9 +30,9 @@ func TestHandleYearReviewStatus(t *testing.T) {
 		{"/stats/2026", http.StatusOK},
 		{"/stats/2025", http.StatusOK},
 		{"/stats/2027", http.StatusNotFound},
-		{"/stats/abcd", http.StatusBadRequest},
-		{"/stats/0999", http.StatusBadRequest},
-		{"/stats/20266", http.StatusBadRequest},
+		{"/stats/abcd", http.StatusNotFound},
+		{"/stats/0999", http.StatusNotFound},
+		{"/stats/20266", http.StatusNotFound},
 	}
 	for _, tt := range tests {
 		t.Run(tt.path, func(t *testing.T) {

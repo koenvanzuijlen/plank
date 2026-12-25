@@ -75,8 +75,8 @@ func TestHandleRemoveOwnedCopyValidation(t *testing.T) {
 		path string
 		want int
 	}{
-		{"non-numeric game id", "/games/abc/copies/6/remove", http.StatusBadRequest},
-		{"non-numeric platform id", "/games/1942/copies/abc/remove", http.StatusBadRequest},
+		{"non-numeric game id", "/games/abc/copies/6/remove", http.StatusNotFound},
+		{"non-numeric platform id", "/games/1942/copies/abc/remove", http.StatusNotFound},
 		{"game not in library", "/games/1020/copies/6/remove", http.StatusNotFound},
 	}
 

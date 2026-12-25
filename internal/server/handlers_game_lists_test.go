@@ -23,7 +23,7 @@ func TestHandleGameList(t *testing.T) {
 		wantStatus int
 	}{
 		{name: "own list", path: "/lists/1", wantStatus: http.StatusOK},
-		{name: "invalid ID", path: "/lists/abc", wantStatus: http.StatusBadRequest},
+		{name: "invalid ID", path: "/lists/abc", wantStatus: http.StatusNotFound},
 		{name: "unknown list", path: "/lists/99", wantStatus: http.StatusNotFound},
 		{name: "other user", path: "/lists/1", otherUser: true, wantStatus: http.StatusNotFound},
 		{name: "invalid sort", path: "/lists/1?sort=bogus", wantStatus: http.StatusBadRequest},
@@ -137,7 +137,7 @@ func TestHandleUpdateGameList(t *testing.T) {
 		},
 		{name: "name taken", path: "/lists/1", body: "name=co-op", wantStatus: http.StatusBadRequest, wantName: "RPGs"},
 		{name: "unknown list", path: "/lists/99", body: "name=Mine", wantStatus: http.StatusNotFound, wantName: "RPGs"},
-		{name: "invalid ID", path: "/lists/abc", body: "name=Mine", wantStatus: http.StatusBadRequest, wantName: "RPGs"},
+		{name: "invalid ID", path: "/lists/abc", body: "name=Mine", wantStatus: http.StatusNotFound, wantName: "RPGs"},
 	}
 
 	for _, tt := range tests {
@@ -407,7 +407,7 @@ func TestHandleAddToGameList(t *testing.T) {
 		{name: "invalid list", path: "/games/1942/lists", body: "list_id=abc", wantStatus: http.StatusBadRequest},
 		{name: "unknown list", path: "/games/1942/lists", body: "list_id=99", wantStatus: http.StatusNotFound},
 		{name: "other user", path: "/games/1942/lists", body: "list_id=2", wantStatus: http.StatusNotFound},
-		{name: "invalid IGDB ID", path: "/games/abc/lists", body: "list_id=1", wantStatus: http.StatusBadRequest},
+		{name: "invalid IGDB ID", path: "/games/abc/lists", body: "list_id=1", wantStatus: http.StatusNotFound},
 		{
 			name:       "unknown game",
 			path:       "/games/1942/lists",
@@ -506,7 +506,7 @@ func TestHandleRemoveFromGameList(t *testing.T) {
 			name:        "invalid list ID",
 			inList:      true,
 			path:        "/games/1942/lists/abc/remove",
-			wantStatus:  http.StatusBadRequest,
+			wantStatus:  http.StatusNotFound,
 			wantEntries: 1,
 		},
 	}
@@ -610,7 +610,7 @@ func TestHandleRemoveGamesFromGameList(t *testing.T) {
 			name:        "invalid list ID",
 			path:        "/lists/abc/remove",
 			body:        "igdb_id=1942",
-			wantStatus:  http.StatusBadRequest,
+			wantStatus:  http.StatusNotFound,
 			wantIGDBIDs: []int64{1942, 194662},
 		},
 	}

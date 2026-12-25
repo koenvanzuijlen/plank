@@ -98,16 +98,14 @@ func (server *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		}
 		states, err := server.store.ListUserGameStates(r.Context(), currentUser(r).ID, igdbIDs)
 		if err != nil {
-			server.logger.Error("failed to list user game states", "error", err)
-			server.renderServerError(w, r)
+			server.renderFailure(w, r, "list user game states", err)
 			return
 		}
 		page.Results = searchResults(pageGames, states)
 
 		gameLists, err := server.store.ListGameListsWithoutGames(r.Context(), currentUser(r).ID)
 		if err != nil {
-			server.logger.Error("failed to list lists", "error", err)
-			server.renderServerError(w, r)
+			server.renderFailure(w, r, "list lists", err)
 			return
 		}
 		page.GameLists = gameLists

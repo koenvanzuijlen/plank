@@ -26,11 +26,21 @@ func TestPathID(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			server := newTestServer(t)
 			r := httptest.NewRequest(http.MethodGet, "/", nil)
 			r.SetPathValue("id", tt.value)
-			got, ok := pathID(r, "id")
+			w := httptest.NewRecorder()
+
+			got, ok := server.pathID(w, r, "id")
+
 			if tt.ok != ok || tt.want != got {
 				t.Errorf("pathID() = %v, %v; want %v, %v", got, ok, tt.want, tt.ok)
+			}
+			if !tt.ok && w.Code != http.StatusNotFound {
+				t.Errorf("pathID() status = %d, want %d", w.Code, http.StatusNotFound)
+			}
+			if tt.ok && w.Body.Len() > 0 {
+				t.Errorf("pathID() body = %q, want no response", w.Body.String())
 			}
 		})
 	}

@@ -24,8 +24,7 @@ type adminUsersPage struct {
 func (server *Server) renderAdminUsers(w http.ResponseWriter, r *http.Request, status int, page adminUsersPage) {
 	users, err := server.store.ListUsers(r.Context())
 	if err != nil {
-		server.logger.Error("failed to list users", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "list users", err)
 		return
 	}
 
@@ -79,8 +78,7 @@ func (server *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 			server.renderAdminUsers(w, r, http.StatusBadRequest, page)
 			return
 		}
-		server.logger.Error("failed to create user", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "create user", err)
 		return
 	}
 
@@ -91,9 +89,8 @@ func (server *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 // When the ID is the own account and ownAccountError is not empty, it renders the admin page with ownAccountError and
 // a 400. ok is false after an error page.
 func (server *Server) adminTargetUserID(w http.ResponseWriter, r *http.Request, ownAccountError string) (int64, bool) {
-	userID, ok := pathID(r, "userID")
+	userID, ok := server.pathID(w, r, "userID")
 	if !ok {
-		server.renderError(w, r, http.StatusNotFound, "User not found")
 		return 0, false
 	}
 
@@ -137,8 +134,7 @@ func (server *Server) handleAdminRenameUser(w http.ResponseWriter, r *http.Reque
 			})
 			return
 		}
-		server.logger.Error("failed to rename user", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "rename user", err)
 		return
 	}
 
@@ -169,8 +165,7 @@ func (server *Server) handleSetUserRole(w http.ResponseWriter, r *http.Request) 
 			})
 			return
 		}
-		server.logger.Error("failed to set user role", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "set user role", err)
 		return
 	}
 
@@ -201,8 +196,7 @@ func (server *Server) handleResetPassword(w http.ResponseWriter, r *http.Request
 			})
 			return
 		}
-		server.logger.Error("failed to reset password", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "reset password", err)
 		return
 	}
 
@@ -219,8 +213,7 @@ func (server *Server) handleDeleteUser(w http.ResponseWriter, r *http.Request) {
 
 	err := server.store.DeleteUser(r.Context(), userID)
 	if err != nil {
-		server.logger.Error("failed to delete user", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "delete user", err)
 		return
 	}
 

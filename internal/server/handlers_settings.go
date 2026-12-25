@@ -70,8 +70,7 @@ func (server *Server) handleChangeUsername(w http.ResponseWriter, r *http.Reques
 			})
 			return
 		}
-		server.logger.Error("failed to rename user", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "rename user", err)
 		return
 	}
 
@@ -104,8 +103,7 @@ func (server *Server) handleChangePassword(w http.ResponseWriter, r *http.Reques
 
 	currentHash, err := server.store.GetPasswordHash(r.Context(), user.ID)
 	if err != nil {
-		server.logger.Error("failed to get password hash", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "get password hash", err)
 		return
 	}
 
@@ -119,8 +117,7 @@ func (server *Server) handleChangePassword(w http.ResponseWriter, r *http.Reques
 
 	err = server.store.ChangePassword(r.Context(), user.ID, auth.HashPassword(newPassword), sessionTokenHash(r))
 	if err != nil {
-		server.logger.Error("failed to change password", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "change password", err)
 		return
 	}
 
@@ -182,8 +179,7 @@ func (server *Server) handleSetTheme(w http.ResponseWriter, r *http.Request) {
 
 	err := server.store.SetUserTheme(r.Context(), currentUser(r).ID, theme)
 	if err != nil {
-		server.logger.Error("failed to set theme", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "set theme", err)
 		return
 	}
 
@@ -206,8 +202,7 @@ func (server *Server) handleSetTimeZone(w http.ResponseWriter, r *http.Request) 
 
 	err := server.store.SetUserTimeZone(r.Context(), currentUser(r).ID, timeZone)
 	if err != nil {
-		server.logger.Error("failed to set time zone", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "set time zone", err)
 		return
 	}
 

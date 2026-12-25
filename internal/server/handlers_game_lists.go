@@ -8,7 +8,6 @@ import (
 
 	"github.com/koenvanzuijlen/plank/internal/database"
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
-	"github.com/koenvanzuijlen/plank/internal/igdb"
 )
 
 // The maximum lengths of the name and the description of a list, in characters.
@@ -72,19 +71,13 @@ func (server *Server) renderGameList(w http.ResponseWriter, r *http.Request, sta
 
 	list, err := server.store.GetGameList(ctx, userID, query.ListID)
 	if err != nil {
-		if errors.Is(err, database.ErrGameListNotFound) {
-			server.renderError(w, r, http.StatusNotFound, "List not found")
-			return
-		}
-		server.logger.Error("failed to get list", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "get list", err)
 		return
 	}
 
 	entries, err := server.store.ListGameListEntries(ctx, userID, query.ListID)
 	if err != nil {
-		server.logger.Error("failed to list games of list", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "list games of list", err)
 		return
 	}
 
@@ -109,11 +102,11 @@ func (server *Server) renderGameList(w http.ResponseWriter, r *http.Request, sta
 
 // handleGameList renders the page of a list of the signed-in user. It reads path value listID and query values sort
 // (default added), order (asc or desc; default from gameListSort.DefaultOrder) and select (true for select mode, or
-// empty). It returns 400 for an invalid value, and 404 for a list that the user does not have.
+// empty). It returns 400 for an invalid query value, and 404 for an invalid listID or a list that the user does not
+// have.
 func (server *Server) handleGameList(w http.ResponseWriter, r *http.Request) {
-	listID, ok := pathID(r, "listID")
+	listID, ok := server.pathID(w, r, "listID")
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid list ID")
 		return
 	}
 
@@ -130,9 +123,8 @@ func (server *Server) handleGameList(w http.ResponseWriter, r *http.Request) {
 // listID and form values name and description (optional), and redirects to the page of the list. The current values
 // count as success.
 func (server *Server) handleUpdateGameList(w http.ResponseWriter, r *http.Request) {
-	listID, ok := pathID(r, "listID")
+	listID, ok := server.pathID(w, r, "listID")
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid list ID")
 		return
 	}
 
@@ -150,10 +142,6 @@ func (server *Server) handleUpdateGameList(w http.ResponseWriter, r *http.Reques
 
 	err := server.store.UpdateGameList(r.Context(), currentUser(r).ID, listID, details)
 	if err != nil {
-		if errors.Is(err, database.ErrGameListNotFound) {
-			server.renderError(w, r, http.StatusNotFound, "List not found")
-			return
-		}
 		if errors.Is(err, database.ErrGameListNameTaken) {
 			server.renderGameList(w, r, http.StatusBadRequest, query, gameListPage{
 				Name:        details.Name,
@@ -162,8 +150,7 @@ func (server *Server) handleUpdateGameList(w http.ResponseWriter, r *http.Reques
 			})
 			return
 		}
-		server.logger.Error("failed to update list", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "update list", err)
 		return
 	}
 
@@ -173,16 +160,14 @@ func (server *Server) handleUpdateGameList(w http.ResponseWriter, r *http.Reques
 // handleDeleteGameList deletes a list of the signed-in user. The games stay in the library and the wishlist. It
 // reads path value listID, and redirects to the overview of the lists. A list that does not exist counts as success.
 func (server *Server) handleDeleteGameList(w http.ResponseWriter, r *http.Request) {
-	listID, ok := pathID(r, "listID")
+	listID, ok := server.pathID(w, r, "listID")
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid list ID")
 		return
 	}
 
 	err := server.store.DeleteGameList(r.Context(), currentUser(r).ID, listID)
 	if err != nil {
-		server.logger.Error("failed to delete list", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "delete list", err)
 		return
 	}
 
@@ -202,8 +187,7 @@ type gameListsPage struct {
 func (server *Server) renderGameLists(w http.ResponseWriter, r *http.Request, status int, page gameListsPage) {
 	lists, err := server.store.ListGameLists(r.Context(), currentUser(r).ID)
 	if err != nil {
-		server.logger.Error("failed to list lists", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "list lists", err)
 		return
 	}
 	page.Lists = lists
@@ -239,8 +223,7 @@ func (server *Server) handleCreateGameList(w http.ResponseWriter, r *http.Reques
 			})
 			return
 		}
-		server.logger.Error("failed to create list", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "create list", err)
 		return
 	}
 
@@ -252,9 +235,8 @@ func (server *Server) handleCreateGameList(w http.ResponseWriter, r *http.Reques
 // nextPath), and to the lists section of the game page without next. A game that is already in the list counts as
 // success.
 func (server *Server) handleAddToGameList(w http.ResponseWriter, r *http.Request) {
-	igdbID, ok := pathID(r, "igdbID")
+	igdbID, ok := server.pathID(w, r, "igdbID")
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid IGDB ID")
 		return
 	}
 
@@ -270,12 +252,7 @@ func (server *Server) handleAddToGameList(w http.ResponseWriter, r *http.Request
 
 	game, err := server.igdbClient.GameByID(r.Context(), igdbID)
 	if err != nil {
-		if errors.Is(err, igdb.ErrGameNotFound) {
-			server.renderError(w, r, http.StatusNotFound, "Game not found")
-		} else {
-			server.logger.Error("failed to fetch game", "error", err)
-			server.renderServerError(w, r)
-		}
+		server.renderFailure(w, r, "fetch game", err)
 		return
 	}
 
@@ -288,12 +265,7 @@ func (server *Server) handleAddToGameList(w http.ResponseWriter, r *http.Request
 		now,
 	)
 	if err != nil {
-		if errors.Is(err, database.ErrGameListNotFound) {
-			server.renderError(w, r, http.StatusNotFound, "List not found")
-			return
-		}
-		server.logger.Error("failed to add to list", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "add to list", err)
 		return
 	}
 
@@ -304,22 +276,19 @@ func (server *Server) handleAddToGameList(w http.ResponseWriter, r *http.Request
 // and form value next (optional). It redirects to next if next is a local path (see nextPath), and to the lists
 // section of the game page without next. A game that is not in the list counts as success.
 func (server *Server) handleRemoveFromGameList(w http.ResponseWriter, r *http.Request) {
-	igdbID, ok := pathID(r, "igdbID")
+	igdbID, ok := server.pathID(w, r, "igdbID")
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid IGDB ID")
 		return
 	}
 
-	listID, ok := pathID(r, "listID")
+	listID, ok := server.pathID(w, r, "listID")
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid list ID")
 		return
 	}
 
 	err := server.store.RemoveFromGameList(r.Context(), currentUser(r).ID, listID, []int64{igdbID})
 	if err != nil {
-		server.logger.Error("failed to remove from list", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "remove from list", err)
 		return
 	}
 
@@ -331,9 +300,8 @@ func (server *Server) handleRemoveFromGameList(w http.ResponseWriter, r *http.Re
 // to return to, see parseGameListQuery), and form value igdb_id (repeatable, at least one). It redirects to the list
 // page with the same sort, outside select mode. Games that are not in the list count as success.
 func (server *Server) handleRemoveGamesFromGameList(w http.ResponseWriter, r *http.Request) {
-	listID, ok := pathID(r, "listID")
+	listID, ok := server.pathID(w, r, "listID")
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid list ID")
 		return
 	}
 
@@ -355,8 +323,7 @@ func (server *Server) handleRemoveGamesFromGameList(w http.ResponseWriter, r *ht
 
 	err := server.store.RemoveFromGameList(r.Context(), currentUser(r).ID, listID, igdbIDs)
 	if err != nil {
-		server.logger.Error("failed to remove games from list", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "remove games from list", err)
 		return
 	}
 

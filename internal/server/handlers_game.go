@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -18,6 +17,10 @@ import (
 
 // maxNotesLength defines the maximum allowed length for game notes.
 const maxNotesLength = 10_000
+
+// igdbPageTimeout is the longest time that a page waits for one IGDB request. It is shorter than the limit of the
+// IGDB client, because the user sees no page during the wait.
+const igdbPageTimeout = 3 * time.Second
 
 // outcomeOption is a playthrough outcome as offered on the game page.
 type outcomeOption struct {
@@ -117,12 +120,11 @@ type gamePage struct {
 }
 
 // fetchGame fetches a game from IGDB, caches it in the catalog with its platforms, and returns it. Only the IGDB call
-// is limited to 3 seconds, because it blocks the page. Errors wrap the IGDB error, so callers can check for
-// igdb.ErrGameNotFound.
+// is limited to igdbPageTimeout. Errors wrap the IGDB error, so callers can check for igdb.ErrGameNotFound.
 func (server *Server) fetchGame(ctx context.Context, igdbID int64) (igdb.Game, error) {
 	now := server.now().UTC()
 
-	igdbCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	igdbCtx, cancel := context.WithTimeout(ctx, igdbPageTimeout)
 	defer cancel()
 	game, err := server.igdbClient.GameByID(igdbCtx, igdbID)
 	if err != nil {
@@ -145,9 +147,8 @@ func (server *Server) handleGame(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	userID := currentUser(r).ID
 
-	igdbID, ok := pathID(r, "igdbID")
+	igdbID, ok := server.pathID(w, r, "igdbID")
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid IGDB ID")
 		return
 	}
 
@@ -157,24 +158,17 @@ func (server *Server) handleGame(w http.ResponseWriter, r *http.Request) {
 		// Game found in the catalog, proceed.
 	case errors.Is(err, database.ErrGameNotInCatalog):
 		_, fetchErr := server.fetchGame(ctx, igdbID)
-		if errors.Is(fetchErr, igdb.ErrGameNotFound) {
-			server.renderError(w, r, http.StatusNotFound, "Game not found")
-			return
-		}
 		if fetchErr != nil {
-			server.logger.Error("failed to fetch game", "igdb_id", igdbID, "error", fetchErr)
-			server.renderServerError(w, r)
+			server.renderFailure(w, r, "fetch game", fetchErr)
 			return
 		}
 		details, err = server.store.GetGame(ctx, userID, igdbID)
 		if err != nil {
-			server.logger.Error("failed to get game", "error", err)
-			server.renderServerError(w, r)
+			server.renderFailure(w, r, "get game", err)
 			return
 		}
 	default:
-		server.logger.Error("failed to get game", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "get game", err)
 		return
 	}
 
@@ -185,8 +179,7 @@ func (server *Server) handleGame(w http.ResponseWriter, r *http.Request) {
 		} else {
 			details, err = server.store.GetGame(ctx, userID, igdbID)
 			if err != nil {
-				server.logger.Error("failed to get game", "error", err)
-				server.renderServerError(w, r)
+				server.renderFailure(w, r, "get game", err)
 				return
 			}
 		}
@@ -194,8 +187,7 @@ func (server *Server) handleGame(w http.ResponseWriter, r *http.Request) {
 
 	gameLists, gameListOptions, err := server.store.ListGameListsForGame(ctx, userID, details.Game.ID)
 	if err != nil {
-		server.logger.Error("failed to list lists of game", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "list lists of game", err)
 		return
 	}
 
@@ -240,28 +232,21 @@ func (server *Server) handleGame(w http.ResponseWriter, r *http.Request) {
 // handleRefreshGame fetches a game from IGDB and caches it with its platforms, and for a base game also its DLC list.
 // It reads path value igdbID, and redirects to the game page. It answers 404 if IGDB doesn't know the game.
 func (server *Server) handleRefreshGame(w http.ResponseWriter, r *http.Request) {
-	igdbID, ok := pathID(r, "igdbID")
+	igdbID, ok := server.pathID(w, r, "igdbID")
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid IGDB ID")
 		return
 	}
 
 	game, err := server.fetchGame(r.Context(), igdbID)
 	if err != nil {
-		if errors.Is(err, igdb.ErrGameNotFound) {
-			server.renderError(w, r, http.StatusNotFound, "Game not found")
-		} else {
-			server.logger.Error("failed to refresh game", "igdb_id", igdbID, "error", err)
-			server.renderServerError(w, r)
-		}
+		server.renderFailure(w, r, "refresh game", err)
 		return
 	}
 
 	if !game.GameType.DLC() {
 		err = server.fetchDLCs(r.Context(), igdbID)
 		if err != nil {
-			server.logger.Error("failed to refresh DLCs", "igdb_id", igdbID, "error", err)
-			server.renderServerError(w, r)
+			server.renderFailure(w, r, "refresh DLCs", err)
 			return
 		}
 	}
@@ -272,9 +257,8 @@ func (server *Server) handleRefreshGame(w http.ResponseWriter, r *http.Request) 
 // handleUpdateGameDetails updates the status, rating and notes of a library game. It reads path value igdbID and form
 // values status, rating (optional) and notes (optional), and redirects to the game page.
 func (server *Server) handleUpdateGameDetails(w http.ResponseWriter, r *http.Request) {
-	igdbID, ok := pathID(r, "igdbID")
+	igdbID, ok := server.pathID(w, r, "igdbID")
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid IGDB ID")
 		return
 	}
 
@@ -302,16 +286,9 @@ func (server *Server) handleUpdateGameDetails(w http.ResponseWriter, r *http.Req
 		Notes:  ptrIfNonZero(notes),
 	})
 	if err != nil {
-		if errors.Is(err, database.ErrUserGameNotFound) {
-			server.renderError(w, r, http.StatusNotFound, "Game not in library")
-		} else if errors.Is(err, database.ErrInvalidGameStatus) {
-			server.renderError(w, r, http.StatusBadRequest, "Invalid game status")
-		} else {
-			server.logger.Error("failed to update library game", "error", err)
-			server.renderServerError(w, r)
-		}
+		server.renderFailure(w, r, "update game details", err)
 		return
 	}
 
-	http.Redirect(w, r, "/games/"+strconv.FormatInt(igdbID, 10), http.StatusSeeOther)
+	http.Redirect(w, r, gameURL(igdbID), http.StatusSeeOther)
 }

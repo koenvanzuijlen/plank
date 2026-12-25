@@ -151,8 +151,8 @@ func TestHandleAddToWishlistValidation(t *testing.T) {
 			server := newTestServer(t)
 			w := postForm(t, server, tt.path, "")
 
-			if w.Code != http.StatusBadRequest {
-				t.Errorf("status = %d, want %d", w.Code, http.StatusBadRequest)
+			if w.Code != http.StatusNotFound {
+				t.Errorf("status = %d, want %d", w.Code, http.StatusNotFound)
 			}
 		})
 	}

@@ -87,8 +87,8 @@ func TestHandleGameValidation(t *testing.T) {
 			w := httptest.NewRecorder()
 			server.ServeHTTP(w, req)
 
-			if w.Code != http.StatusBadRequest {
-				t.Errorf("status = %d, want %d", w.Code, http.StatusBadRequest)
+			if w.Code != http.StatusNotFound {
+				t.Errorf("status = %d, want %d", w.Code, http.StatusNotFound)
 			}
 		})
 	}
@@ -158,7 +158,7 @@ func TestHandleRefreshGame(t *testing.T) {
 		wantStatus   int
 		wantLocation string
 	}{
-		{"invalid ID", "/games/abc/refresh", func(*fakeIGDB) {}, http.StatusBadRequest, ""},
+		{"invalid ID", "/games/abc/refresh", func(*fakeIGDB) {}, http.StatusNotFound, ""},
 		{"unknown to IGDB", "/games/1942/refresh", func(f *fakeIGDB) { f.gameErr = igdb.ErrGameNotFound },
 			http.StatusNotFound, ""},
 		{"IGDB fails", "/games/1942/refresh", func(f *fakeIGDB) { f.gameErr = errors.New("down") },
@@ -550,16 +550,17 @@ func TestHandleGameNoDLCs(t *testing.T) {
 func TestHandleUpdateGameValidation(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name string
-		path string
-		body string
+		name       string
+		path       string
+		body       string
+		wantStatus int
 	}{
-		{"bad id", "/games/abc/details", "status=backlog&rating=10"},
-		{"no status", "/games/1942/details", "rating=10"},
-		{"invalid status", "/games/1942/details", "status=invalid&rating=10"},
-		{"low rating", "/games/1942/details", "status=backlog&rating=0"},
-		{"high rating", "/games/1942/details", "status=backlog&rating=11"},
-		{"invalid rating", "/games/1942/details", "status=backlog&rating=abc"},
+		{"bad id", "/games/abc/details", "status=backlog&rating=10", http.StatusNotFound},
+		{"no status", "/games/1942/details", "rating=10", http.StatusBadRequest},
+		{"invalid status", "/games/1942/details", "status=invalid&rating=10", http.StatusBadRequest},
+		{"low rating", "/games/1942/details", "status=backlog&rating=0", http.StatusBadRequest},
+		{"high rating", "/games/1942/details", "status=backlog&rating=11", http.StatusBadRequest},
+		{"invalid rating", "/games/1942/details", "status=backlog&rating=abc", http.StatusBadRequest},
 	}
 
 	for _, tt := range tests {
@@ -567,8 +568,8 @@ func TestHandleUpdateGameValidation(t *testing.T) {
 			server := newTestServer(t)
 			w := postForm(t, server, tt.path, tt.body)
 
-			if w.Code != http.StatusBadRequest {
-				t.Errorf("status = %d, want %d", w.Code, http.StatusBadRequest)
+			if w.Code != tt.wantStatus {
+				t.Errorf("status = %d, want %d", w.Code, tt.wantStatus)
 			}
 		})
 	}
