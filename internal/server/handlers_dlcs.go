@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"strconv"
 	"time"
 
 	"github.com/koenvanzuijlen/plank/internal/database"
@@ -65,5 +64,5 @@ func (server *Server) handleSetDLCOwned(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	http.Redirect(w, r, "/games/"+strconv.FormatInt(igdbID, 10), http.StatusSeeOther)
+	http.Redirect(w, r, gameURL(igdbID), http.StatusSeeOther)
 }

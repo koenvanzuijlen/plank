@@ -1,9 +1,6 @@
 package server
 
-import (
-	"net/http"
-	"strconv"
-)
+import "net/http"
 
 // handleAddOwnedCopy adds a copy of a library game on another platform. It reads path value igdbID and form value
 // platform_id (required; a platform the game is released on), and redirects to the game page. A copy that is already
@@ -26,7 +23,7 @@ func (server *Server) handleAddOwnedCopy(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	http.Redirect(w, r, "/games/"+strconv.FormatInt(igdbID, 10), http.StatusSeeOther)
+	http.Redirect(w, r, gameURL(igdbID), http.StatusSeeOther)
 }
 
 // handleRemoveOwnedCopy removes the copy of a game on one platform; the game stays in the library. It reads path values
@@ -48,5 +45,5 @@ func (server *Server) handleRemoveOwnedCopy(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	http.Redirect(w, r, "/games/"+strconv.FormatInt(igdbID, 10), http.StatusSeeOther)
+	http.Redirect(w, r, gameURL(igdbID), http.StatusSeeOther)
 }

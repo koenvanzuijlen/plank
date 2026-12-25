@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -288,5 +287,5 @@ func (server *Server) handleUpdateGameDetails(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	http.Redirect(w, r, "/games/"+strconv.FormatInt(igdbID, 10), http.StatusSeeOther)
+	http.Redirect(w, r, gameURL(igdbID), http.StatusSeeOther)
 }
