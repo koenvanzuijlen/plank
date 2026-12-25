@@ -34,9 +34,9 @@ func TestHandleSetDLCOwnedValidation(t *testing.T) {
 		want int
 	}{
 		{"invalid owned", testDLCPath, "owned=maybe", http.StatusBadRequest},
-		{"non-numeric game id", "/games/abc/copies/6/dlcs/12503", "owned=true", http.StatusBadRequest},
-		{"non-numeric platform id", "/games/1942/copies/abc/dlcs/12503", "owned=true", http.StatusBadRequest},
-		{"non-numeric dlc id", "/games/1942/copies/6/dlcs/abc", "owned=true", http.StatusBadRequest},
+		{"non-numeric game id", "/games/abc/copies/6/dlcs/12503", "owned=true", http.StatusNotFound},
+		{"non-numeric platform id", "/games/1942/copies/abc/dlcs/12503", "owned=true", http.StatusNotFound},
+		{"non-numeric dlc id", "/games/1942/copies/6/dlcs/abc", "owned=true", http.StatusNotFound},
 		{"unknown dlc", "/games/1942/copies/6/dlcs/999999", "owned=true", http.StatusNotFound},
 	}
 

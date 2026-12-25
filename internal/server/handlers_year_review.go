@@ -40,12 +40,12 @@ type yearReviewPage struct {
 // handleYearReview renders the year in review of the signed-in user: the key numbers of the year, the chart of
 // completions per year, the highest rated games, the timeline, the time to finish, the completions per month, the
 // outcomes, the platforms, the genres, and links to the previous and the next year. It reads path value year. It
-// answers 400 for a year that parseYear rejects and 404 for a year after the current year. A past year without data
-// shows a message.
+// answers 404 for a year that parseYear rejects and for a year after the current year. A past year without data shows
+// a message.
 func (server *Server) handleYearReview(w http.ResponseWriter, r *http.Request) {
 	year, ok := parseYear(r.PathValue("year"))
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid year")
+		server.handleNotFound(w, r)
 		return
 	}
 

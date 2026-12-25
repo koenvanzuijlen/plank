@@ -89,9 +89,8 @@ func (server *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 // When the ID is the own account and ownAccountError is not empty, it renders the admin page with ownAccountError and
 // a 400. ok is false after an error page.
 func (server *Server) adminTargetUserID(w http.ResponseWriter, r *http.Request, ownAccountError string) (int64, bool) {
-	userID, ok := pathID(r, "userID")
+	userID, ok := server.pathID(w, r, "userID")
 	if !ok {
-		server.renderError(w, r, http.StatusNotFound, "User not found")
 		return 0, false
 	}
 

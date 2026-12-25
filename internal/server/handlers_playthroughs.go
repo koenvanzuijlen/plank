@@ -10,9 +10,8 @@ import (
 // handleStartPlaythrough starts a playthrough of a library game. It reads path value igdbID and form values name and
 // platform (both optional), and redirects to the new playthrough on the game page.
 func (server *Server) handleStartPlaythrough(w http.ResponseWriter, r *http.Request) {
-	igdbID, ok := pathID(r, "igdbID")
+	igdbID, ok := server.pathID(w, r, "igdbID")
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid IGDB ID")
 		return
 	}
 
@@ -36,15 +35,13 @@ func (server *Server) handleStartPlaythrough(w http.ResponseWriter, r *http.Requ
 // handleSetPlaythroughOutcome sets the outcome of a playthrough. It reads path values igdbID and playthroughID and form
 // value outcome, and redirects to the playthrough on the game page.
 func (server *Server) handleSetPlaythroughOutcome(w http.ResponseWriter, r *http.Request) {
-	igdbID, ok := pathID(r, "igdbID")
+	igdbID, ok := server.pathID(w, r, "igdbID")
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid IGDB ID")
 		return
 	}
 
-	playthroughID, ok := pathID(r, "playthroughID")
+	playthroughID, ok := server.pathID(w, r, "playthroughID")
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid playthrough ID")
 		return
 	}
 
@@ -63,15 +60,13 @@ func (server *Server) handleSetPlaythroughOutcome(w http.ResponseWriter, r *http
 // playthroughID and form values name, platform, started_at and finished_at (all optional; empty clears the field), and
 // redirects to the playthrough on the game page.
 func (server *Server) handleUpdatePlaythrough(w http.ResponseWriter, r *http.Request) {
-	igdbID, ok := pathID(r, "igdbID")
+	igdbID, ok := server.pathID(w, r, "igdbID")
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid IGDB ID")
 		return
 	}
 
-	playthroughID, ok := pathID(r, "playthroughID")
+	playthroughID, ok := server.pathID(w, r, "playthroughID")
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid playthrough ID")
 		return
 	}
 
@@ -111,15 +106,13 @@ func (server *Server) handleUpdatePlaythrough(w http.ResponseWriter, r *http.Req
 // handleDeletePlaythrough deletes a playthrough. It reads path values igdbID and playthroughID, and redirects to the
 // playthroughs section of the game page. A playthrough that is already gone counts as success.
 func (server *Server) handleDeletePlaythrough(w http.ResponseWriter, r *http.Request) {
-	igdbID, ok := pathID(r, "igdbID")
+	igdbID, ok := server.pathID(w, r, "igdbID")
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid IGDB ID")
 		return
 	}
 
-	playthroughID, ok := pathID(r, "playthroughID")
+	playthroughID, ok := server.pathID(w, r, "playthroughID")
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid playthrough ID")
 		return
 	}
 

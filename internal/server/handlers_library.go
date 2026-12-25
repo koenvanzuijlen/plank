@@ -171,9 +171,8 @@ func (server *Server) handleEditLibrary(w http.ResponseWriter, r *http.Request) 
 // as bundles, get 400. It redirects to next if next is a local path (see nextPath), and to the game's page without
 // next. A copy that is already owned counts as success.
 func (server *Server) handleAddToLibrary(w http.ResponseWriter, r *http.Request) {
-	igdbID, ok := pathID(r, "igdbID")
+	igdbID, ok := server.pathID(w, r, "igdbID")
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid IGDB ID")
 		return
 	}
 
@@ -235,9 +234,8 @@ func (server *Server) handleAddToLibrary(w http.ResponseWriter, r *http.Request)
 // handleRemoveFromWishlist removes a game from the wishlist. It reads path value igdbID and redirects to the home page.
 // A game that isn't on the wishlist counts as success and is left as it is.
 func (server *Server) handleRemoveFromWishlist(w http.ResponseWriter, r *http.Request) {
-	igdbID, ok := pathID(r, "igdbID")
+	igdbID, ok := server.pathID(w, r, "igdbID")
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid IGDB ID")
 		return
 	}
 
@@ -254,9 +252,8 @@ func (server *Server) handleRemoveFromWishlist(w http.ResponseWriter, r *http.Re
 // It reads path value igdbID and redirects to the home page. A game that isn't in the library counts as success and is
 // left as it is.
 func (server *Server) handleRemoveFromLibrary(w http.ResponseWriter, r *http.Request) {
-	igdbID, ok := pathID(r, "igdbID")
+	igdbID, ok := server.pathID(w, r, "igdbID")
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid IGDB ID")
 		return
 	}
 

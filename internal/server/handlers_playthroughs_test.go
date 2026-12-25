@@ -213,12 +213,13 @@ func TestHandleSetPlaythroughOutcomeBackToPlaying(t *testing.T) {
 func TestHandleSetPlaythroughOutcomeValidation(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name string
-		path string
-		body string
+		name       string
+		path       string
+		body       string
+		wantStatus int
 	}{
-		{"invalid outcome", "/games/1942/playthroughs/{id}/outcome", "outcome=invalid"},
-		{"non-numeric playthrough id", "/games/1942/playthroughs/abc/outcome", "outcome=completed"},
+		{"invalid outcome", "/games/1942/playthroughs/{id}/outcome", "outcome=invalid", http.StatusBadRequest},
+		{"non-numeric playthrough id", "/games/1942/playthroughs/abc/outcome", "outcome=completed", http.StatusNotFound},
 	}
 
 	for _, tt := range tests {
@@ -228,8 +229,8 @@ func TestHandleSetPlaythroughOutcomeValidation(t *testing.T) {
 
 			path := strings.ReplaceAll(tt.path, "{id}", strconv.FormatInt(playthroughID, 10))
 			w := postForm(t, server, path, tt.body)
-			if w.Code != http.StatusBadRequest {
-				t.Errorf("status = %d, want %d", w.Code, http.StatusBadRequest)
+			if w.Code != tt.wantStatus {
+				t.Errorf("status = %d, want %d", w.Code, tt.wantStatus)
 			}
 		})
 	}
@@ -411,8 +412,8 @@ func TestHandleDeletePlaythroughInvalid(t *testing.T) {
 
 	path := "/games/1942/playthroughs/abc/delete"
 	w := postForm(t, server, path, "")
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("status = %d, want %d", w.Code, http.StatusBadRequest)
+	if w.Code != http.StatusNotFound {
+		t.Errorf("status = %d, want %d", w.Code, http.StatusNotFound)
 	}
 
 	details := getTestGame(t, server)

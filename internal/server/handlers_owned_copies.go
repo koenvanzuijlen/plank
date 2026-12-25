@@ -9,9 +9,8 @@ import (
 // platform_id (required; a platform the game is released on), and redirects to the game page. A copy that is already
 // owned counts as success.
 func (server *Server) handleAddOwnedCopy(w http.ResponseWriter, r *http.Request) {
-	igdbID, ok := pathID(r, "igdbID")
+	igdbID, ok := server.pathID(w, r, "igdbID")
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid IGDB ID")
 		return
 	}
 
@@ -33,15 +32,13 @@ func (server *Server) handleAddOwnedCopy(w http.ResponseWriter, r *http.Request)
 // handleRemoveOwnedCopy removes the copy of a game on one platform; the game stays in the library. It reads path values
 // igdbID and platformIGDBID, and redirects to the game page. A copy that is already gone counts as success.
 func (server *Server) handleRemoveOwnedCopy(w http.ResponseWriter, r *http.Request) {
-	igdbID, ok := pathID(r, "igdbID")
+	igdbID, ok := server.pathID(w, r, "igdbID")
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid IGDB ID")
 		return
 	}
 
-	platformIGDBID, ok := pathID(r, "platformIGDBID")
+	platformIGDBID, ok := server.pathID(w, r, "platformIGDBID")
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid platform IGDB ID")
 		return
 	}
 

@@ -102,11 +102,11 @@ func (server *Server) renderGameList(w http.ResponseWriter, r *http.Request, sta
 
 // handleGameList renders the page of a list of the signed-in user. It reads path value listID and query values sort
 // (default added), order (asc or desc; default from gameListSort.DefaultOrder) and select (true for select mode, or
-// empty). It returns 400 for an invalid value, and 404 for a list that the user does not have.
+// empty). It returns 400 for an invalid query value, and 404 for an invalid listID or a list that the user does not
+// have.
 func (server *Server) handleGameList(w http.ResponseWriter, r *http.Request) {
-	listID, ok := pathID(r, "listID")
+	listID, ok := server.pathID(w, r, "listID")
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid list ID")
 		return
 	}
 
@@ -123,9 +123,8 @@ func (server *Server) handleGameList(w http.ResponseWriter, r *http.Request) {
 // listID and form values name and description (optional), and redirects to the page of the list. The current values
 // count as success.
 func (server *Server) handleUpdateGameList(w http.ResponseWriter, r *http.Request) {
-	listID, ok := pathID(r, "listID")
+	listID, ok := server.pathID(w, r, "listID")
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid list ID")
 		return
 	}
 
@@ -161,9 +160,8 @@ func (server *Server) handleUpdateGameList(w http.ResponseWriter, r *http.Reques
 // handleDeleteGameList deletes a list of the signed-in user. The games stay in the library and the wishlist. It
 // reads path value listID, and redirects to the overview of the lists. A list that does not exist counts as success.
 func (server *Server) handleDeleteGameList(w http.ResponseWriter, r *http.Request) {
-	listID, ok := pathID(r, "listID")
+	listID, ok := server.pathID(w, r, "listID")
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid list ID")
 		return
 	}
 
@@ -237,9 +235,8 @@ func (server *Server) handleCreateGameList(w http.ResponseWriter, r *http.Reques
 // nextPath), and to the lists section of the game page without next. A game that is already in the list counts as
 // success.
 func (server *Server) handleAddToGameList(w http.ResponseWriter, r *http.Request) {
-	igdbID, ok := pathID(r, "igdbID")
+	igdbID, ok := server.pathID(w, r, "igdbID")
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid IGDB ID")
 		return
 	}
 
@@ -279,15 +276,13 @@ func (server *Server) handleAddToGameList(w http.ResponseWriter, r *http.Request
 // and form value next (optional). It redirects to next if next is a local path (see nextPath), and to the lists
 // section of the game page without next. A game that is not in the list counts as success.
 func (server *Server) handleRemoveFromGameList(w http.ResponseWriter, r *http.Request) {
-	igdbID, ok := pathID(r, "igdbID")
+	igdbID, ok := server.pathID(w, r, "igdbID")
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid IGDB ID")
 		return
 	}
 
-	listID, ok := pathID(r, "listID")
+	listID, ok := server.pathID(w, r, "listID")
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid list ID")
 		return
 	}
 
@@ -305,9 +300,8 @@ func (server *Server) handleRemoveFromGameList(w http.ResponseWriter, r *http.Re
 // to return to, see parseGameListQuery), and form value igdb_id (repeatable, at least one). It redirects to the list
 // page with the same sort, outside select mode. Games that are not in the list count as success.
 func (server *Server) handleRemoveGamesFromGameList(w http.ResponseWriter, r *http.Request) {
-	listID, ok := pathID(r, "listID")
+	listID, ok := server.pathID(w, r, "listID")
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid list ID")
 		return
 	}
 

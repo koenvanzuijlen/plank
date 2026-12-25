@@ -145,9 +145,8 @@ func (server *Server) handleGame(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	userID := currentUser(r).ID
 
-	igdbID, ok := pathID(r, "igdbID")
+	igdbID, ok := server.pathID(w, r, "igdbID")
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid IGDB ID")
 		return
 	}
 
@@ -231,9 +230,8 @@ func (server *Server) handleGame(w http.ResponseWriter, r *http.Request) {
 // handleRefreshGame fetches a game from IGDB and caches it with its platforms, and for a base game also its DLC list.
 // It reads path value igdbID, and redirects to the game page. It answers 404 if IGDB doesn't know the game.
 func (server *Server) handleRefreshGame(w http.ResponseWriter, r *http.Request) {
-	igdbID, ok := pathID(r, "igdbID")
+	igdbID, ok := server.pathID(w, r, "igdbID")
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid IGDB ID")
 		return
 	}
 
@@ -257,9 +255,8 @@ func (server *Server) handleRefreshGame(w http.ResponseWriter, r *http.Request) 
 // handleUpdateGameDetails updates the status, rating and notes of a library game. It reads path value igdbID and form
 // values status, rating (optional) and notes (optional), and redirects to the game page.
 func (server *Server) handleUpdateGameDetails(w http.ResponseWriter, r *http.Request) {
-	igdbID, ok := pathID(r, "igdbID")
+	igdbID, ok := server.pathID(w, r, "igdbID")
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid IGDB ID")
 		return
 	}
 

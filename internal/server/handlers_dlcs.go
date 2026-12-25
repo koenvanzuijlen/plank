@@ -37,21 +37,18 @@ func (server *Server) fetchDLCs(ctx context.Context, igdbID int64) error {
 // handleSetDLCOwned marks a DLC as owned or not owned on one copy of its parent game. It reads path values igdbID,
 // platformIGDBID and dlcIGDBID and form value owned ("true" or "false"), and redirects to the game page.
 func (server *Server) handleSetDLCOwned(w http.ResponseWriter, r *http.Request) {
-	igdbID, ok := pathID(r, "igdbID")
+	igdbID, ok := server.pathID(w, r, "igdbID")
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid IGDB ID")
 		return
 	}
 
-	platformIGDBID, ok := pathID(r, "platformIGDBID")
+	platformIGDBID, ok := server.pathID(w, r, "platformIGDBID")
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid platform IGDB ID")
 		return
 	}
 
-	dlcIGDBID, ok := pathID(r, "dlcIGDBID")
+	dlcIGDBID, ok := server.pathID(w, r, "dlcIGDBID")
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid DLC IGDB ID")
 		return
 	}
 

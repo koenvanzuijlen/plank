@@ -113,8 +113,8 @@ func (server *Server) renderFailure(w http.ResponseWriter, r *http.Request, acti
 	server.renderServerError(w, r)
 }
 
-// handleNotFound renders the error page with a 404 for every GET request that no other route matches. It reads no
-// request values.
+// handleNotFound renders the error page with a 404. It answers every GET request that no other route matches, and
+// every request with an invalid value in its path. It reads no request values.
 func (server *Server) handleNotFound(w http.ResponseWriter, r *http.Request) {
 	server.renderError(w, r, http.StatusNotFound, "Page not found")
 }

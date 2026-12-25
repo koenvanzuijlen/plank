@@ -103,9 +103,8 @@ func (server *Server) handleWishlist(w http.ResponseWriter, r *http.Request) {
 // redirects to next if next is a local path (see nextPath), and to the game's page without next. A game that is
 // already in the library or on the wishlist counts as success.
 func (server *Server) handleAddToWishlist(w http.ResponseWriter, r *http.Request) {
-	igdbID, ok := pathID(r, "igdbID")
+	igdbID, ok := server.pathID(w, r, "igdbID")
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid IGDB ID")
 		return
 	}
 

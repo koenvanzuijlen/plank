@@ -6,10 +6,12 @@ import (
 	"time"
 )
 
-// pathID returns path value name as a positive int64. ok is false if it is missing, not a number, or not positive.
-func pathID(r *http.Request, name string) (int64, bool) {
+// pathID returns path value name as a positive int64. For a value that is not a positive integer, it renders the
+// error page with a 404, and ok is false. The caller then returns.
+func (server *Server) pathID(w http.ResponseWriter, r *http.Request, name string) (id int64, ok bool) {
 	value, err := strconv.ParseInt(r.PathValue(name), 10, 64)
 	if err != nil || value <= 0 {
+		server.handleNotFound(w, r)
 		return 0, false
 	}
 	return value, true
