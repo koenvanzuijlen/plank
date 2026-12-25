@@ -57,8 +57,7 @@ func (server *Server) handleYearReview(w http.ResponseWriter, r *http.Request) {
 	user := currentUser(r)
 	playthroughs, err := server.store.ListPlaythroughsInYear(r.Context(), user.ID, year)
 	if err != nil {
-		server.logger.Error("failed to list playthroughs in year", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "list playthroughs in year", err)
 		return
 	}
 
@@ -66,15 +65,13 @@ func (server *Server) handleYearReview(w http.ResponseWriter, r *http.Request) {
 	to := from.AddDate(1, 0, 0)
 	added, err := server.store.CountGamesAdded(r.Context(), user.ID, from, to)
 	if err != nil {
-		server.logger.Error("failed to count added games", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "count added games", err)
 		return
 	}
 
 	dates, err := server.store.ListCompletionDates(r.Context(), user.ID)
 	if err != nil {
-		server.logger.Error("failed to list completion dates", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "list completion dates", err)
 		return
 	}
 
@@ -86,8 +83,7 @@ func (server *Server) handleYearReview(w http.ResponseWriter, r *http.Request) {
 	gameIDs = slices.Compact(gameIDs)
 	genresByGame, err := server.store.ListGenresOfGames(r.Context(), gameIDs)
 	if err != nil {
-		server.logger.Error("failed to list genres of games", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "list genres of games", err)
 		return
 	}
 

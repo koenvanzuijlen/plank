@@ -27,14 +27,12 @@ func (server *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 	userID := currentUser(r).ID
 	games, err := server.store.ListLibrary(ctx, userID)
 	if err != nil {
-		server.logger.Error("failed to list library", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "list library", err)
 		return
 	}
 	wishlistedGames, err := server.store.ListWishlist(ctx, userID)
 	if err != nil {
-		server.logger.Error("failed to list wishlisted games", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "list wishlisted games", err)
 		return
 	}
 

@@ -34,8 +34,7 @@ var dummyPasswordHash = sync.OnceValue(func() string { return auth.HashPassword(
 func (server *Server) handleSetupPage(w http.ResponseWriter, r *http.Request) {
 	needed, err := server.store.SetupNeeded(r.Context())
 	if err != nil {
-		server.logger.Error("setup needed check failed", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "check setup", err)
 		return
 	}
 	if !needed {
@@ -78,19 +77,13 @@ func (server *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 
 	user, err := server.store.CompleteSetup(r.Context(), username, auth.HashPassword(password))
 	if err != nil {
-		if errors.Is(err, database.ErrSetupDone) {
-			server.renderError(w, r, http.StatusNotFound, "Page not found")
-			return
-		}
-		server.logger.Error("setup completion failed", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "complete setup", err)
 		return
 	}
 
 	err = server.startSession(r.Context(), w, user.ID)
 	if err != nil {
-		server.logger.Error("start session failed", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "start session", err)
 		return
 	}
 
@@ -103,8 +96,7 @@ func (server *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 func (server *Server) handleSignInPage(w http.ResponseWriter, r *http.Request) {
 	needed, err := server.store.SetupNeeded(r.Context())
 	if err != nil {
-		server.logger.Error("setup needed check failed", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "check setup", err)
 		return
 	}
 	if needed {
@@ -116,8 +108,7 @@ func (server *Server) handleSignInPage(w http.ResponseWriter, r *http.Request) {
 
 	_, ok, err := server.signedInUser(w, r)
 	if err != nil {
-		server.logger.Error("session lookup failed", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "get session", err)
 		return
 	}
 	if ok {
@@ -174,8 +165,7 @@ func (server *Server) handleSignIn(w http.ResponseWriter, r *http.Request) {
 			}))
 			return
 		}
-		server.logger.Error("user lookup failed", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "get user", err)
 		return
 	}
 
@@ -193,8 +183,7 @@ func (server *Server) handleSignIn(w http.ResponseWriter, r *http.Request) {
 
 	err = server.startSession(r.Context(), w, user.ID)
 	if err != nil {
-		server.logger.Error("start session failed", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "start session", err)
 		return
 	}
 
@@ -208,8 +197,7 @@ func (server *Server) handleSignOut(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		err := server.store.DeleteSession(r.Context(), auth.HashSessionToken(cookie.Value))
 		if err != nil {
-			server.logger.Error("delete session failed", "error", err)
-			server.renderServerError(w, r)
+			server.renderFailure(w, r, "delete session", err)
 			return
 		}
 	}
@@ -222,8 +210,7 @@ func (server *Server) handleSignOut(w http.ResponseWriter, r *http.Request) {
 func (server *Server) redirectToSignIn(w http.ResponseWriter, r *http.Request) {
 	needed, err := server.store.SetupNeeded(r.Context())
 	if err != nil {
-		server.logger.Error("setup needed check failed", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "check setup", err)
 		return
 	}
 	if needed {

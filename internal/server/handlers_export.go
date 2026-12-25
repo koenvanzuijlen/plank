@@ -15,16 +15,14 @@ func (server *Server) handleSettingsExport(w http.ResponseWriter, r *http.Reques
 func (server *Server) handleExportJSON(w http.ResponseWriter, r *http.Request) {
 	data, err := server.store.GetExportData(r.Context(), currentUser(r).ID)
 	if err != nil {
-		server.logger.Error("failed to export", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "export", err)
 		return
 	}
 	exportedAt := server.userNow(r)
 
 	body, err := marshalExportJSON(newExportFile(data, server.version, exportedAt))
 	if err != nil {
-		server.logger.Error("failed to encode export", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "encode export", err)
 		return
 	}
 
@@ -43,16 +41,14 @@ func (server *Server) handleAdminExport(w http.ResponseWriter, r *http.Request) 
 func (server *Server) handleExportAllJSON(w http.ResponseWriter, r *http.Request) {
 	users, err := server.store.ListExportData(r.Context())
 	if err != nil {
-		server.logger.Error("failed to export all users", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "export all users", err)
 		return
 	}
 	exportedAt := server.userNow(r)
 
 	body, err := marshalExportJSON(newExportAllFile(users, server.version, exportedAt))
 	if err != nil {
-		server.logger.Error("failed to encode export", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "encode export", err)
 		return
 	}
 

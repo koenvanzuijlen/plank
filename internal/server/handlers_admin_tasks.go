@@ -108,8 +108,7 @@ func taskRunDuration(run dbgen.TaskRun) string {
 func (server *Server) handleAdminTasks(w http.ResponseWriter, r *http.Request) {
 	runs, err := server.store.ListTaskRuns(r.Context())
 	if err != nil {
-		server.logger.Error("failed to list task runs", "error", err)
-		server.renderServerError(w, r)
+		server.renderFailure(w, r, "list task runs", err)
 		return
 	}
 

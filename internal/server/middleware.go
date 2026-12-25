@@ -98,8 +98,7 @@ func (server *Server) requireUser(next http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		user, ok, err := server.signedInUser(w, r)
 		if err != nil {
-			server.logger.Error("failed to get session", "error", err)
-			server.renderServerError(w, r)
+			server.renderFailure(w, r, "get session", err)
 			return
 		}
 		if !ok && !navigationRequest(r) {
