@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.1.1](https://github.com/koenvanzuijlen/plank/compare/v2.1.0...v2.1.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **account:** read the sign-in and setup fields only from the form ([#111](https://github.com/koenvanzuijlen/plank/issues/111)) ([84ebd58](https://github.com/koenvanzuijlen/plank/commit/84ebd5833d7824b7929982ca0ea761606b9b411d))
+* **dlc:** show the page of a DLC without its base game ([#112](https://github.com/koenvanzuijlen/plank/issues/112)) ([8002943](https://github.com/koenvanzuijlen/plank/commit/80029435a1decf802f521f4d273f62fa4d118006))
+* **search:** escape a backslash in the search text ([#109](https://github.com/koenvanzuijlen/plank/issues/109)) ([ca5f4dc](https://github.com/koenvanzuijlen/plank/commit/ca5f4dc76dfb3ec78889bb24463eb3a2eeec2ea2))
+
 ## [2.1.0](https://github.com/koenvanzuijlen/plank/compare/v2.0.1...v2.1.0) (2026-12-22)
 
 
