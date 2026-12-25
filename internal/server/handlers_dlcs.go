@@ -4,17 +4,16 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"time"
 
 	"github.com/koenvanzuijlen/plank/internal/database"
 )
 
-// fetchDLCs fetches the DLC of a game from IGDB and caches them in the database. Only the IGDB call is limited to 3
-// seconds, because it blocks the page.
+// fetchDLCs fetches the DLC of a game from IGDB and caches them in the database. Only the IGDB call is limited to
+// igdbPageTimeout.
 func (server *Server) fetchDLCs(ctx context.Context, igdbID int64) error {
 	now := server.now().UTC()
 
-	igdbCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	igdbCtx, cancel := context.WithTimeout(ctx, igdbPageTimeout)
 	defer cancel()
 	dlcs, err := server.igdbClient.DLCs(igdbCtx, []int64{igdbID})
 	if err != nil {

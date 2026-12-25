@@ -18,6 +18,10 @@ import (
 // maxNotesLength defines the maximum allowed length for game notes.
 const maxNotesLength = 10_000
 
+// igdbPageTimeout is the longest time that a page waits for one IGDB request. It is shorter than the limit of the
+// IGDB client, because the user sees no page during the wait.
+const igdbPageTimeout = 3 * time.Second
+
 // outcomeOption is a playthrough outcome as offered on the game page.
 type outcomeOption struct {
 	Value string
@@ -116,12 +120,11 @@ type gamePage struct {
 }
 
 // fetchGame fetches a game from IGDB, caches it in the catalog with its platforms, and returns it. Only the IGDB call
-// is limited to 3 seconds, because it blocks the page. Errors wrap the IGDB error, so callers can check for
-// igdb.ErrGameNotFound.
+// is limited to igdbPageTimeout. Errors wrap the IGDB error, so callers can check for igdb.ErrGameNotFound.
 func (server *Server) fetchGame(ctx context.Context, igdbID int64) (igdb.Game, error) {
 	now := server.now().UTC()
 
-	igdbCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	igdbCtx, cancel := context.WithTimeout(ctx, igdbPageTimeout)
 	defer cancel()
 	game, err := server.igdbClient.GameByID(igdbCtx, igdbID)
 	if err != nil {
