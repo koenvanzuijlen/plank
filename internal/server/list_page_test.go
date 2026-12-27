@@ -1,6 +1,7 @@
 package server
 
 import (
+	"net/http"
 	"net/url"
 	"slices"
 	"testing"
@@ -316,4 +317,75 @@ func TestSortForm(t *testing.T) {
 			assertBodyContains(t, w, tt.wantOrder)
 		})
 	}
+}
+
+// TestSelectBar checks that the bar of the select mode contains the fields and the submit button of each page.
+func TestSelectBar(t *testing.T) {
+	t.Parallel()
+	server := newTestServer(t)
+	addTestGame(t, server)
+	addToTestGameList(t, server, createTestGameList(t, server, "RPGs"))
+
+	const toolsEnd = `data-select="none">Select none</button></div>`
+	tests := []struct {
+		path string
+		want []string
+	}{
+		{
+			path: "/library?select=true",
+			want: []string{
+				toolsEnd + `<fieldset class="badge-group">`,
+				`<select class="input" name="list_id">`,
+				`<div class="select-form__actions"><button class="button" type="submit">Apply</button>` +
+					`<a class="select-form__cancel"`,
+			},
+		},
+		{
+			path: "/lists/1?select=true",
+			want: []string{
+				toolsEnd + `<div class="select-form__actions"><details class="confirm confirm--inline">`,
+				`<button class="button button--danger" type="submit">Really remove</button></details>` +
+					`<a class="select-form__cancel"`,
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.path, func(t *testing.T) {
+			w := getPage(t, server, tt.path)
+			for _, want := range tt.want {
+				assertBodyContains(t, w, want)
+			}
+		})
+	}
+}
+
+// TestGameListFields checks that the edit form of a list shows the stored name and description, and that the create
+// form shows the values of a failed attempt. An edit form without the description deletes it on save.
+func TestGameListFields(t *testing.T) {
+	t.Parallel()
+	server := newTestServer(t)
+	_, err := server.store.CreateGameList(t.Context(), testUserID, database.GameListDetails{
+		Name:        "RPGs",
+		Description: new("Long games"),
+	})
+	if err != nil {
+		t.Fatalf("CreateGameList() failed: %v", err)
+	}
+
+	const (
+		nameInput        = `name="name" required maxlength="100" autocomplete="off" value="RPGs">`
+		descriptionStart = `name="description" maxlength="1000" rows="3">`
+	)
+
+	w := getPage(t, server, "/lists/1")
+	assertBodyContains(t, w, nameInput)
+	assertBodyContains(t, w, descriptionStart+`Long games</textarea>`)
+
+	w = postForm(t, server, "/lists", "name=RPGs&description=Short+games")
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("POST /lists status = %d, want %d", w.Code, http.StatusBadRequest)
+	}
+	assertBodyContains(t, w, nameInput)
+	assertBodyContains(t, w, descriptionStart+`Short games</textarea>`)
 }

@@ -49,28 +49,33 @@ templ gameListCreateForm(page gameListsPage) {
 		if page.Error != "" {
 			@formError(page.Error)
 		}
-		<label class="field">
-			Name
-			<input
-				class="input"
-				type="text"
-				name="name"
-				required
-				maxlength="100"
-				autocomplete="off"
-				value={ page.Name }
-			/>
-		</label>
-		<label class="field">
-			Description
-			<textarea
-				class="input"
-				name="description"
-				maxlength="1000"
-				rows="3"
-			>{ page.Description }</textarea>
-			<span class="field__hint">Optional.</span>
-		</label>
+		@gameListFields(page.Name, page.Description)
 		<button class="button" type="submit">Create list</button>
 	</form>
+}
+
+// gameListFields are the fields for the name and the description of a list, with their values.
+templ gameListFields(name, description string) {
+	<label class="field">
+		Name
+		<input
+			class="input"
+			type="text"
+			name="name"
+			required
+			maxlength="100"
+			autocomplete="off"
+			value={ name }
+		/>
+	</label>
+	<label class="field">
+		Description
+		<textarea
+			class="input"
+			name="description"
+			maxlength="1000"
+			rows="3"
+		>{ description }</textarea>
+		<span class="field__hint">Optional.</span>
+	</label>
 }

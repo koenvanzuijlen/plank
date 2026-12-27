@@ -19,3 +19,21 @@ templ sortForm(data sortFormData) {
 		</noscript>
 	</form>
 }
+
+// selectBar is the bar of a select form: the number of selected games with the buttons "Select all" and "Select none",
+// which need JavaScript, then fields, then its children next to the link "Cancel" to cancelURL. The children are the
+// submit button.
+templ selectBar(fields templ.Component, cancelURL string) {
+	<div class="card select-form__bar">
+		<div class="select-form__selection" data-selection-tools hidden>
+			<p class="select-form__count" role="status" data-selection-count></p>
+			<button class="button" type="button" data-select="all">Select all</button>
+			<button class="button" type="button" data-select="none">Select none</button>
+		</div>
+		@fields
+		<div class="select-form__actions">
+			{ children... }
+			<a class="select-form__cancel" href={ cancelURL }>Cancel</a>
+		</div>
+	</div>
+}
