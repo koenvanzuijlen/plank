@@ -52,6 +52,11 @@ type GameOverview struct {
 	Playthroughs    []PlaythroughEntry
 }
 
+// IsDLC reports whether the game is a DLC, also when its base game is not in the catalog.
+func (o GameOverview) IsDLC() bool {
+	return igdb.GameType(o.Game.GameType).DLC()
+}
+
 // GetGame returns the overview of the catalog game with the given IGDB ID for the user. The game can be in the library,
 // on the wishlist, or in neither. Returns ErrGameNotInCatalog if the game isn't in the catalog.
 func (s *Store) GetGame(ctx context.Context, userID, igdbID int64) (GameOverview, error) {
@@ -79,7 +84,7 @@ func (s *Store) GetGame(ctx context.Context, userID, igdbID int64) (GameOverview
 		CopyDLCs:        make(map[int64][]CopyDLC),
 	}
 
-	if igdb.GameType(game.GameType).DLC() {
+	if overview.IsDLC() {
 		err = s.addDLCData(ctx, userID, &overview)
 	} else {
 		err = s.addBaseGameData(ctx, userID, userGame, &overview)

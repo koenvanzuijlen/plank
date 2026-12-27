@@ -102,7 +102,6 @@ func gameFacts(overview database.GameOverview) []gameFact {
 // gamePage represents the data needed to render the game detail page.
 type gamePage struct {
 	Overview            database.GameOverview
-	IsDLC               bool      // the game is a DLC, also when its base game is not in the catalog
 	UpdatedAt           time.Time // the last update of the game from IGDB, in the time zone of the user
 	Facts               []gameFact
 	ReleaseGroups       []releaseGroup // the release dates per platform in the fact list, see releaseGroups
@@ -170,7 +169,7 @@ func (server *Server) handleGame(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if overview.Game.DlcsFetchedAt == nil && !igdb.GameType(overview.Game.GameType).DLC() {
+	if overview.Game.DlcsFetchedAt == nil && !overview.IsDLC() {
 		err := server.fetchDLCs(ctx, igdbID)
 		if err != nil {
 			server.logger.Warn("failed to fetch DLCs", "igdb_id", igdbID, "error", err)
@@ -200,7 +199,6 @@ func (server *Server) handleGame(w http.ResponseWriter, r *http.Request) {
 
 	pageData := gamePage{
 		Overview:            overview,
-		IsDLC:               igdb.GameType(overview.Game.GameType).DLC(),
 		UpdatedAt:           overview.Game.FetchedAt.In(userLocation(currentUser(r))),
 		Facts:               gameFacts(overview),
 		ReleaseGroups:       releaseGroups(overview.Releases),
@@ -214,7 +212,7 @@ func (server *Server) handleGame(w http.ResponseWriter, r *http.Request) {
 			!overview.Wishlisted,
 		CanAddDLC: !overview.InLibrary &&
 			!overview.Wishlisted &&
-			igdb.GameType(overview.Game.GameType).DLC() &&
+			overview.IsDLC() &&
 			overview.Parent != nil &&
 			overview.ParentInLibrary,
 		GameLists:       gameLists,

@@ -2,6 +2,7 @@ package server
 
 import (
 	"github.com/koenvanzuijlen/plank/internal/database"
+	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 	"strconv"
 	"time"
 )
@@ -12,7 +13,7 @@ import (
 templ gameView(page gamePage) {
 	@layout("") {
 		@gameInfo(page)
-		if !page.IsDLC && (page.Overview.Game.DlcsFetchedAt == nil || len(page.Overview.DLCs) > 0) {
+		if !page.Overview.IsDLC() && (page.Overview.Game.DlcsFetchedAt == nil || len(page.Overview.DLCs) > 0) {
 			@gameDLC(page)
 		}
 		if page.Overview.InLibrary {
@@ -114,9 +115,9 @@ templ gameInfo(page gamePage) {
 	</header>
 }
 
-// gameLibraryState shows the forms that add the game to the library or the wishlist, in one row. A wishlisted game shows
-// only the library form, and a DLC shows a library form without a platform when its base game is in the library. It
-// shows nothing if the game is already in the library.
+// gameLibraryState shows the forms that add the game to the library or the wishlist, in one row. A wishlisted game
+// shows only the library form, and a DLC shows a library form without a platform when its base game is in the library.
+// It shows nothing if the game is already in the library.
 templ gameLibraryState(page gamePage) {
 	{{ url := gameURL(page.Overview.Game.IgdbID) }}
 	if page.CanAddToLibrary {
@@ -146,109 +147,133 @@ templ gameLibraryState(page gamePage) {
 	}
 }
 
-// gameCopies is the section about ownership. For a library game, it shows one expandable row per copy, titled with
-// the owned DLC count. An open row shows an owned toggle per DLC available on that platform, and a form to remove the
-// copy. Below the rows is a form to add a copy. For a DLC, it shows the base game copies that own the DLC as rows that
-// do not expand, and points to the page of the base game, where ownership is managed. A game outside the library states
-// that, and shows the forms to add it. A wishlisted game states that it is on the wishlist, and shows the form to add it
-// to the library and the form to remove it from the wishlist.
+// gameCopies is the section about ownership. It shows gameBaseCopies for a base game in the library, and gameDLCCopies
+// for a DLC with a known base game. For another game, it states that the game is on the wishlist or not in the library.
+// Below that are the forms to add the game (see gameLibraryState), and for a wishlisted game the form to remove it from
+// the wishlist.
 templ gameCopies(page gamePage) {
 	<section class="page-section">
 		<h2>Your copies</h2>
-		if page.Overview.Wishlisted {
-			<p>On your wishlist.</p>
-		} else if !page.Overview.InLibrary && page.Overview.Parent == nil {
-			<p>Not in your library.</p>
-		}
-		if page.Overview.InLibrary || page.Overview.Wishlisted || page.Overview.Parent != nil {
-			{{ url := gameURL(page.Overview.Game.IgdbID) }}
-			if len(page.Overview.OwnedPlatforms) > 0 {
-				<ul class="game-copies">
-					for _, platform := range page.Overview.OwnedPlatforms {
-						<li>
-							if page.Overview.Parent == nil {
-								<details class="card game-copy">
-									<summary class="game-copy__header">
-										<span class="game-copy__title">
-											{ copySummary(platform.Name, page.Overview.CopyDLCs[platform.IgdbID]) }
-										</span>
-										@icon("chevron-down")
-									</summary>
-									if len(page.Overview.CopyDLCs[platform.IgdbID]) > 0 {
-										<ul class="game-copy__dlcs">
-											for _, dlc := range page.Overview.CopyDLCs[platform.IgdbID] {
-												<li>
-													<form
-														method="post"
-														action={ gameURL(page.Overview.Game.IgdbID) + "/copies/" + strconv.FormatInt(platform.IgdbID, 10) + "/dlcs/" + strconv.FormatInt(dlc.Game.IgdbID, 10) }
-													>
-														<button type="submit" name="owned" value={ !dlc.Owned } aria-pressed={ dlc.Owned } class="game-copy__toggle">
-															if dlc.Owned {
-																@icon("square-check-big")
-															} else {
-																@icon("square")
-															}
-															{ dlcTitle(page.Overview.Game.Title, dlc.Game.Title) }
-															if dlc.Game.ReleasedAt != nil {
-																<span class="game-copy__year">{ dlc.Game.ReleasedAt.Year() }</span>
-															}
-														</button>
-													</form>
-												</li>
-											}
-										</ul>
-									}
-									<details class="confirm game-copy__remove">
-										<summary class="action-link confirm__toggle">Remove copy</summary>
-										<form class="confirm__form" method="post" action={ url + "/copies/" + strconv.FormatInt(platform.IgdbID, 10) + "/remove" }>
-											<p>This also removes the DLC you marked as owned on this copy.</p>
-											<button class="button button--danger" type="submit">Really remove</button>
-										</form>
-									</details>
-								</details>
-							} else {
-								<div class="card game-copy">
-									<div class="game-copy__header">
-										<span class="game-copy__title">
-											{ platform.Name }
-										</span>
-									</div>
-								</div>
-							}
-						</li>
-					}
-				</ul>
-			} else if page.Overview.Parent == nil && !page.Overview.Wishlisted {
-				<p>Not owned on any platform.</p>
-			}
+		if page.Overview.IsDLC() {
 			if page.Overview.Parent != nil {
-				<p>
-					if len(page.Overview.OwnedPlatforms) == 0 {
-						Not owned on any platform.
-					}
-					Ownership of this DLC is managed on the page of <a href={ gameURL(page.Overview.Parent.IgdbID) }>{ page.Overview.Parent.Title }</a>.
-				</p>
+				@gameDLCCopies(page)
+			} else {
+				<p>Not in your library.</p>
 			}
-			if page.Overview.Parent == nil && !page.Overview.Wishlisted && len(page.CopyPlatformOptions) > 0 {
-				<h3>Add a copy</h3>
-				<form class="inline-form" method="post" action={ url + "/copies" }>
-					<label class="field">
-						Owned on
-						<select class="input" name="platform_id">
-							for _, platform := range page.CopyPlatformOptions {
-								<option value={ strconv.FormatInt(platform.IgdbID, 10) }>{ platform.Name }</option>
-							}
-						</select>
-					</label>
-					<button class="button" type="submit">Add copy</button>
-				</form>
-			}
+		} else if page.Overview.InLibrary {
+			@gameBaseCopies(page)
+		} else if page.Overview.Wishlisted {
+			<p>On your wishlist.</p>
+		} else {
+			<p>Not in your library.</p>
 		}
 		@gameLibraryState(page)
 		if page.Overview.Wishlisted {
 			@gameRemove(page)
 		}
 	</section>
+}
+
+// gameBaseCopies shows the copies of a base game in the library: one expandable row per copy (see gameCopyRow), and
+// below the rows a form to add a copy on another platform.
+templ gameBaseCopies(page gamePage) {
+	{{ url := gameURL(page.Overview.Game.IgdbID) }}
+	if len(page.Overview.OwnedPlatforms) > 0 {
+		<ul class="game-copies">
+			for _, platform := range page.Overview.OwnedPlatforms {
+				<li>
+					@gameCopyRow(page, platform)
+				</li>
+			}
+		</ul>
+	} else {
+		<p>Not owned on any platform.</p>
+	}
+	if len(page.CopyPlatformOptions) > 0 {
+		<h3>Add a copy</h3>
+		<form class="inline-form" method="post" action={ url + "/copies" }>
+			<label class="field">
+				Owned on
+				<select class="input" name="platform_id">
+					for _, platform := range page.CopyPlatformOptions {
+						<option value={ strconv.FormatInt(platform.IgdbID, 10) }>{ platform.Name }</option>
+					}
+				</select>
+			</label>
+			<button class="button" type="submit">Add copy</button>
+		</form>
+	}
+}
+
+// gameCopyRow is the expandable row of one copy of a base game, titled with the owned DLC count. An open row shows an
+// owned toggle per DLC available on that platform, and the form that removes the copy.
+templ gameCopyRow(page gamePage, platform dbgen.Platform) {
+	{{ url := gameURL(page.Overview.Game.IgdbID) }}
+	<details class="card game-copy">
+		<summary class="game-copy__header">
+			<span class="game-copy__title">
+				{ copySummary(platform.Name, page.Overview.CopyDLCs[platform.IgdbID]) }
+			</span>
+			@icon("chevron-down")
+		</summary>
+		if len(page.Overview.CopyDLCs[platform.IgdbID]) > 0 {
+			<ul class="game-copy__dlcs">
+				for _, dlc := range page.Overview.CopyDLCs[platform.IgdbID] {
+					<li>
+						<form
+							method="post"
+							action={ url + "/copies/" + strconv.FormatInt(platform.IgdbID, 10) + "/dlcs/" + strconv.FormatInt(dlc.Game.IgdbID, 10) }
+						>
+							<button type="submit" name="owned" value={ !dlc.Owned } aria-pressed={ dlc.Owned } class="game-copy__toggle">
+								if dlc.Owned {
+									@icon("square-check-big")
+								} else {
+									@icon("square")
+								}
+								{ dlcTitle(page.Overview.Game.Title, dlc.Game.Title) }
+								if dlc.Game.ReleasedAt != nil {
+									<span class="game-copy__year">{ dlc.Game.ReleasedAt.Year() }</span>
+								}
+							</button>
+						</form>
+					</li>
+				}
+			</ul>
+		}
+		<details class="confirm game-copy__remove">
+			<summary class="action-link confirm__toggle">Remove copy</summary>
+			<form class="confirm__form" method="post" action={ url + "/copies/" + strconv.FormatInt(platform.IgdbID, 10) + "/remove" }>
+				<p>This also removes the DLC you marked as owned on this copy.</p>
+				<button class="button button--danger" type="submit">Really remove</button>
+			</form>
+		</details>
+	</details>
+}
+
+// gameDLCCopies shows the copies of the base game on which the user owns the DLC, as rows that do not expand, and
+// points to the page of the base game, where ownership is managed. The base game must be in the catalog.
+templ gameDLCCopies(page gamePage) {
+	if len(page.Overview.OwnedPlatforms) > 0 {
+		<ul class="game-copies">
+			for _, platform := range page.Overview.OwnedPlatforms {
+				<li>
+					<div class="card game-copy">
+						<div class="game-copy__header">
+							<span class="game-copy__title">
+								{ platform.Name }
+							</span>
+						</div>
+					</div>
+				</li>
+			}
+		</ul>
+	}
+	<p>
+		if len(page.Overview.OwnedPlatforms) == 0 {
+			Not owned on any platform.
+		}
+		Ownership of this DLC is managed on the page of <a href={ gameURL(page.Overview.Parent.IgdbID) }>{ page.Overview.Parent.Title }</a>.
+	</p>
 }
 
 // gameDLC is the section with all DLC of a base game, newest first, as small game cards with their status. The card
@@ -455,7 +480,7 @@ templ gameRemove(page gamePage) {
 			action={ gameURL(page.Overview.Game.IgdbID) + "/" + removeFrom + "/remove" }
 		>
 			if !page.Overview.Wishlisted {
-				if page.Overview.Parent != nil {
+				if page.Overview.IsDLC() {
 					<p>Removes its status, rating and playthroughs. Ownership, managed on the base game's page, is kept.</p>
 				} else {
 					<p>Removes its copies, DLC ownership, playthroughs, and its DLC in the library.</p>

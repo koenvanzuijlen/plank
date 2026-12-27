@@ -298,6 +298,7 @@ func TestHandleGameDLCWithoutBaseGame(t *testing.T) {
 
 			w := getGamePage(t, server, tt.igdbID)
 			assertBodyContains(t, w, tt.wantTitle)
+			assertBodyContains(t, w, "<p>Not in your library.</p>")
 			assertBodyNotContains(t, w, "<h2>DLC</h2>")
 		})
 	}
