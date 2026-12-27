@@ -765,9 +765,9 @@ func TestHandleGamePlaythroughOutcomeAriaPressed(t *testing.T) {
 func TestGameFacts(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name    string
-		details database.GameOverview
-		want    []gameFact
+		name     string
+		overview database.GameOverview
+		want     []gameFact
 	}{
 		{"none", database.GameOverview{}, []gameFact{}},
 		{
@@ -815,7 +815,7 @@ func TestGameFacts(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := gameFacts(tt.details); !reflect.DeepEqual(got, tt.want) {
+			if got := gameFacts(tt.overview); !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("gameFacts() = %v, want %v", got, tt.want)
 			}
 		})

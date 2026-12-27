@@ -65,7 +65,7 @@ func factValues[T any](items []T, value func(T) gameFactValue) []gameFactValue {
 // gameFacts returns the rows of the fact list on the game page, in display order: the genres, themes, game modes,
 // developers, publishers, series and franchises. A row without values is left out. The genres link to the library
 // filtered by that genre. The release dates are not a fact row; see releaseGroups.
-func gameFacts(details database.GameOverview) []gameFact {
+func gameFacts(overview database.GameOverview) []gameFact {
 	facts := []gameFact{}
 	add := func(term string, values []gameFactValue) {
 		if len(values) > 0 {
@@ -75,25 +75,25 @@ func gameFacts(details database.GameOverview) []gameFact {
 			})
 		}
 	}
-	add("Genres", factValues(details.Genres, func(g dbgen.Genre) gameFactValue {
+	add("Genres", factValues(overview.Genres, func(g dbgen.Genre) gameFactValue {
 		return gameFactValue{Text: g.Name, Href: libraryGenreURL(g.IgdbID)}
 	}))
-	add("Themes", factValues(details.Themes, func(t dbgen.Theme) gameFactValue {
+	add("Themes", factValues(overview.Themes, func(t dbgen.Theme) gameFactValue {
 		return gameFactValue{Text: t.Name}
 	}))
-	add("Game modes", factValues(details.GameModes, func(gm dbgen.GameMode) gameFactValue {
+	add("Game modes", factValues(overview.GameModes, func(gm dbgen.GameMode) gameFactValue {
 		return gameFactValue{Text: gm.Name}
 	}))
-	add("Developers", factValues(details.Developers, func(c dbgen.Company) gameFactValue {
+	add("Developers", factValues(overview.Developers, func(c dbgen.Company) gameFactValue {
 		return gameFactValue{Text: c.Name}
 	}))
-	add("Publishers", factValues(details.Publishers, func(c dbgen.Company) gameFactValue {
+	add("Publishers", factValues(overview.Publishers, func(c dbgen.Company) gameFactValue {
 		return gameFactValue{Text: c.Name}
 	}))
-	add("Series", factValues(details.Series, func(s dbgen.Series) gameFactValue {
+	add("Series", factValues(overview.Series, func(s dbgen.Series) gameFactValue {
 		return gameFactValue{Text: s.Name}
 	}))
-	add("Franchises", factValues(details.Franchises, func(f dbgen.Franchise) gameFactValue {
+	add("Franchises", factValues(overview.Franchises, func(f dbgen.Franchise) gameFactValue {
 		return gameFactValue{Text: f.Name}
 	}))
 	return facts
@@ -101,7 +101,7 @@ func gameFacts(details database.GameOverview) []gameFact {
 
 // gamePage represents the data needed to render the game detail page.
 type gamePage struct {
-	Details             database.GameOverview
+	Overview            database.GameOverview
 	IsDLC               bool      // the game is a DLC, also when its base game is not in the catalog
 	UpdatedAt           time.Time // the last update of the game from IGDB, in the time zone of the user
 	Facts               []gameFact
@@ -152,7 +152,7 @@ func (server *Server) handleGame(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	details, err := server.store.GetGame(ctx, userID, igdbID)
+	overview, err := server.store.GetGame(ctx, userID, igdbID)
 	switch {
 	case err == nil:
 		// Game found in the catalog, proceed.
@@ -162,7 +162,7 @@ func (server *Server) handleGame(w http.ResponseWriter, r *http.Request) {
 			server.renderFailure(w, r, "fetch game", fetchErr)
 			return
 		}
-		details, err = server.store.GetGame(ctx, userID, igdbID)
+		overview, err = server.store.GetGame(ctx, userID, igdbID)
 		if err != nil {
 			server.renderFailure(w, r, "get game", err)
 			return
@@ -172,12 +172,12 @@ func (server *Server) handleGame(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if details.Game.DlcsFetchedAt == nil && !igdb.GameType(details.Game.GameType).DLC() {
+	if overview.Game.DlcsFetchedAt == nil && !igdb.GameType(overview.Game.GameType).DLC() {
 		err := server.fetchDLCs(ctx, igdbID)
 		if err != nil {
 			server.logger.Warn("failed to fetch DLCs", "igdb_id", igdbID, "error", err)
 		} else {
-			details, err = server.store.GetGame(ctx, userID, igdbID)
+			overview, err = server.store.GetGame(ctx, userID, igdbID)
 			if err != nil {
 				server.renderFailure(w, r, "get game", err)
 				return
@@ -185,15 +185,15 @@ func (server *Server) handleGame(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	gameLists, gameListOptions, err := server.store.ListGameListsForGame(ctx, userID, details.Game.ID)
+	gameLists, gameListOptions, err := server.store.ListGameListsForGame(ctx, userID, overview.Game.ID)
 	if err != nil {
 		server.renderFailure(w, r, "list lists of game", err)
 		return
 	}
 
 	var copyPlatformOptions []dbgen.Platform
-	for _, platform := range details.Platforms {
-		if !slices.ContainsFunc(details.OwnedPlatforms, func(p dbgen.Platform) bool {
+	for _, platform := range overview.Platforms {
+		if !slices.ContainsFunc(overview.OwnedPlatforms, func(p dbgen.Platform) bool {
 			return p.IgdbID == platform.IgdbID
 		}) {
 			copyPlatformOptions = append(copyPlatformOptions, platform)
@@ -201,29 +201,29 @@ func (server *Server) handleGame(w http.ResponseWriter, r *http.Request) {
 	}
 
 	pageData := gamePage{
-		Details:             details,
-		IsDLC:               igdb.GameType(details.Game.GameType).DLC(),
-		UpdatedAt:           details.Game.FetchedAt.In(userLocation(currentUser(r))),
-		Facts:               gameFacts(details),
-		ReleaseGroups:       releaseGroups(details.Releases),
+		Overview:            overview,
+		IsDLC:               igdb.GameType(overview.Game.GameType).DLC(),
+		UpdatedAt:           overview.Game.FetchedAt.In(userLocation(currentUser(r))),
+		Facts:               gameFacts(overview),
+		ReleaseGroups:       releaseGroups(overview.Releases),
 		CopyPlatformOptions: copyPlatformOptions,
 		Statuses:            database.GameStatuses,
 		OutcomeOptions:      outcomeOptions(),
 		MaxNotesLength:      maxNotesLength,
-		CanAddToLibrary: igdb.GameType(details.Game.GameType).Standalone() &&
-			(details.UserGame == nil || details.UserGame.Wishlisted),
-		CanAddToWishlist: igdb.GameType(details.Game.GameType).Standalone() &&
-			details.UserGame == nil,
-		CanAddDLC: details.UserGame == nil &&
-			igdb.GameType(details.Game.GameType).DLC() &&
-			details.Parent != nil &&
-			details.ParentInLibrary,
+		CanAddToLibrary: igdb.GameType(overview.Game.GameType).Standalone() &&
+			(overview.UserGame == nil || overview.UserGame.Wishlisted),
+		CanAddToWishlist: igdb.GameType(overview.Game.GameType).Standalone() &&
+			overview.UserGame == nil,
+		CanAddDLC: overview.UserGame == nil &&
+			igdb.GameType(overview.Game.GameType).DLC() &&
+			overview.Parent != nil &&
+			overview.ParentInLibrary,
 		GameLists:       gameLists,
 		GameListOptions: gameListOptions,
 	}
-	if details.UserGame != nil {
-		pageData.CurrentStatus = database.GameStatus(derefOrZero(details.UserGame.Status))
-		pageData.CurrentRating = derefOrZero(details.UserGame.Rating)
+	if overview.UserGame != nil {
+		pageData.CurrentStatus = database.GameStatus(derefOrZero(overview.UserGame.Status))
+		pageData.CurrentRating = derefOrZero(overview.UserGame.Rating)
 	}
 
 	server.renderComponent(w, r, http.StatusOK, gameView(pageData))
