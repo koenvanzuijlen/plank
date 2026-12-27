@@ -38,7 +38,7 @@ templ gameInfo(page gamePage) {
 			}
 			if page.Overview.Game.ReleasedAt != nil {
 				<p class="game-info__year">
-					<time datetime={ page.Overview.Game.ReleasedAt.Format("2006-01-02") }>{ page.Overview.Game.ReleasedAt.Year() }</time>
+					<time datetime={ page.Overview.Game.ReleasedAt.Format(time.DateOnly) }>{ page.Overview.Game.ReleasedAt.Year() }</time>
 				</p>
 			}
 			if page.Overview.Game.Summary != nil {

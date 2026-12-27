@@ -164,24 +164,6 @@ func TestCompletionChartItems(t *testing.T) {
 	}
 }
 
-// TestCountNoun checks that countNoun uses the singular only for a count of 1.
-func TestCountNoun(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		count int
-		want  string
-	}{
-		{0, "games"},
-		{1, "game"},
-		{2, "games"},
-	}
-	for _, tt := range tests {
-		if got := countNoun(tt.count, "game", "games"); got != tt.want {
-			t.Errorf("countNoun(%d) = %q, want %q", tt.count, got, tt.want)
-		}
-	}
-}
-
 // topRatedRow returns a playthrough of the year for the game with igdbID and title, with the rating of the user game
 // and the finish date of the playthrough.
 func topRatedRow(igdbID int64, title string, rating *int64, finished *time.Time) database.YearPlaythrough {

@@ -483,6 +483,7 @@ func TestHandleGameActivePlaythrough(t *testing.T) {
 func TestHandleGameCompletedPlaythrough(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
+	server.now = func() time.Time { return time.Date(2026, 2, 2, 12, 0, 0, 0, time.UTC) }
 	playthroughID := startTestPlaythrough(t, server, "Hard mode run", "6")
 
 	w := postForm(t, server, fmt.Sprintf("/games/1942/playthroughs/%d/outcome", playthroughID), "outcome=abandoned")
@@ -493,6 +494,8 @@ func TestHandleGameCompletedPlaythrough(t *testing.T) {
 	w = getTestGamePage(t, server)
 	assertBodyContains(t, w, "Hard mode run")
 	assertBodyContains(t, w, "<span>PC (Microsoft Windows)</span>")
+	assertBodyContains(t, w, `Started <time datetime="2026-02-02">2 February 2026</time>`)
+	assertBodyContains(t, w, `Finished <time datetime="2026-02-02">2 February 2026</time>`)
 	assertBodyContains(t, w, `value="abandoned" aria-pressed="true"`)
 	assertBodyContains(t, w, `value="playing" aria-pressed="false"`)
 	assertBodyContains(t, w, fmt.Sprintf("/games/1942/playthroughs/%d/outcome", playthroughID))

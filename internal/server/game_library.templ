@@ -357,7 +357,7 @@ templ gamePlaythrough(page gamePage, entry database.PlaythroughEntry) {
 // gamePlaythroughDate shows a playthrough date as a time element, for example "20 November 2026", with the date in
 // ISO 8601 format as its machine-readable value.
 templ gamePlaythroughDate(date time.Time) {
-	<time datetime={ date.Format("2006-01-02") }>{ date.Format("2 January 2006") }</time>
+	<time datetime={ date.Format(time.DateOnly) }>{ dateLabel(date) }</time>
 }
 
 // gameListsSection is the section with the lists of the user: the lists that hold the game, each a link to the

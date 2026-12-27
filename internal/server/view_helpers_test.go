@@ -9,25 +9,6 @@ import (
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 )
 
-// TestGameCountLabel checks the singular and the plural of the game count of a list.
-func TestGameCountLabel(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		count int
-		want  string
-	}{
-		{count: 0, want: "0 games"},
-		{count: 1, want: "1 game"},
-		{count: 2, want: "2 games"},
-	}
-
-	for _, tt := range tests {
-		if got := gameCountLabel(tt.count); got != tt.want {
-			t.Errorf("gameCountLabel(%d) = %q, want %q", tt.count, got, tt.want)
-		}
-	}
-}
-
 // TestSearchResultID checks the id of a search result.
 func TestSearchResultID(t *testing.T) {
 	t.Parallel()
@@ -118,30 +99,6 @@ func TestDateInputValue(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := dateInputValue(tt.date); got != tt.want {
 				t.Errorf("dateInputValue() = %q, want %q", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestDateTimeLabel(t *testing.T) {
-	t.Parallel()
-	amsterdam, err := time.LoadLocation("Europe/Amsterdam")
-	if err != nil {
-		t.Fatalf("time.LoadLocation() failed: %v", err)
-	}
-	tests := []struct {
-		name string
-		time time.Time
-		want string
-	}{
-		{"UTC", time.Date(2026, time.December, 2, 4, 5, 0, 0, time.UTC), "2 December 2026, 04:05"},
-		{"Amsterdam", time.Date(2026, time.January, 9, 18, 30, 0, 0, amsterdam), "9 January 2026, 18:30"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := dateTimeLabel(tt.time); got != tt.want {
-				t.Errorf("dateTimeLabel() = %q, want %q", got, tt.want)
 			}
 		})
 	}

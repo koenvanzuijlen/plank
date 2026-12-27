@@ -38,7 +38,7 @@ templ gameListCard(summary database.GameListSummary) {
 			}
 		</span>
 		<span class="game-card__title">{ summary.List.Name }</span>
-		<span class="game-card__meta">{ gameCountLabel(summary.GameCount) }</span>
+		<span class="game-card__meta">{ countLabel(summary.GameCount, "game", "games") }</span>
 	</a>
 }
 

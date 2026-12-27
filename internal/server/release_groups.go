@@ -39,7 +39,7 @@ func releaseDateLabel(releasedAt *time.Time, format *string) string {
 	case isQuarter:
 		return fmt.Sprintf("Q%d %d", quarter, t.Year())
 	default:
-		return t.Format("2 January 2006")
+		return dateLabel(t)
 	}
 }
 
@@ -61,7 +61,7 @@ func releaseDateTime(releasedAt *time.Time, format *string) string {
 	case f == igdb.DateFormatYear, isQuarter:
 		return t.Format("2006")
 	default:
-		return t.Format("2006-01-02")
+		return t.Format(time.DateOnly)
 	}
 }
 

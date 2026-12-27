@@ -111,7 +111,7 @@ func completionChartItems(years []yearCount, year int) []columnChartItem {
 	for i, yc := range years {
 		tooltip := []string{
 			strconv.Itoa(yc.Year),
-			fmt.Sprintf("%d %s", yc.Count, countNoun(yc.Count, "playthrough completed", "playthroughs completed")),
+			countLabel(yc.Count, "playthrough completed", "playthroughs completed"),
 		}
 
 		item := columnChartItem{
@@ -150,19 +150,11 @@ func monthChartItems(counts [12]int, year int) []columnChartItem {
 			Highlight: count > 0 && count == largest,
 			Tooltip: []string{
 				month.String() + " " + strconv.Itoa(year),
-				fmt.Sprintf("%d %s", count, countNoun(count, "playthrough completed", "playthroughs completed")),
+				countLabel(count, "playthrough completed", "playthroughs completed"),
 			},
 		})
 	}
 	return items
-}
-
-// countNoun returns singular when count is 1, and plural for any other count, such as 0.
-func countNoun(count int, singular, plural string) string {
-	if count == 1 {
-		return singular
-	}
-	return plural
 }
 
 // playthroughLabel returns the label of a playthrough: the game title, followed by the playthrough name in brackets when
@@ -178,11 +170,6 @@ func playthroughLabel(title string, name *string) string {
 // ends on one day lasts 1 day. start and end are calendar dates at midnight UTC.
 func daysInclusive(start, end time.Time) int {
 	return int(end.Sub(start).Hours()/24) + 1
-}
-
-// shortDate returns a calendar date with a short month, such as "2 Feb 2026".
-func shortDate(t time.Time) string {
-	return t.Format("2 Jan 2006")
 }
 
 // yearReviewNumber is one stat tile of the year in review: a number and its label. Change is an optional third line
@@ -357,23 +344,23 @@ func timelineItems(rows []database.YearPlaythrough, today time.Time) []timelineI
 			item.Start = *pt.StartedAt
 			item.End = *pt.FinishedAt
 			days := daysInclusive(item.Start, item.End)
-			datesLine = shortDate(item.Start) + " to " + shortDate(item.End)
-			outcomeLine = fmt.Sprintf("%s · %d %s", outcomeLabel(pt.Outcome), days, countNoun(days, "day", "days"))
+			datesLine = shortDateLabel(item.Start) + " to " + shortDateLabel(item.End)
+			outcomeLine = outcomeLabel(pt.Outcome) + " · " + countLabel(days, "day", "days")
 		case pt.StartedAt != nil && item.Outcome == database.PlaythroughOutcomePlaying && !pt.StartedAt.After(today):
 			item.Start = *pt.StartedAt
 			item.End = today
 			days := daysInclusive(item.Start, item.End)
-			datesLine = "Since " + shortDate(item.Start)
-			outcomeLine = fmt.Sprintf("%s · %d %s so far", outcomeLabel(pt.Outcome), days, countNoun(days, "day", "days"))
+			datesLine = "Since " + shortDateLabel(item.Start)
+			outcomeLine = outcomeLabel(pt.Outcome) + " · " + countLabel(days, "day", "days") + " so far"
 		case pt.StartedAt != nil:
 			item.Start = *pt.StartedAt
 			item.Marker = true
-			datesLine = "Started " + shortDate(item.Start)
+			datesLine = "Started " + shortDateLabel(item.Start)
 			outcomeLine = outcomeLabel(pt.Outcome)
 		case pt.FinishedAt != nil:
 			item.Start = *pt.FinishedAt
 			item.Marker = true
-			datesLine = "Finished " + shortDate(item.Start)
+			datesLine = "Finished " + shortDateLabel(item.Start)
 			outcomeLine = outcomeLabel(pt.Outcome)
 		default:
 			continue
@@ -436,7 +423,7 @@ func outcomeChartItems(counts map[database.PlaythroughOutcome]int) []barChartIte
 			Outcome: outcome,
 			Tooltip: []string{
 				outcomeLabel(string(outcome)),
-				fmt.Sprintf("%d %s", count, countNoun(count, "playthrough", "playthroughs")),
+				countLabel(count, "playthrough", "playthroughs"),
 			},
 		})
 	}
@@ -511,7 +498,7 @@ func splitChartItems(counts []categoryCount, unknown int, unknownLabel, moreSing
 			Value: c.Count,
 			Tooltip: []string{
 				c.Name,
-				fmt.Sprintf("%d %s", c.Count, countNoun(c.Count, "playthrough", "playthroughs")),
+				countLabel(c.Count, "playthrough", "playthroughs"),
 			},
 		})
 	}
@@ -528,8 +515,8 @@ func splitChartItems(counts []categoryCount, unknown int, unknownLabel, moreSing
 			Muted: true,
 			Tooltip: []string{
 				"Other",
-				fmt.Sprintf("%d %s", sum, countNoun(sum, "playthrough", "playthroughs")),
-				fmt.Sprintf("%d %s", len(rest), countNoun(len(rest), moreSingular, morePlural)),
+				countLabel(sum, "playthrough", "playthroughs"),
+				countLabel(len(rest), moreSingular, morePlural),
 			},
 		})
 	}
@@ -541,7 +528,7 @@ func splitChartItems(counts []categoryCount, unknown int, unknownLabel, moreSing
 			Muted: true,
 			Tooltip: []string{
 				unknownLabel,
-				fmt.Sprintf("%d %s", unknown, countNoun(unknown, "playthrough", "playthroughs")),
+				countLabel(unknown, "playthrough", "playthroughs"),
 			},
 		})
 	}
