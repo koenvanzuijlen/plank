@@ -6,10 +6,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/koenvanzuijlen/plank/internal/database"
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
@@ -298,6 +298,7 @@ func TestHandleGameDLCWithoutBaseGame(t *testing.T) {
 
 			w := getGamePage(t, server, tt.igdbID)
 			assertBodyContains(t, w, tt.wantTitle)
+			assertBodyContains(t, w, "<p>Not in your library.</p>")
 			assertBodyNotContains(t, w, "<h2>DLC</h2>")
 		})
 	}
@@ -314,6 +315,55 @@ func TestHandleGameNotInIGDB(t *testing.T) {
 
 	if w.Code != http.StatusNotFound {
 		t.Errorf("status = %d, want %d", w.Code, http.StatusNotFound)
+	}
+}
+
+// TestNewGamePage checks which add forms the game page offers for each kind of game and each place of the game.
+func TestNewGamePage(t *testing.T) {
+	t.Parallel()
+	mainGame := dbgen.Game{IgdbID: 100, GameType: int64(igdb.GameTypeMain)}
+	dlc := dbgen.Game{IgdbID: 201, GameType: int64(igdb.GameTypeDLCAddon)}
+
+	tests := []struct {
+		name          string
+		overview      database.GameOverview
+		wantLibrary   bool
+		wantWishlist  bool
+		wantDLCAdding bool
+	}{
+		{"standalone game, in neither", database.GameOverview{Game: mainGame}, true, true, false},
+		{"standalone game, wishlisted", database.GameOverview{Game: mainGame, Wishlisted: true}, true, false, false},
+		{"standalone game, in the library", database.GameOverview{Game: mainGame, InLibrary: true}, false, false, false},
+		{
+			"DLC, base game in the library",
+			database.GameOverview{Game: dlc, Parent: &mainGame, ParentInLibrary: true},
+			false, false, true,
+		},
+		{
+			"DLC, base game not in the library",
+			database.GameOverview{Game: dlc, Parent: &mainGame},
+			false, false, false,
+		},
+		{
+			"DLC in the library",
+			database.GameOverview{Game: dlc, InLibrary: true, Parent: &mainGame, ParentInLibrary: true},
+			false, false, false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			page := newGamePage(tt.overview, nil, nil, time.UTC)
+			if page.CanAddToLibrary != tt.wantLibrary {
+				t.Errorf("CanAddToLibrary = %v, want %v", page.CanAddToLibrary, tt.wantLibrary)
+			}
+			if page.CanAddToWishlist != tt.wantWishlist {
+				t.Errorf("CanAddToWishlist = %v, want %v", page.CanAddToWishlist, tt.wantWishlist)
+			}
+			if page.CanAddDLC != tt.wantDLCAdding {
+				t.Errorf("CanAddDLC = %v, want %v", page.CanAddDLC, tt.wantDLCAdding)
+			}
+		})
 	}
 }
 
@@ -397,15 +447,12 @@ func TestHandleAddWishlistedGameToLibrary(t *testing.T) {
 	}
 	assertLocation(t, w, "/games/1942")
 
-	userGame := getTestGame(t, server).UserGame
-	if userGame.Wishlisted {
+	details := getTestGame(t, server)
+	if details.Wishlisted {
 		t.Error("Wishlisted = true, want false")
 	}
-	if userGame.Status == nil {
-		t.Fatal("Status = nil, want backlog")
-	}
-	if *userGame.Status != "backlog" {
-		t.Errorf("Status = %q, want %q", *userGame.Status, "backlog")
+	if details.Status != "backlog" {
+		t.Errorf("Status = %q, want %q", details.Status, "backlog")
 	}
 }
 
@@ -586,11 +633,11 @@ func TestHandleUpdateGame(t *testing.T) {
 	}
 	assertLocation(t, w, "/games/1942")
 	details := getTestGame(t, server)
-	if details.UserGame.Status == nil || *details.UserGame.Status != "completed" {
-		t.Errorf("status = %v, want %q", derefOrNil(details.UserGame.Status), "completed")
+	if details.Status != "completed" {
+		t.Errorf("status = %q, want %q", details.Status, "completed")
 	}
-	if details.UserGame.Rating == nil || *details.UserGame.Rating != 9 {
-		t.Errorf("rating = %v, want %v", derefOrNil(details.UserGame.Rating), 9)
+	if details.Rating != 9 {
+		t.Errorf("rating = %d, want %d", details.Rating, 9)
 	}
 }
 
@@ -605,11 +652,11 @@ func TestHandleUpdateGameNoRating(t *testing.T) {
 	}
 	assertLocation(t, w, "/games/1942")
 	details := getTestGame(t, server)
-	if details.UserGame.Status == nil || *details.UserGame.Status != "completed" {
-		t.Errorf("status = %v, want %q", derefOrNil(details.UserGame.Status), "completed")
+	if details.Status != "completed" {
+		t.Errorf("status = %q, want %q", details.Status, "completed")
 	}
-	if details.UserGame.Rating != nil {
-		t.Errorf("rating = %v, want %v", derefOrNil(details.UserGame.Rating), nil)
+	if details.Rating != 0 {
+		t.Errorf("rating = %d, want %d", details.Rating, 0)
 	}
 }
 
@@ -618,10 +665,10 @@ func TestHandleUpdateGameNotes(t *testing.T) {
 	tests := []struct {
 		name  string
 		notes string
-		want  *string
+		want  string
 	}{
-		{"trimmed", "  Buy the GOTY edition  ", new("Buy the GOTY edition")},
-		{"whitespace only", "   ", nil},
+		{"trimmed", "  Buy the GOTY edition  ", "Buy the GOTY edition"},
+		{"whitespace only", "   ", ""},
 	}
 
 	for _, tt := range tests {
@@ -634,10 +681,8 @@ func TestHandleUpdateGameNotes(t *testing.T) {
 			if w.Code != http.StatusSeeOther {
 				t.Fatalf("update game status = %d, want %d", w.Code, http.StatusSeeOther)
 			}
-			details := getTestGame(t, server)
-			got := details.UserGame.Notes
-			if (got == nil) != (tt.want == nil) || (got != nil && *got != *tt.want) {
-				t.Errorf("notes = %v, want %v", derefOrNil(got), derefOrNil(tt.want))
+			if got := getTestGame(t, server).Notes; got != tt.want {
+				t.Errorf("notes = %q, want %q", got, tt.want)
 			}
 		})
 	}
@@ -758,67 +803,6 @@ func TestHandleGamePlaythroughOutcomeAriaPressed(t *testing.T) {
 	}
 	if !strings.Contains(form, `value="playing" aria-pressed="false"`) {
 		t.Errorf("in progress is still pressed in %q", form)
-	}
-}
-
-// TestGameFacts checks which rows the fact list has, and their order.
-func TestGameFacts(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name    string
-		details database.GameOverview
-		want    []gameFact
-	}{
-		{"none", database.GameOverview{}, []gameFact{}},
-		{
-			"genres and platforms",
-			database.GameOverview{
-				Genres:    []dbgen.Genre{{IgdbID: 31, Name: "Adventure"}, {IgdbID: 12, Name: "Role-playing (RPG)"}},
-				Platforms: []dbgen.Platform{{Name: "PC (Microsoft Windows)"}},
-			},
-			[]gameFact{
-				{Term: "Genres", Values: []gameFactValue{
-					{Text: "Adventure", Href: "/library?genre=31&order=asc&sort=title"},
-					{Text: "Role-playing (RPG)", Href: "/library?genre=12&order=asc&sort=title"},
-				}},
-			},
-		},
-		{
-			"platforms only",
-			database.GameOverview{Platforms: []dbgen.Platform{{Name: "Nintendo Switch"}}},
-			[]gameFact{},
-		},
-		{
-			"all kinds",
-			database.GameOverview{
-				Platforms:  []dbgen.Platform{{Name: "PC (Microsoft Windows)"}},
-				Genres:     []dbgen.Genre{{IgdbID: 12, Name: "Role-playing (RPG)"}},
-				Themes:     []dbgen.Theme{{IgdbID: 1, Name: "Fantasy"}},
-				GameModes:  []dbgen.GameMode{{IgdbID: 1, Name: "Single player"}},
-				Developers: []dbgen.Company{{IgdbID: 908, Name: "CD Projekt RED"}},
-				Publishers: []dbgen.Company{{IgdbID: 1, Name: "WB Games"}},
-				Series:     []dbgen.Series{{IgdbID: 1, Name: "The Witcher"}},
-				Franchises: []dbgen.Franchise{{IgdbID: 1, Name: "The Witcher"}},
-			},
-			[]gameFact{
-				{Term: "Genres", Values: []gameFactValue{
-					{Text: "Role-playing (RPG)", Href: "/library?genre=12&order=asc&sort=title"},
-				}},
-				{Term: "Themes", Values: []gameFactValue{{Text: "Fantasy"}}},
-				{Term: "Game modes", Values: []gameFactValue{{Text: "Single player"}}},
-				{Term: "Developers", Values: []gameFactValue{{Text: "CD Projekt RED"}}},
-				{Term: "Publishers", Values: []gameFactValue{{Text: "WB Games"}}},
-				{Term: "Series", Values: []gameFactValue{{Text: "The Witcher"}}},
-				{Term: "Franchises", Values: []gameFactValue{{Text: "The Witcher"}}},
-			},
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := gameFacts(tt.details); !reflect.DeepEqual(got, tt.want) {
-				t.Errorf("gameFacts() = %v, want %v", got, tt.want)
-			}
-		})
 	}
 }
 

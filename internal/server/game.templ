@@ -1,26 +1,21 @@
 package server
 
-import (
-	"github.com/koenvanzuijlen/plank/internal/database"
-	"strconv"
-	"time"
-)
+import "time"
 
 // gameView renders the game page as a header and sections, in this order: the IGDB details, the DLC (only for a base
 // game), your library, your copies, your playthroughs and your lists. The library and playthrough sections show only
 // for a game in the library that is not wishlisted.
 templ gameView(page gamePage) {
-	{{ inLibrary := page.Details.UserGame != nil && !page.Details.UserGame.Wishlisted }}
 	@layout("") {
 		@gameInfo(page)
-		if !page.IsDLC && (page.Details.Game.DlcsFetchedAt == nil || len(page.Details.DLCs) > 0) {
+		if !page.Overview.IsDLC() && (page.Overview.Game.DlcsFetchedAt == nil || len(page.Overview.DLCs) > 0) {
 			@gameDLC(page)
 		}
-		if inLibrary {
+		if page.Overview.InLibrary {
 			@gameLibrary(page)
 		}
 		@gameCopies(page)
-		if inLibrary {
+		if page.Overview.InLibrary {
 			@gamePlaythroughs(page)
 		}
 		@gameListsSection(page)
@@ -34,24 +29,20 @@ templ gameView(page gamePage) {
 templ gameInfo(page gamePage) {
 	<header class="game-info">
 		<div class="cover cover--large game-info__cover">
-			if page.Details.Game.CoverUrl != nil {
-				<img class="cover__image" src={ *page.Details.Game.CoverUrl } alt="" width="264" height="374"/>
-			} else {
-				@icon("image-off")
-			}
+			@coverImage(page.Overview.Game.CoverUrl, false)
 		</div>
 		<div class="game-info__text">
-			<h1 class="game-info__title">{ page.Details.Game.Title }</h1>
-			if page.Details.Parent != nil {
-				<p>DLC of <a href={ gameURL(page.Details.Parent.IgdbID) }>{ page.Details.Parent.Title }</a></p>
+			<h1 class="game-info__title">{ page.Overview.Game.Title }</h1>
+			if page.Overview.Parent != nil {
+				<p>DLC of <a href={ gameURL(page.Overview.Parent.IgdbID) }>{ page.Overview.Parent.Title }</a></p>
 			}
-			if page.Details.Game.ReleasedAt != nil {
+			if page.Overview.Game.ReleasedAt != nil {
 				<p class="game-info__year">
-					<time datetime={ page.Details.Game.ReleasedAt.Format("2006-01-02") }>{ page.Details.Game.ReleasedAt.Year() }</time>
+					<time datetime={ page.Overview.Game.ReleasedAt.Format("2006-01-02") }>{ page.Overview.Game.ReleasedAt.Year() }</time>
 				</p>
 			}
-			if page.Details.Game.Summary != nil {
-				<p class="game-info__summary">{ *page.Details.Game.Summary }</p>
+			if page.Overview.Game.Summary != nil {
+				<p class="game-info__summary">{ *page.Overview.Game.Summary }</p>
 			}
 			if len(page.Facts) > 0 || len(page.ReleaseGroups) > 0 {
 				<dl class="fact-list fact-list--small">
@@ -108,7 +99,7 @@ templ gameInfo(page gamePage) {
 			<form
 				class="dot-list game-info__updated"
 				method="post"
-				action={ gameURL(page.Details.Game.IgdbID) + "/refresh" }
+				action={ gameURL(page.Overview.Game.IgdbID) + "/refresh" }
 			>
 				<span>
 					Updated from IGDB on <time datetime={ page.UpdatedAt.Format(time.RFC3339) }>{ dateTimeLabel(page.UpdatedAt) }</time>
@@ -119,156 +110,18 @@ templ gameInfo(page gamePage) {
 	</header>
 }
 
-// gameLibraryState shows the forms that add the game to the library or the wishlist, in one row. A wishlisted game shows
-// only the library form, and a DLC shows a library form without a platform when its base game is in the library. It
-// shows nothing if the game is already in the library.
-templ gameLibraryState(page gamePage) {
-	{{ url := gameURL(page.Details.Game.IgdbID) }}
-	if page.CanAddToLibrary {
-		<div class="inline-forms">
-			<form class="inline-form" method="post" action={ url + "/library" }>
-				<label class="field">
-					Owned on
-					<select class="input" name="platform_id">
-						for _, platform := range page.Details.Platforms {
-							<option value={ strconv.FormatInt(platform.IgdbID, 10) }>{ platform.Name }</option>
-						}
-						<option value="">Not owned</option>
-					</select>
-				</label>
-				<button class="button" type="submit">Add to library</button>
-			</form>
-			if page.CanAddToWishlist {
-				<form class="inline-form" method="post" action={ url + "/wishlist" }>
-					<button class="button" type="submit">Add to wishlist</button>
-				</form>
-			}
-		</div>
-	} else if page.CanAddDLC {
-		<form class="inline-form" method="post" action={ url + "/library" }>
-			<button class="button" type="submit">Add to library</button>
-		</form>
-	}
-}
-
-// gameCopies is the section about ownership. For a library game, it shows one expandable row per copy, titled with
-// the owned DLC count. An open row shows an owned toggle per DLC available on that platform, and a form to remove the
-// copy. Below the rows is a form to add a copy. For a DLC, it shows the base game copies that own the DLC as rows that
-// do not expand, and points to the page of the base game, where ownership is managed. A game outside the library states
-// that, and shows the forms to add it. A wishlisted game states that it is on the wishlist, and shows the form to add it
-// to the library and the form to remove it from the wishlist.
-templ gameCopies(page gamePage) {
-	{{ wishlisted := page.Details.UserGame != nil && page.Details.UserGame.Wishlisted }}
-	<section class="page-section">
-		<h2>Your copies</h2>
-		if wishlisted {
-			<p>On your wishlist.</p>
-		} else if page.Details.UserGame == nil && page.Details.Parent == nil {
-			<p>Not in your library.</p>
-		}
-		if page.Details.UserGame != nil || page.Details.Parent != nil {
-			{{ url := gameURL(page.Details.Game.IgdbID) }}
-			if len(page.Details.OwnedPlatforms) > 0 {
-				<ul class="game-copies">
-					for _, platform := range page.Details.OwnedPlatforms {
-						<li>
-							if page.Details.Parent == nil {
-								<details class="card game-copy">
-									<summary class="game-copy__header">
-										<span class="game-copy__title">
-											{ copySummary(platform.Name, page.Details.CopyDLCs[platform.IgdbID]) }
-										</span>
-										@icon("chevron-down")
-									</summary>
-									if len(page.Details.CopyDLCs[platform.IgdbID]) > 0 {
-										<ul class="game-copy__dlcs">
-											for _, dlc := range page.Details.CopyDLCs[platform.IgdbID] {
-												<li>
-													<form
-														method="post"
-														action={ gameURL(page.Details.Game.IgdbID) + "/copies/" + strconv.FormatInt(platform.IgdbID, 10) + "/dlcs/" + strconv.FormatInt(dlc.Game.IgdbID, 10) }
-													>
-														<button type="submit" name="owned" value={ !dlc.Owned } aria-pressed={ dlc.Owned } class="game-copy__toggle">
-															if dlc.Owned {
-																@icon("square-check-big")
-															} else {
-																@icon("square")
-															}
-															{ dlcTitle(page.Details.Game.Title, dlc.Game.Title) }
-															if dlc.Game.ReleasedAt != nil {
-																<span class="game-copy__year">{ dlc.Game.ReleasedAt.Year() }</span>
-															}
-														</button>
-													</form>
-												</li>
-											}
-										</ul>
-									}
-									<details class="confirm game-copy__remove">
-										<summary class="action-link confirm__toggle">Remove copy</summary>
-										<form class="confirm__form" method="post" action={ url + "/copies/" + strconv.FormatInt(platform.IgdbID, 10) + "/remove" }>
-											<p>This also removes the DLC you marked as owned on this copy.</p>
-											<button class="button button--danger" type="submit">Really remove</button>
-										</form>
-									</details>
-								</details>
-							} else {
-								<div class="card game-copy">
-									<div class="game-copy__header">
-										<span class="game-copy__title">
-											{ platform.Name }
-										</span>
-									</div>
-								</div>
-							}
-						</li>
-					}
-				</ul>
-			} else if page.Details.Parent == nil && !wishlisted {
-				<p>Not owned on any platform.</p>
-			}
-			if page.Details.Parent != nil {
-				<p>
-					if len(page.Details.OwnedPlatforms) == 0 {
-						Not owned on any platform.
-					}
-					Ownership of this DLC is managed on the page of <a href={ gameURL(page.Details.Parent.IgdbID) }>{ page.Details.Parent.Title }</a>.
-				</p>
-			}
-			if page.Details.Parent == nil && !wishlisted && len(page.CopyPlatformOptions) > 0 {
-				<h3>Add a copy</h3>
-				<form class="inline-form" method="post" action={ url + "/copies" }>
-					<label class="field">
-						Owned on
-						<select class="input" name="platform_id">
-							for _, platform := range page.CopyPlatformOptions {
-								<option value={ strconv.FormatInt(platform.IgdbID, 10) }>{ platform.Name }</option>
-							}
-						</select>
-					</label>
-					<button class="button" type="submit">Add copy</button>
-				</form>
-			}
-		}
-		@gameLibraryState(page)
-		if wishlisted {
-			@gameRemove(page)
-		}
-	</section>
-}
-
 // gameDLC is the section with all DLC of a base game, newest first, as small game cards with their status. The card
 // titles leave out the title of the base game. If the DLC was never fetched, it shows a message instead.
 templ gameDLC(page gamePage) {
 	<section class="page-section">
 		<h2>DLC</h2>
-		if page.Details.Game.DlcsFetchedAt != nil {
+		if page.Overview.Game.DlcsFetchedAt != nil {
 			<ul class="game-grid game-grid--small">
-				for _, dlc := range page.Details.DLCs {
+				for _, dlc := range page.Overview.DLCs {
 					<li>
 						{{
 							card := dlc.Game
-							card.Title = dlcTitle(page.Details.Game.Title, dlc.Game.Title)
+							card.Title = dlcTitle(page.Overview.Game.Title, dlc.Game.Title)
 						}}
 						@gameCard(card, dlc.Status, 0)
 					</li>
@@ -276,233 +129,6 @@ templ gameDLC(page gamePage) {
 			</ul>
 		} else {
 			<p>DLC couldn't be loaded.</p>
-		}
-	</section>
-}
-
-// gameLibrary is the section of a library game with the form to change the status, the rating and the notes, and the
-// form to remove the game from the library. The form is prefilled with the current values. With JavaScript, the form
-// saves each change right away (data-auto-save); without it, the Save button submits the form.
-templ gameLibrary(page gamePage) {
-	<section class="page-section">
-		<h2>Your library</h2>
-		<form class="game-details" method="post" action={ gameURL(page.Details.Game.IgdbID) + "/details" } data-auto-save>
-			@gameStatusPicker(page.Statuses, page.CurrentStatus)
-			@ratingInput(page.CurrentRating)
-			<label class="field field--large game-details__notes">
-				Notes
-				<textarea class="input game-details__notes-input" name="notes" maxlength={ page.MaxNotesLength }>{ derefOrZero(page.Details.UserGame.Notes) }</textarea>
-			</label>
-			<noscript>
-				<button class="button" type="submit">Save</button>
-			</noscript>
-			<p class="game-details__save-status" role="status" data-save-status></p>
-		</form>
-		@gameRemove(page)
-	</section>
-}
-
-// gamePlaythroughDate shows a playthrough date as a time element, for example "20 November 2026", with the date in
-// ISO 8601 format as its machine-readable value.
-templ gamePlaythroughDate(date time.Time) {
-	<time datetime={ date.Format("2006-01-02") }>{ date.Format("2 January 2006") }</time>
-}
-
-// gamePlaythroughs is the section with the playthroughs of the game, as a list of cards. A form below the list starts
-// a new playthrough.
-templ gamePlaythroughs(page gamePage) {
-	<section class="page-section" id="playthroughs">
-		<h2>Your playthroughs</h2>
-		if len(page.Details.Playthroughs) > 0 {
-			<ul class="game-playthroughs">
-				for _, entry := range page.Details.Playthroughs {
-					<li class="card game-playthrough" id={ playthroughAnchor(entry.Playthrough.ID) }>
-						@gamePlaythrough(page, entry)
-					</li>
-				}
-			</ul>
-		} else {
-			<p>No playthroughs yet.</p>
-		}
-		<h3>Start a playthrough</h3>
-		<form class="inline-form" method="post" action={ gameURL(page.Details.Game.IgdbID) + "/playthroughs" }>
-			<label class="field">
-				Name
-				<input class="input" type="text" name="name"/>
-			</label>
-			<label class="field">
-				Platform
-				<select class="input" name="platform">
-					<option value="">No platform</option>
-					for _, platform := range page.Details.OwnedPlatforms {
-						<option value={ strconv.FormatInt(platform.IgdbID, 10) }>{ platform.Name }</option>
-					}
-				</select>
-			</label>
-			<button class="button" type="submit">Start</button>
-		</form>
-	</section>
-}
-
-// gamePlaythrough is the card of one playthrough. The card shows the name as its title if the playthrough has one, a
-// line with the platform and the dates, and one button per outcome that looks like a status badge. The button of the
-// current outcome is pressed. A pencil opens the edit form in place of the card content. The form to delete the
-// playthrough is inside the edit form. The finished date is only in the edit form if the playthrough is not in
-// progress.
-templ gamePlaythrough(page gamePage, entry database.PlaythroughEntry) {
-	{{ url := gameURL(page.Details.Game.IgdbID) + "/playthroughs/" + strconv.FormatInt(entry.Playthrough.ID, 10) }}
-	if entry.Playthrough.Name != nil {
-		<h3 class="game-playthrough__title">
-			{ *entry.Playthrough.Name }
-		</h3>
-	}
-	if entry.PlatformName != nil || entry.Playthrough.StartedAt != nil || entry.Playthrough.FinishedAt != nil {
-		<p class="game-playthrough__meta dot-list">
-			if entry.PlatformName != nil {
-				<span>{ *entry.PlatformName }</span>
-			}
-			if entry.Playthrough.StartedAt != nil {
-				<span>Started @gamePlaythroughDate(*entry.Playthrough.StartedAt)</span>
-			}
-			if entry.Playthrough.FinishedAt != nil {
-				<span>Finished @gamePlaythroughDate(*entry.Playthrough.FinishedAt)</span>
-			}
-		</p>
-	}
-	<form method="post" action={ url + "/outcome" }>
-		<fieldset class="badge-group">
-			<legend class="visually-hidden">Outcome</legend>
-			for _, option := range page.OutcomeOptions {
-				<button
-					class="badge-toggle"
-					type="submit"
-					name="outcome"
-					value={ option.Value }
-					aria-pressed={ option.Value == entry.Playthrough.Outcome }
-				>
-					@gameStatusBadgeWithLabel(database.GameStatus(option.Value), option.Label, false)
-				</button>
-			}
-		</fieldset>
-	</form>
-	<details class="game-playthrough__edit">
-		<summary class="game-playthrough__edit-toggle">
-			@icon("pencil")
-			@icon("x")
-			<span class="visually-hidden">Edit playthrough</span>
-		</summary>
-		<form class="inline-form game-playthrough__form" method="post" action={ url }>
-			<label class="field">
-				Name
-				<input class="input" type="text" name="name" value={ derefOrZero(entry.Playthrough.Name) }/>
-			</label>
-			<label class="field">
-				Platform
-				<select class="input" name="platform">
-					<option value="" selected?={ derefOrZero(entry.Playthrough.PlatformID) == 0 }>No platform</option>
-					for _, platform := range playthroughPlatformOptions(page.Details.OwnedPlatforms, entry) {
-						<option value={ strconv.FormatInt(platform.IgdbID, 10) } selected?={ platform.ID == derefOrZero(entry.Playthrough.PlatformID) }>{ platform.Name }</option>
-					}
-				</select>
-			</label>
-			<label class="field">
-				Started
-				<input
-					class="input"
-					type="date"
-					name="started_at"
-					value={ dateInputValue(entry.Playthrough.StartedAt) }
-				/>
-			</label>
-			if entry.Playthrough.Outcome != string(database.PlaythroughOutcomePlaying) {
-				<label class="field">
-					Finished
-					<input
-						class="input"
-						type="date"
-						name="finished_at"
-						value={ dateInputValue(entry.Playthrough.FinishedAt) }
-					/>
-				</label>
-			}
-			<button class="button" type="submit">Save</button>
-		</form>
-		<details class="confirm game-playthrough__delete">
-			<summary class="action-link confirm__toggle">Delete playthrough</summary>
-			<form class="confirm__form" method="post" action={ url + "/delete" }>
-				<button class="button button--danger" type="submit">Really delete</button>
-			</form>
-		</details>
-	</details>
-}
-
-// gameRemove is the form to remove the game from the library, or from the wishlist if the game is wishlisted. It
-// states what the removal deletes.
-templ gameRemove(page gamePage) {
-	{{
-		removeFrom := "library"
-		if page.Details.UserGame.Wishlisted {
-			removeFrom = "wishlist"
-		}
-	}}
-	<details class="confirm game-remove">
-		<summary class="action-link confirm__toggle">
-			Remove from { removeFrom }
-		</summary>
-		<form
-			class="confirm__form"
-			method="post"
-			action={ gameURL(page.Details.Game.IgdbID) + "/" + removeFrom + "/remove" }
-		>
-			if !page.Details.UserGame.Wishlisted {
-				if page.Details.Parent != nil {
-					<p>Removes its status, rating and playthroughs. Ownership, managed on the base game's page, is kept.</p>
-				} else {
-					<p>Removes its copies, DLC ownership, playthroughs, and its DLC in the library.</p>
-				}
-			}
-			<button class="button button--danger" type="submit">Really remove</button>
-		</form>
-	</details>
-}
-
-// gameListsSection is the section with the lists of the user: the lists that hold the game, each a link to the
-// list with a confirm that removes the game from it, and a form that adds the game to one of the other lists. A
-// user without lists gets a link to the lists page instead.
-templ gameListsSection(page gamePage) {
-	<section class="page-section" id="lists">
-		<h2>Your lists</h2>
-		if len(page.GameLists) == 0 && len(page.GameListOptions) == 0 {
-			<p>You have no lists yet. <a href="/lists">Create a list</a></p>
-		} else if len(page.GameLists) == 0 {
-			<p>Not in any of your lists.</p>
-		} else {
-			<ul class="game-list-links">
-				for _, list := range page.GameLists {
-					<li class="card game-list-links__item">
-						<a class="game-list-links__name" href={ gameListURL(list.ID) }>{ list.Name }</a>
-						<details class="confirm game-list-links__remove">
-							<summary class="action-link confirm__toggle">Remove <span class="visually-hidden">from { list.Name }</span></summary>
-							<form class="confirm__form" method="post" action={ gameURL(page.Details.Game.IgdbID) + "/lists/" + strconv.FormatInt(list.ID, 10) + "/remove" }>
-								<button class="button button--danger" type="submit">Really remove</button>
-							</form>
-						</details>
-					</li>
-				}
-			</ul>
-		}
-		if len(page.GameListOptions) > 0 {
-			<form class="inline-form" method="post" action={ gameURL(page.Details.Game.IgdbID) + "/lists" }>
-				<label class="field">
-					List
-					<select class="input" name="list_id">
-						for _, list := range page.GameListOptions {
-							<option value={ strconv.FormatInt(list.ID, 10) }>{ list.Name }</option>
-						}
-					</select>
-				</label>
-				<button class="button" type="submit">Add to list</button>
-			</form>
 		}
 	</section>
 }

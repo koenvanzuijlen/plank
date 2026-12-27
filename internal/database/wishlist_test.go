@@ -128,10 +128,10 @@ func TestAddToWishlistOwnedGame(t *testing.T) {
 
 	// Ensure the game is still in the collection
 	details := getGame(t, store, 100)
-	if details.UserGame == nil {
-		t.Fatal("UserGame = nil, want an entry")
+	if !details.InLibrary {
+		t.Fatal("InLibrary = false, want true")
 	}
-	if details.UserGame.Wishlisted {
+	if details.Wishlisted {
 		t.Errorf("Wishlisted = true, want false")
 	}
 	assertPlatformIDs(t, details.OwnedPlatforms, 6)
@@ -189,8 +189,8 @@ func TestRemoveFromWishlistLibraryGame(t *testing.T) {
 	}
 
 	details := getGame(t, store, 100)
-	if details.UserGame == nil {
-		t.Fatal("UserGame = nil, want an entry")
+	if !details.InLibrary {
+		t.Fatal("InLibrary = false, want true")
 	}
 	assertPlatformIDs(t, details.OwnedPlatforms, 11)
 }

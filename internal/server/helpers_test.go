@@ -289,23 +289,23 @@ func getPage(t *testing.T, server *Server, path string) *httptest.ResponseRecord
 // getTestGame returns The Witcher 3 (1942) from the library or wishlist. It fails the test if it isn't there.
 func getTestGame(t *testing.T, server *Server) database.GameOverview {
 	t.Helper()
-	details, err := server.store.GetGame(t.Context(), testUserID, 1942)
+	overview, err := server.store.GetGame(t.Context(), testUserID, 1942)
 	if err != nil {
 		t.Fatalf("GetGame() failed: %v", err)
 	}
-	if details.UserGame == nil {
-		t.Fatal("GetGame(1942) UserGame = nil, want an entry")
+	if !overview.InLibrary && !overview.Wishlisted {
+		t.Fatal("GetGame(1942) is in neither place, want library or wishlist")
 	}
-	return details
+	return overview
 }
 
-// onlyPlaythrough returns the single playthrough of details. It fails the test if there isn't exactly one.
-func onlyPlaythrough(t *testing.T, details database.GameOverview) database.PlaythroughEntry {
+// onlyPlaythrough returns the single playthrough of overview. It fails the test if there isn't exactly one.
+func onlyPlaythrough(t *testing.T, overview database.GameOverview) database.PlaythroughEntry {
 	t.Helper()
-	if len(details.Playthroughs) != 1 {
-		t.Fatalf("len(Playthroughs) = %d, want 1", len(details.Playthroughs))
+	if len(overview.Playthroughs) != 1 {
+		t.Fatalf("len(Playthroughs) = %d, want 1", len(overview.Playthroughs))
 	}
-	return details.Playthroughs[0]
+	return overview.Playthroughs[0]
 }
 
 // postForm sends a POST request with the given form body to the specified URL and returns the response recorder.
@@ -400,8 +400,8 @@ func startTestPlaythrough(t *testing.T, server *Server, name, platformIGDBID str
 		t.Fatalf("start playthrough status = %d, want %d", w.Code, http.StatusSeeOther)
 	}
 
-	details := getTestGame(t, server)
-	return onlyPlaythrough(t, details).Playthrough.ID
+	overview := getTestGame(t, server)
+	return onlyPlaythrough(t, overview).Playthrough.ID
 }
 
 // createTestGameList creates a list with name for the test user and returns its ID. It fails the test if the list
