@@ -110,3 +110,13 @@ func (s listSort[T]) Sort(entries []T, selection sortSelection) []T {
 	})
 	return entries
 }
+
+// parseSelecting returns whether the query value select switches select mode on. ok is false for a value other than
+// true or empty.
+func parseSelecting(values url.Values) (selecting, ok bool) {
+	value := values.Get("select")
+	if value != "" && value != "true" {
+		return false, false
+	}
+	return value == "true", true
+}

@@ -155,8 +155,8 @@ func parseLibraryQuery(values url.Values) (libraryQuery, bool) {
 		return libraryQuery{}, false
 	}
 
-	selecting := values.Get("select")
-	if selecting != "" && selecting != "true" {
+	selecting, ok := parseSelecting(values)
+	if !ok {
 		return libraryQuery{}, false
 	}
 
@@ -164,7 +164,7 @@ func parseLibraryQuery(values url.Values) (libraryQuery, bool) {
 		Statuses:  statuses,
 		Genre:     genre,
 		Sort:      sort,
-		Selecting: selecting == "true",
+		Selecting: selecting,
 	}, true
 }
 

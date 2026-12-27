@@ -48,15 +48,15 @@ func parseGameListQuery(listID int64, values url.Values) (gameListQuery, bool) {
 		return gameListQuery{}, false
 	}
 
-	selecting := values.Get("select")
-	if selecting != "" && selecting != "true" {
+	selecting, ok := parseSelecting(values)
+	if !ok {
 		return gameListQuery{}, false
 	}
 
 	return gameListQuery{
 		ListID:    listID,
 		Sort:      sort,
-		Selecting: selecting == "true",
+		Selecting: selecting,
 	}, true
 }
 

@@ -111,7 +111,7 @@ func (server *Server) handleGameList(w http.ResponseWriter, r *http.Request) {
 
 	query, ok := parseGameListQuery(listID, r.URL.Query())
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid sort or order")
+		server.renderError(w, r, http.StatusBadRequest, "Invalid filter or sort")
 		return
 	}
 
@@ -306,7 +306,7 @@ func (server *Server) handleRemoveGamesFromGameList(w http.ResponseWriter, r *ht
 
 	query, ok := parseGameListQuery(listID, r.URL.Query())
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid sort or order")
+		server.renderError(w, r, http.StatusBadRequest, "Invalid filter or sort")
 		return
 	}
 

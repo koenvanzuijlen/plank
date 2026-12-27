@@ -1,6 +1,43 @@
 package server
 
-import "testing"
+import (
+	"net/url"
+	"testing"
+)
+
+// TestParseWishlistQuery checks the defaults of the wishlist query, and that unknown values are rejected.
+func TestParseWishlistQuery(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		query  string
+		want   wishlistQuery
+		wantOK bool
+	}{
+		{query: "", want: wishlistQuery{Genre: 0, Sort: sortSelection{"released", "asc"}}, wantOK: true},
+		{
+			query:  "genre=12&sort=title&order=desc",
+			want:   wishlistQuery{Genre: 12, Sort: sortSelection{"title", "desc"}},
+			wantOK: true,
+		},
+		{query: "genre=abc"},
+		{query: "sort=bogus"},
+		{query: "order=bogus"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.query, func(t *testing.T) {
+			values, err := url.ParseQuery(tt.query)
+			if err != nil {
+				t.Fatalf("url.ParseQuery(%q) error = %v", tt.query, err)
+			}
+
+			got, ok := parseWishlistQuery(values)
+			if got != tt.want || ok != tt.wantOK {
+				t.Errorf("parseWishlistQuery(%q) = %+v, %v, want %+v, %v", tt.query, got, ok, tt.want, tt.wantOK)
+			}
+		})
+	}
+}
 
 func TestWishlistQueryURL(t *testing.T) {
 	t.Parallel()

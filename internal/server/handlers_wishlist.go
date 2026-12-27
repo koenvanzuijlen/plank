@@ -21,19 +21,12 @@ type wishlistPage struct {
 	OrderToggleURL string
 }
 
-// handleWishlist renders the wishlist page with the wishlisted games. It reads query values genre (the IGDB ID of a
-// genre, or empty for all genres), sort and order (see wishlistSorts), and returns 400 for an unknown value or an
-// unknown genre.
+// handleWishlist renders the wishlist page with the wishlisted games. It reads query values genre, sort and
+// order (see parseWishlistQuery), and returns 400 for an unknown value or an unknown genre.
 func (server *Server) handleWishlist(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	genre, ok := parseGenreID(r.URL.Query().Get("genre"))
-	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid genre")
-		return
-	}
-
-	sort, ok := wishlistSorts.Parse(r.URL.Query())
+	query, ok := parseWishlistQuery(r.URL.Query())
 	if !ok {
 		server.renderError(w, r, http.StatusBadRequest, "Invalid filter or sort")
 		return
@@ -44,8 +37,8 @@ func (server *Server) handleWishlist(w http.ResponseWriter, r *http.Request) {
 		server.renderFailure(w, r, "list genres", err)
 		return
 	}
-	if !knownGenre(genres, genre) {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid genre")
+	if !knownGenre(genres, query.Genre) {
+		server.renderError(w, r, http.StatusBadRequest, "Invalid filter or sort")
 		return
 	}
 
@@ -56,8 +49,8 @@ func (server *Server) handleWishlist(w http.ResponseWriter, r *http.Request) {
 	}
 	wishlistEmpty := len(wishlistedGames) == 0
 
-	if genre != 0 {
-		gameIDs, err := server.store.ListGameIDsWithGenre(ctx, genre)
+	if query.Genre != 0 {
+		gameIDs, err := server.store.ListGameIDsWithGenre(ctx, query.Genre)
 		if err != nil {
 			server.renderFailure(w, r, "list games by genre", err)
 			return
@@ -67,21 +60,16 @@ func (server *Server) handleWishlist(w http.ResponseWriter, r *http.Request) {
 		}, gameIDs)
 	}
 
-	query := wishlistQuery{
-		Genre: genre,
-		Sort:  sort,
-	}
-
-	wishlistedGames = wishlistSorts.Sort(wishlistedGames, sort)
+	wishlistedGames = wishlistSorts.Sort(wishlistedGames, query.Sort)
 
 	server.renderComponent(w, r, http.StatusOK, wishlistView(wishlistPage{
 		Games:          wishlistedGames,
 		WishlistEmpty:  wishlistEmpty,
 		Genres:         genres,
-		Genre:          genre,
-		Sort:           sort.Field,
+		Genre:          query.Genre,
+		Sort:           query.Sort.Field,
 		SortOptions:    wishlistSorts.Options(),
-		Order:          sort.Order,
+		Order:          query.Sort.Order,
 		OrderToggleURL: query.OrderToggleURL(),
 	}))
 }

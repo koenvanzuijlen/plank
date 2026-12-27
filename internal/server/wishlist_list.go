@@ -58,3 +58,22 @@ func (q wishlistQuery) OrderToggleURL() string {
 	next.Sort.Order = q.Sort.Order.Reverse()
 	return next.URL()
 }
+
+// parseWishlistQuery returns the wishlist query in values. It reads genre (the IGDB ID of a genre, or empty for all
+// genres), and sort and order (see wishlistSorts). ok is false if a value is unknown.
+func parseWishlistQuery(values url.Values) (query wishlistQuery, ok bool) {
+	genre, ok := parseGenreID(values.Get("genre"))
+	if !ok {
+		return wishlistQuery{}, false
+	}
+
+	sort, ok := wishlistSorts.Parse(values)
+	if !ok {
+		return wishlistQuery{}, false
+	}
+
+	return wishlistQuery{
+		Genre: genre,
+		Sort:  sort,
+	}, true
+}
