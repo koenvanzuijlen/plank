@@ -209,9 +209,9 @@ func libraryCard(entry database.LibraryEntry) templ.Component {
 	})
 }
 
-// librarySelectCard is the card of a library entry in select mode: a label with a checkbox named igdb_id and the card
-// content. It shows the status and no rating, and is not a link.
-func librarySelectCard(entry database.LibraryEntry) templ.Component {
+// gameSelectCard is the card of a game in select mode: a label with a checkbox named igdb_id and the card content with
+// the status of the game. It shows no rating, and is not a link.
+func gameSelectCard(game dbgen.Game, status database.GameStatus) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -233,9 +233,9 @@ func librarySelectCard(entry database.LibraryEntry) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var9 string
-		templ_7745c5c3_Var9, templ_7745c5c3_Err = templruntime.NewAttributeExpression(strconv.FormatInt(entry.Game.IgdbID, 10)).Resolve(ctx)
+		templ_7745c5c3_Var9, templ_7745c5c3_Err = templruntime.NewAttributeExpression(strconv.FormatInt(game.IgdbID, 10)).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/server/game_card.templ`, Line: 57, Col: 116}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/server/game_card.templ`, Line: 57, Col: 110}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var9)
 		if templ_7745c5c3_Err != nil {
@@ -245,7 +245,7 @@ func librarySelectCard(entry database.LibraryEntry) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = gameCardContent(entry.Game, entry.Status, 0).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = gameCardContent(game, status, 0).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

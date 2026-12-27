@@ -1,109 +1,70 @@
 package server
 
 import (
-	"cmp"
 	"net/url"
-	"slices"
+	"time"
 
 	"github.com/koenvanzuijlen/plank/internal/database"
+	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 )
 
-// gameListSort is the type for sorting the games of a list.
-type gameListSort string
-
-// The possible values for gameListSort.
-const (
-	gameListSortAdded    gameListSort = "added"
-	gameListSortTitle    gameListSort = "title"
-	gameListSortReleased gameListSort = "released"
-)
-
-// gameListSorts contains all possible list sorts.
-var gameListSorts = []gameListSort{
-	gameListSortAdded,
-	gameListSortTitle,
-	gameListSortReleased,
+// gameListSorts are the sorts of a list page.
+var gameListSorts = listSort[database.GameListEntry]{
+	Game: func(e database.GameListEntry) dbgen.Game {
+		return e.Game
+	},
+	Fields: []sortField[database.GameListEntry]{
+		{
+			Value:        "added",
+			Label:        "Date added",
+			DefaultOrder: sortOrderDesc,
+			Date:         func(e database.GameListEntry) *time.Time { return &e.AddedAt },
+		}, {
+			Value:        "title",
+			Label:        "Title",
+			DefaultOrder: sortOrderAsc,
+			Date:         nil,
+		}, {
+			Value:        "released",
+			Label:        "Release date",
+			DefaultOrder: sortOrderAsc,
+			Date:         func(e database.GameListEntry) *time.Time { return e.Game.ReleasedAt },
+		},
+	},
 }
 
-// Valid reports whether s is a known list sort.
-func (s gameListSort) Valid() bool {
-	return slices.Contains(gameListSorts, s)
-}
-
-// DefaultOrder returns the order for s when the URL has no order: descending (newest first) for the added date,
-// ascending for the title and the release date.
-func (s gameListSort) DefaultOrder() sortOrder {
-	switch s {
-	case gameListSortReleased, gameListSortTitle:
-		return sortOrderAsc
-	case gameListSortAdded:
-		return sortOrderDesc
-	default:
-		return sortOrderAsc
-	}
-}
-
-// gameListSortOption is one option of the list sort select, with a value and a label.
-type gameListSortOption struct {
-	Value gameListSort
-	Label string
-}
-
-// gameListSortOptions returns all list sort options, in the order of the select.
-func gameListSortOptions() []gameListSortOption {
-	return []gameListSortOption{
-		{Value: gameListSortAdded, Label: "Date added"},
-		{Value: gameListSortTitle, Label: "Title"},
-		{Value: gameListSortReleased, Label: "Release date"},
-	}
-}
-
-// gameListQuery holds the list ID and the query values of a list page: the sort, the sort order and select mode.
+// gameListQuery holds the list ID and the query values of a list page: the sort with its order, and select mode.
 type gameListQuery struct {
 	ListID    int64
-	Sort      gameListSort
-	Order     sortOrder
+	Sort      sortSelection
 	Selecting bool
 }
 
-// parseGameListQuery returns the query of the list page of listID from values. An empty sort gives
-// gameListSortAdded, an empty order gives the default order of the sort, and select is true for select mode or
-// empty. ok is false for an unknown sort, order or select value.
+// parseGameListQuery returns the query of the list page of listID from values. It reads sort and order
+// (see gameListSorts), and select (true for select mode, or empty). ok is false if a value is unknown.
 func parseGameListQuery(listID int64, values url.Values) (gameListQuery, bool) {
-	sort := gameListSort(values.Get("sort"))
-	if sort == "" {
-		sort = gameListSortAdded
-	}
-	if !sort.Valid() {
+	sort, ok := gameListSorts.Parse(values)
+	if !ok {
 		return gameListQuery{}, false
 	}
 
-	order := sortOrder(values.Get("order"))
-	if order == "" {
-		order = sort.DefaultOrder()
-	}
-	if !order.Valid() {
-		return gameListQuery{}, false
-	}
-
-	selecting := values.Get("select")
-	if selecting != "" && selecting != "true" {
+	selecting, ok := parseSelecting(values)
+	if !ok {
 		return gameListQuery{}, false
 	}
 
 	return gameListQuery{
 		ListID:    listID,
 		Sort:      sort,
-		Order:     order,
-		Selecting: selecting == "true",
+		Selecting: selecting,
 	}, true
 }
 
 // values returns the sort and the order of q as query values.
 func (q gameListQuery) values() url.Values {
 	values := url.Values{}
-	values.Set("sort", string(q.Sort))
-	values.Set("order", string(q.Order))
+	values.Set("sort", q.Sort.Field)
+	values.Set("order", string(q.Sort.Order))
 	return values
 }
 
@@ -119,7 +80,7 @@ func (q gameListQuery) URL() string {
 // OrderToggleURL returns the list page URL for q with the order reversed. q is not changed.
 func (q gameListQuery) OrderToggleURL() string {
 	next := q
-	next.Order = q.Order.Reverse()
+	next.Sort.Order = q.Sort.Order.Reverse()
 	return next.URL()
 }
 
@@ -134,37 +95,4 @@ func (q gameListQuery) SelectToggleURL() string {
 // to after the remove, without select mode.
 func (q gameListQuery) RemoveURL() string {
 	return gameListURL(q.ListID) + "/remove?" + q.values().Encode()
-}
-
-// sortGameList sorts entries in place by sort in the given order and returns them. Games without a release date
-// are last in both orders. Ties are decided by title, then IGDB ID, both ascending.
-func sortGameList(
-	entries []database.GameListEntry,
-	sort gameListSort,
-	order sortOrder,
-) []database.GameListEntry {
-	var primarySort func(a, b database.GameListEntry) int
-	switch sort {
-	case gameListSortReleased:
-		primarySort = func(a, b database.GameListEntry) int {
-			return compareDatesNilLast(a.Game.ReleasedAt, b.Game.ReleasedAt, order)
-		}
-	case gameListSortAdded:
-		primarySort = func(a, b database.GameListEntry) int {
-			return order.Apply(a.AddedAt.Compare(b.AddedAt))
-		}
-	default:
-		primarySort = func(a, b database.GameListEntry) int {
-			return order.Apply(cmp.Compare(a.Game.Title, b.Game.Title))
-		}
-	}
-
-	slices.SortFunc(entries, func(a, b database.GameListEntry) int {
-		return cmp.Or(
-			primarySort(a, b),
-			cmp.Compare(a.Game.Title, b.Game.Title),
-			cmp.Compare(a.Game.IgdbID, b.Game.IgdbID),
-		)
-	})
-	return entries
 }

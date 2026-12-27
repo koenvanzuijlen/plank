@@ -36,10 +36,9 @@ func (server *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	playing := sortLibrary(
+	playing := librarySorts.Sort(
 		filterLibrary(slices.Clone(games), []database.GameStatus{database.GameStatusPlaying}),
-		librarySortStarted,
-		sortOrderDesc,
+		sortSelection{Field: "started", Order: sortOrderDesc},
 	)
 
 	backlog := filterLibrary(slices.Clone(games), []database.GameStatus{database.GameStatusBacklog})

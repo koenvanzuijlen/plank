@@ -27,7 +27,7 @@ templ libraryView(page libraryPage) {
 					</li>
 				}
 			</ul>
-			<form class="sort-form" method="get" action="/library">
+			@sortForm(page.SortForm) {
 				if page.Selecting {
 					<input type="hidden" name="select" value="true"/>
 				}
@@ -35,19 +35,7 @@ templ libraryView(page libraryPage) {
 					<input type="hidden" name="status" value={ string(status) }/>
 				}
 				@genreSelect(page.Genres, page.Genre)
-				<label class="field field--inline">
-					Sort by
-					<select class="input input--small" name="sort" data-auto-submit>
-						for _, sortOption := range page.SortOptions {
-							<option value={ string(sortOption.Value) } selected?={ sortOption.Value == page.Sort }>{ sortOption.Label }</option>
-						}
-					</select>
-				</label>
-				@sortOrderToggle(page.Order, page.OrderToggleURL)
-				<noscript>
-					<button class="button" type="submit">Apply</button>
-				</noscript>
-			</form>
+			}
 			if !page.Selecting {
 				<a class="button" href={ page.SelectToggleURL }>Select</a>
 			}
@@ -58,33 +46,13 @@ templ libraryView(page libraryPage) {
 					<ul class="game-grid">
 						for _, entry := range page.Games {
 							<li>
-								@librarySelectCard(entry)
+								@gameSelectCard(entry.Game, entry.Status)
 							</li>
 						}
 					</ul>
-					<div class="card select-form__bar">
-						<div class="select-form__selection" data-selection-tools hidden>
-							<p class="select-form__count" role="status" data-selection-count></p>
-							<button class="button" type="button" data-select="all">Select all</button>
-							<button class="button" type="button" data-select="none">Select none</button>
-						</div>
-						@gameStatusPicker(page.EditStatuses, "")
-						if len(page.GameLists) > 0 {
-							<label class="field field--large">
-								Add to list
-								<select class="input" name="list_id">
-									<option value="">No list</option>
-									for _, list := range page.GameLists {
-										<option value={ strconv.FormatInt(list.ID, 10) }>{ list.Name }</option>
-									}
-								</select>
-							</label>
-						}
-						<div class="select-form__actions">
-							<button class="button" type="submit">Apply</button>
-							<a class="select-form__cancel" href={ page.SelectToggleURL }>Cancel</a>
-						</div>
-					</div>
+					@selectBar(libraryEditFields(page), page.SelectToggleURL) {
+						<button class="button" type="submit">Apply</button>
+					}
 				</form>
 			} else {
 				<ul class="game-grid">
@@ -100,5 +68,21 @@ templ libraryView(page libraryPage) {
 		} else {
 			<p>No games match the filter.</p>
 		}
+	}
+}
+
+// libraryEditFields are the fields of the mass edit: the status picker, and the list select when the user has lists.
+templ libraryEditFields(page libraryPage) {
+	@gameStatusPicker(page.EditStatuses, "")
+	if len(page.GameLists) > 0 {
+		<label class="field field--large">
+			Add to list
+			<select class="input" name="list_id">
+				<option value="">No list</option>
+				for _, list := range page.GameLists {
+					<option value={ strconv.FormatInt(list.ID, 10) }>{ list.Name }</option>
+				}
+			</select>
+		</label>
 	}
 }

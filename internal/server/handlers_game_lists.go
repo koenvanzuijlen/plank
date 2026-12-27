@@ -41,18 +41,14 @@ func gameListDetailsFromForm(r *http.Request) (details database.GameListDetails,
 	return details, ""
 }
 
-// gameListPage is the data for gameListView: the list, its sorted games, the current and available sorts, and the
-// order with the link that reverses it. ReturnURL is the URL of the page with its sort, which the remove forms
-// send as next. Selecting is select mode, with the link that switches it and the URL of the form that removes the
-// selected games. Name and Description are the values of the edit form, and EditError is the message of a failed
-// edit.
+// gameListPage is the data for gameListView: the list, its sorted games and the sort form. ReturnURL is the URL of
+// the page with its sort, which the remove forms send as next. Selecting is select mode, with the link that switches it
+// and the URL of the form that removes the selected games. Name and Description are the values of the edit form, and
+// EditError is the message of a failed edit.
 type gameListPage struct {
 	List            dbgen.GameList
 	Games           []database.GameListEntry
-	Sort            gameListSort
-	SortOptions     []gameListSortOption
-	Order           sortOrder
-	OrderToggleURL  string
+	SortForm        sortFormData
 	ReturnURL       string
 	Selecting       bool
 	SelectToggleURL string
@@ -63,8 +59,8 @@ type gameListPage struct {
 }
 
 // renderGameList renders the page of the list in query with status. It fills the list, the games sorted by query,
-// the sort fields, ReturnURL and the select mode fields. Without an edit error, it fills Name and Description with the values of the list.
-// It answers 404 if the signed-in user has no list with the ID of query.
+// the sort form, ReturnURL and the select mode fields. Without an edit error, it fills Name and Description with the
+// values of the list. It answers 404 if the signed-in user has no list with the ID of query.
 func (server *Server) renderGameList(w http.ResponseWriter, r *http.Request, status int, query gameListQuery, page gameListPage) {
 	ctx := r.Context()
 	userID := currentUser(r).ID
@@ -82,11 +78,8 @@ func (server *Server) renderGameList(w http.ResponseWriter, r *http.Request, sta
 	}
 
 	page.List = list
-	page.Games = sortGameList(entries, query.Sort, query.Order)
-	page.Sort = query.Sort
-	page.Order = query.Order
-	page.SortOptions = gameListSortOptions()
-	page.OrderToggleURL = query.OrderToggleURL()
+	page.Games = gameListSorts.Sort(entries, query.Sort)
+	page.SortForm = gameListSorts.Form(gameListURL(list.ID), query.Sort, query.OrderToggleURL())
 	page.ReturnURL = query.URL()
 	page.Selecting = query.Selecting
 	page.SelectToggleURL = query.SelectToggleURL()
@@ -100,10 +93,9 @@ func (server *Server) renderGameList(w http.ResponseWriter, r *http.Request, sta
 	server.renderComponent(w, r, status, gameListView(page))
 }
 
-// handleGameList renders the page of a list of the signed-in user. It reads path value listID and query values sort
-// (default added), order (asc or desc; default from gameListSort.DefaultOrder) and select (true for select mode, or
-// empty). It returns 400 for an invalid query value, and 404 for an invalid listID or a list that the user does not
-// have.
+// handleGameList renders the page of a list of the signed-in user. It reads path value listID and query values sort,
+// order and select (see parseGameListQuery). It returns 400 for an invalid query value, and 404 for an invalid listID
+// or a list that the user does not have.
 func (server *Server) handleGameList(w http.ResponseWriter, r *http.Request) {
 	listID, ok := server.pathID(w, r, "listID")
 	if !ok {
@@ -112,7 +104,7 @@ func (server *Server) handleGameList(w http.ResponseWriter, r *http.Request) {
 
 	query, ok := parseGameListQuery(listID, r.URL.Query())
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid sort or order")
+		server.renderError(w, r, http.StatusBadRequest, "Invalid filter or sort")
 		return
 	}
 
@@ -307,7 +299,7 @@ func (server *Server) handleRemoveGamesFromGameList(w http.ResponseWriter, r *ht
 
 	query, ok := parseGameListQuery(listID, r.URL.Query())
 	if !ok {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid sort or order")
+		server.renderError(w, r, http.StatusBadRequest, "Invalid filter or sort")
 		return
 	}
 

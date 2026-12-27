@@ -20,23 +20,11 @@ templ gameListView(page gameListPage) {
 		</header>
 		@gameListActions(page)
 		<div class="list-controls">
-			<form class="sort-form" method="get" action={ gameListURL(page.List.ID) }>
+			@sortForm(page.SortForm) {
 				if page.Selecting {
 					<input type="hidden" name="select" value="true"/>
 				}
-				<label class="field field--inline">
-					Sort by
-					<select class="input input--small" name="sort" data-auto-submit>
-						for _, sortOption := range page.SortOptions {
-							<option value={ string(sortOption.Value) } selected?={ sortOption.Value == page.Sort }>{ sortOption.Label }</option>
-						}
-					</select>
-				</label>
-				@sortOrderToggle(page.Order, page.OrderToggleURL)
-				<noscript>
-					<button class="button" type="submit">Apply</button>
-				</noscript>
-			</form>
+			}
 			if !page.Selecting && len(page.Games) > 0 {
 				<a class="button" href={ page.SelectToggleURL }>Select</a>
 			}
@@ -48,24 +36,16 @@ templ gameListView(page gameListPage) {
 				<ul class="game-grid">
 					for _, entry := range page.Games {
 						<li>
-							@gameListSelectCard(entry)
+							@gameSelectCard(entry.Game, entry.Status)
 						</li>
 					}
 				</ul>
-				<div class="card select-form__bar">
-					<div class="select-form__selection" data-selection-tools hidden>
-						<p class="select-form__count" role="status" data-selection-count></p>
-						<button class="button" type="button" data-select="all">Select all</button>
-						<button class="button" type="button" data-select="none">Select none</button>
-					</div>
-					<div class="select-form__actions">
-						<details class="confirm confirm--inline">
-							<summary class="action-link confirm__toggle">Remove from list</summary>
-							<button class="button button--danger" type="submit">Really remove</button>
-						</details>
-						<a class="select-form__cancel" href={ page.SelectToggleURL }>Cancel</a>
-					</div>
-				</div>
+				@selectBar(templ.NopComponent, page.SelectToggleURL) {
+					<details class="confirm confirm--inline">
+						<summary class="action-link confirm__toggle">Remove from list</summary>
+						<button class="button button--danger" type="submit">Really remove</button>
+					</details>
+				}
 			</form>
 		} else {
 			<ul class="game-grid">
@@ -90,28 +70,7 @@ templ gameListActions(page gameListPage) {
 				if page.EditError != "" {
 					@formError(page.EditError)
 				}
-				<label class="field">
-					Name
-					<input
-						class="input"
-						type="text"
-						name="name"
-						required
-						maxlength="100"
-						autocomplete="off"
-						value={ page.Name }
-					/>
-				</label>
-				<label class="field">
-					Description
-					<textarea
-						class="input"
-						name="description"
-						maxlength="1000"
-						rows="3"
-					>{ page.Description }</textarea>
-					<span class="field__hint">Optional.</span>
-				</label>
+				@gameListFields(page.Name, page.Description)
 				<button class="button" type="submit">Save list</button>
 			</form>
 		</details>
@@ -141,13 +100,4 @@ templ gameListEntry(page gameListPage, entry database.GameListEntry) {
 			</form>
 		</details>
 	</div>
-}
-
-// gameListSelectCard is the card of a list entry in select mode: a label with a checkbox named igdb_id and the card
-// content with the status of the game. It shows no rating, and is not a link.
-templ gameListSelectCard(entry database.GameListEntry) {
-	<label class="game-card game-card--selectable">
-		<input class="game-card__checkbox" type="checkbox" name="igdb_id" value={ strconv.FormatInt(entry.Game.IgdbID, 10) }/>
-		@gameCardContent(entry.Game, entry.Status, 0)
-	</label>
 }

@@ -43,8 +43,7 @@ func filterByGenre[T any](entries []T, gameID func(T) int64, gameIDs map[int64]b
 func libraryGenreURL(genreIGDBID int64) string {
 	query := libraryQuery{
 		Genre: genreIGDBID,
-		Sort:  librarySortTitle,
-		Order: librarySortTitle.DefaultOrder(),
+		Sort:  librarySorts.Default(),
 	}
 	return query.URL()
 }

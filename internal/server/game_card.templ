@@ -50,11 +50,11 @@ templ libraryCard(entry database.LibraryEntry) {
 	)
 }
 
-// librarySelectCard is the card of a library entry in select mode: a label with a checkbox named igdb_id and the card
-// content. It shows the status and no rating, and is not a link.
-templ librarySelectCard(entry database.LibraryEntry) {
+// gameSelectCard is the card of a game in select mode: a label with a checkbox named igdb_id and the card content with
+// the status of the game. It shows no rating, and is not a link.
+templ gameSelectCard(game dbgen.Game, status database.GameStatus) {
 	<label class="game-card game-card--selectable">
-		<input class="game-card__checkbox" type="checkbox" name="igdb_id" value={ strconv.FormatInt(entry.Game.IgdbID, 10) }/>
-		@gameCardContent(entry.Game, entry.Status, 0)
+		<input class="game-card__checkbox" type="checkbox" name="igdb_id" value={ strconv.FormatInt(game.IgdbID, 10) }/>
+		@gameCardContent(game, status, 0)
 	</label>
 }
