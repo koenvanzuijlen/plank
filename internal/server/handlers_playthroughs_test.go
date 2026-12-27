@@ -34,8 +34,8 @@ func TestHandleStartPlaythrough(t *testing.T) {
 	if playthrough.PlatformName == nil || *playthrough.PlatformName != "PC (Microsoft Windows)" {
 		t.Errorf("platform name = %v, want %q", derefOrNil(playthrough.PlatformName), "PC (Microsoft Windows)")
 	}
-	if details.UserGame.Status == nil || *details.UserGame.Status != "playing" {
-		t.Errorf("status = %v, want %q", derefOrNil(details.UserGame.Status), "playing")
+	if details.Status != "playing" {
+		t.Errorf("status = %q, want %q", details.Status, "playing")
 	}
 }
 
@@ -181,8 +181,8 @@ func TestHandleSetPlaythroughOutcome(t *testing.T) {
 			assertLocation(t, w, "/games/1942#playthrough-"+strconv.FormatInt(playthroughID, 10))
 
 			details := getTestGame(t, server)
-			if details.UserGame.Status == nil || *details.UserGame.Status != outcome {
-				t.Errorf("status = %v, want %q", derefOrNil(details.UserGame.Status), outcome)
+			if string(details.Status) != outcome {
+				t.Errorf("status = %q, want %q", details.Status, outcome)
 			}
 			if got := onlyPlaythrough(t, details).Playthrough.Outcome; got != outcome {
 				t.Errorf("outcome = %q, want %q", got, outcome)

@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/koenvanzuijlen/plank/internal/database"
-	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 	"github.com/koenvanzuijlen/plank/internal/igdb"
 )
 
@@ -560,25 +559,26 @@ func TestHandleLibraryEmptyStates(t *testing.T) {
 	}
 }
 
-// userGameOf returns the test user's library or wishlist entry for igdbID. It fails the test if there is none.
-func userGameOf(t *testing.T, server *Server, igdbID int64) dbgen.UserGame {
+// userGameOf returns the overview of a game in the test user's library or wishlist. It fails the test if the game is in
+// neither.
+func userGameOf(t *testing.T, server *Server, igdbID int64) database.GameOverview {
 	t.Helper()
-	details, err := server.store.GetGame(t.Context(), testUserID, igdbID)
+	overview, err := server.store.GetGame(t.Context(), testUserID, igdbID)
 	if err != nil {
 		t.Fatalf("GetGame(%d) failed: %v", igdbID, err)
 	}
-	if details.UserGame == nil {
-		t.Fatalf("GetGame(%d).UserGame = nil, want an entry", igdbID)
+	if !overview.InLibrary && !overview.Wishlisted {
+		t.Fatalf("GetGame(%d) is in neither place, want library or wishlist", igdbID)
 	}
-	return *details.UserGame
+	return overview
 }
 
-// assertStatus reports an error if the test user's entry for igdbID does not have status want. A nil want means no
+// assertStatus reports an error if the test user's entry for igdbID does not have status want. An empty want means no
 // status.
-func assertStatus(t *testing.T, server *Server, igdbID int64, want any) {
+func assertStatus(t *testing.T, server *Server, igdbID int64, want string) {
 	t.Helper()
-	if got := derefOrNil(userGameOf(t, server, igdbID).Status); got != want {
-		t.Errorf("status of %d = %v, want %v", igdbID, got, want)
+	if got := string(userGameOf(t, server, igdbID).Status); got != want {
+		t.Errorf("status of %d = %q, want %q", igdbID, got, want)
 	}
 }
 
@@ -688,12 +688,9 @@ func TestHandleEditLibraryWishlistedGame(t *testing.T) {
 		t.Errorf("status = %d, want %d", w.Code, http.StatusSeeOther)
 	}
 	assertLocation(t, w, "/library?order=asc&sort=title")
-	userGame := userGameOf(t, server, 1942)
-	if userGame.Status != nil {
-		t.Errorf("status of 1942 = %v, want %v", *userGame.Status, nil)
-	}
-	if !userGame.Wishlisted {
-		t.Errorf("Wishlisted = %v, want %v", userGame.Wishlisted, true)
+	assertStatus(t, server, 1942, "")
+	if !userGameOf(t, server, 1942).Wishlisted {
+		t.Error("Wishlisted = false, want true")
 	}
 }
 

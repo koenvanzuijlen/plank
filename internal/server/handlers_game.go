@@ -108,8 +108,6 @@ type gamePage struct {
 	ReleaseGroups       []releaseGroup // the release dates per platform in the fact list, see releaseGroups
 	CopyPlatformOptions []dbgen.Platform
 	Statuses            []database.GameStatus
-	CurrentStatus       database.GameStatus
-	CurrentRating       int64
 	OutcomeOptions      []outcomeOption
 	MaxNotesLength      int64
 	CanAddToLibrary     bool             // the game is a standalone game outside the library: not added yet, or on the wishlist
@@ -210,20 +208,17 @@ func (server *Server) handleGame(w http.ResponseWriter, r *http.Request) {
 		Statuses:            database.GameStatuses,
 		OutcomeOptions:      outcomeOptions(),
 		MaxNotesLength:      maxNotesLength,
-		CanAddToLibrary: igdb.GameType(overview.Game.GameType).Standalone() &&
-			(overview.UserGame == nil || overview.UserGame.Wishlisted),
+		CanAddToLibrary:     igdb.GameType(overview.Game.GameType).Standalone() && !overview.InLibrary,
 		CanAddToWishlist: igdb.GameType(overview.Game.GameType).Standalone() &&
-			overview.UserGame == nil,
-		CanAddDLC: overview.UserGame == nil &&
+			!overview.InLibrary &&
+			!overview.Wishlisted,
+		CanAddDLC: !overview.InLibrary &&
+			!overview.Wishlisted &&
 			igdb.GameType(overview.Game.GameType).DLC() &&
 			overview.Parent != nil &&
 			overview.ParentInLibrary,
 		GameLists:       gameLists,
 		GameListOptions: gameListOptions,
-	}
-	if overview.UserGame != nil {
-		pageData.CurrentStatus = database.GameStatus(derefOrZero(overview.UserGame.Status))
-		pageData.CurrentRating = derefOrZero(overview.UserGame.Rating)
 	}
 
 	server.renderComponent(w, r, http.StatusOK, gameView(pageData))

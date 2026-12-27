@@ -15,17 +15,20 @@ func TestGetGameOwned(t *testing.T) {
 	addOwnedGame(t, store, 100)
 
 	details := getGame(t, store, 100)
-	if details.UserGame == nil {
-		t.Fatal("UserGame = nil, want an entry")
+	if !details.InLibrary {
+		t.Error("InLibrary = false, want true")
+	}
+	if details.Wishlisted {
+		t.Error("Wishlisted = true, want false")
 	}
 	if details.Game.Title != "Test Game" {
 		t.Errorf("Title = %v, want %v", details.Game.Title, "Test Game")
 	}
-	if details.UserGame.Status == nil || *details.UserGame.Status != "backlog" {
-		t.Errorf("UserGame.Status = %v, want %v", derefOrNil(details.UserGame.Status), "backlog")
+	if details.Status != GameStatusBacklog {
+		t.Errorf("Status = %q, want %q", details.Status, GameStatusBacklog)
 	}
-	if details.UserGame.Wishlisted {
-		t.Errorf("UserGame.Wishlisted = %v, want %v", details.UserGame.Wishlisted, false)
+	if details.Rating != 0 {
+		t.Errorf("Rating = %d, want %d", details.Rating, 0)
 	}
 	if len(details.OwnedPlatforms) != 1 {
 		t.Fatalf("len(Platforms) = %d, want 1", len(details.OwnedPlatforms))
@@ -99,17 +102,17 @@ func TestGetGameWishlist(t *testing.T) {
 	}
 
 	details := getGame(t, store, 100)
-	if details.UserGame == nil {
-		t.Fatal("UserGame = nil, want an entry")
+	if details.InLibrary {
+		t.Error("InLibrary = true, want false")
+	}
+	if !details.Wishlisted {
+		t.Error("Wishlisted = false, want true")
 	}
 	if details.Game.Title != "Test Game" {
 		t.Errorf("Title = %v, want %v", details.Game.Title, "Test Game")
 	}
-	if details.UserGame.Status != nil {
-		t.Errorf("UserGame.Status = %v, want %v", derefOrNil(details.UserGame.Status), nil)
-	}
-	if !details.UserGame.Wishlisted {
-		t.Errorf("UserGame.Wishlisted = %v, want %v", details.UserGame.Wishlisted, true)
+	if details.Status != "" {
+		t.Errorf("Status = %q, want %q", details.Status, "")
 	}
 	if len(details.OwnedPlatforms) != 0 {
 		t.Errorf("len(Platforms) = %d, want 0", len(details.OwnedPlatforms))
@@ -147,8 +150,8 @@ func TestGetGameCatalogOnly(t *testing.T) {
 	if details.Game.Title != "Test Game" {
 		t.Errorf("Title = %v, want %v", details.Game.Title, "Test Game")
 	}
-	if details.UserGame != nil {
-		t.Errorf("UserGame = %+v, want nil", *details.UserGame)
+	if details.InLibrary || details.Wishlisted {
+		t.Errorf("InLibrary = %v, Wishlisted = %v, want both false", details.InLibrary, details.Wishlisted)
 	}
 	if len(details.OwnedPlatforms) != 0 {
 		t.Errorf("len(OwnedPlatforms) = %d, want 0", len(details.OwnedPlatforms))
@@ -178,8 +181,8 @@ func TestGetGameOwnedDLCNotInLibrary(t *testing.T) {
 	}
 
 	details := getGame(t, store, 201)
-	if details.UserGame != nil {
-		t.Errorf("UserGame = %+v, want nil", *details.UserGame)
+	if details.InLibrary || details.Wishlisted {
+		t.Errorf("InLibrary = %v, Wishlisted = %v, want both false", details.InLibrary, details.Wishlisted)
 	}
 	assertPlatformIDs(t, details.OwnedPlatforms, 6)
 }

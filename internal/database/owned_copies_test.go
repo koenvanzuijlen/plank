@@ -104,12 +104,12 @@ func TestRemoveOwnedCopy(t *testing.T) {
 	}
 
 	details = getGame(t, store, 100)
-	if details.UserGame == nil {
-		t.Fatal("UserGame = nil, want an entry")
+	if !details.InLibrary {
+		t.Fatal("InLibrary = false, want true")
 	}
 	assertPlatformIDs(t, details.OwnedPlatforms)
-	if s := details.UserGame.Status; s == nil || *s != string(GameStatusPlaying) {
-		t.Errorf("Status = %v, want %q", derefOrNil(s), GameStatusPlaying)
+	if details.Status != GameStatusPlaying {
+		t.Errorf("Status = %q, want %q", details.Status, GameStatusPlaying)
 	}
 }
 

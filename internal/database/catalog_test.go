@@ -27,8 +27,8 @@ func TestSaveGame(t *testing.T) {
 	if got := derefOrNil(details.Game.Summary); got != "A test summary." {
 		t.Errorf("Summary = %v, want %q", got, "A test summary.")
 	}
-	if details.UserGame != nil {
-		t.Errorf("UserGame = %v, want nil", *details.UserGame)
+	if details.InLibrary || details.Wishlisted {
+		t.Errorf("InLibrary = %v, Wishlisted = %v, want both false", details.InLibrary, details.Wishlisted)
 	}
 	assertPlatformIDs(t, details.Platforms, 6, 48)
 }

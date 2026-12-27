@@ -118,14 +118,29 @@ func getGame(t *testing.T, store *Store, igdbID int64) GameOverview {
 	return details
 }
 
-// getUserGame returns user 1's library or wishlist entry for the given IGDB ID. It fails the test if there is none.
-func getUserGame(t *testing.T, store *Store, igdbID int64) dbgen.UserGame {
+// getUserGame returns the overview of a game in user 1's library or wishlist. It fails the test if the game is in
+// neither.
+func getUserGame(t *testing.T, store *Store, igdbID int64) GameOverview {
 	t.Helper()
 	details := getGame(t, store, igdbID)
-	if details.UserGame == nil {
-		t.Fatalf("GetGame(%d) UserGame = nil, want an entry", igdbID)
+	if !details.InLibrary && !details.Wishlisted {
+		t.Fatalf("GetGame(%d) is in neither place, want library or wishlist", igdbID)
 	}
-	return *details.UserGame
+	return details
+}
+
+// getUserGameID returns the internal ID of the user's library or wishlist entry for the given IGDB ID. It fails the
+// test if there is none.
+func getUserGameID(t *testing.T, store *Store, userID, igdbID int64) int64 {
+	t.Helper()
+	entry, err := store.queries.GetUserGameByIGDBID(t.Context(), dbgen.GetUserGameByIGDBIDParams{
+		UserID: userID,
+		IgdbID: igdbID,
+	})
+	if err != nil {
+		t.Fatalf("GetUserGameByIGDBID(%d, %d) failed: %v", userID, igdbID, err)
+	}
+	return entry.UserGame.ID
 }
 
 // onlyPlaythrough returns the single playthrough of details. It fails the test if there isn't exactly one.

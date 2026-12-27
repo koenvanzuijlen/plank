@@ -59,11 +59,7 @@ func addOtherUserGame(t *testing.T, store *Store, igdbID int64) int64 {
 	if err := store.AddToLibrary(ctx, other.ID, game, new(int64(11)), time.Now().UTC()); err != nil {
 		t.Fatalf("AddToLibrary(%d) failed: %v", igdbID, err)
 	}
-	overview, err := store.GetGame(ctx, other.ID, igdbID)
-	if err != nil || overview.UserGame == nil {
-		t.Fatalf("GetGame(%d) = %v, %v, want a user game", igdbID, overview.UserGame, err)
-	}
-	return overview.UserGame.ID
+	return getUserGameID(t, store, other.ID, igdbID)
 }
 
 // TestListPlaythroughsInYear checks which playthroughs ListPlaythroughsInYear returns for 2026, for each combination
@@ -73,7 +69,7 @@ func TestListPlaythroughsInYear(t *testing.T) {
 	ctx := t.Context()
 	store := newTestStore(t)
 	addOwnedGame(t, store, 100)
-	userGameID := getUserGame(t, store, 100).ID
+	userGameID := getUserGameID(t, store, 1, 100)
 
 	tests := []struct {
 		name       string
@@ -124,7 +120,7 @@ func TestListCompletionDates(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)
 	addOwnedGame(t, store, 100)
-	userGameID := getUserGame(t, store, 100).ID
+	userGameID := getUserGameID(t, store, 1, 100)
 
 	playthroughs := []struct {
 		name       string

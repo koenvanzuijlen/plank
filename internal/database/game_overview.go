@@ -29,16 +29,21 @@ type GameCatalogData struct {
 	Franchises []dbgen.Franchise
 }
 
-// GameOverview is a catalog game with everything the game page shows. UserGame is the user's library or wishlist entry,
-// or nil if the game is in neither. OwnedPlatforms are the platforms of the user's copies (for DLC: the base game's
-// copies it is owned on). DLCs and Parent come from the catalog; DLCs are sorted newest first, with undated DLC last.
-// Parent is nil for a DLC whose base game isn't in the catalog, or that has no base game in IGDB. ParentInLibrary
+// GameOverview is a catalog game with everything the game page shows. InLibrary and Wishlisted tell where the user has
+// the game. Both are false for a game in neither. Status, Rating and Notes are empty for a game outside the library,
+// and Rating is 0 for a game without a rating. OwnedPlatforms are the platforms of the user's copies (for DLC: the base
+// game's copies it is owned on). DLCs and Parent come from the catalog; DLCs are sorted newest first, with undated DLC
+// last. Parent is nil for a DLC whose base game isn't in the catalog, or that has no base game in IGDB. ParentInLibrary
 // reports whether that base game is in the user's library (not on the wishlist). CopyDLCs lists, per owned copy, the
-// DLC released on its platform. CopyDLCs and Playthroughs need a user game and are empty without one.
+// DLC released on its platform. CopyDLCs and Playthroughs are empty for a game in neither place.
 type GameOverview struct {
 	Game dbgen.Game
 	GameCatalogData
-	UserGame        *dbgen.UserGame
+	InLibrary       bool // the game is in the library, and not on the wishlist
+	Wishlisted      bool
+	Status          GameStatus
+	Rating          int64
+	Notes           string
 	OwnedPlatforms  []dbgen.Platform
 	DLCs            []GameDLC
 	Parent          *dbgen.Game
@@ -47,8 +52,8 @@ type GameOverview struct {
 	Playthroughs    []PlaythroughEntry
 }
 
-// GetGame returns the overview of the catalog game with the given IGDB ID for the user. A game that isn't in the
-// user's library or wishlist has a nil UserGame. Returns ErrGameNotInCatalog if the game isn't in the catalog.
+// GetGame returns the overview of the catalog game with the given IGDB ID for the user. The game can be in the library,
+// on the wishlist, or in neither. Returns ErrGameNotInCatalog if the game isn't in the catalog.
 func (s *Store) GetGame(ctx context.Context, userID, igdbID int64) (GameOverview, error) {
 	game, err := s.queries.GetGameByIGDBID(ctx, igdbID)
 	if err != nil {
@@ -71,7 +76,6 @@ func (s *Store) GetGame(ctx context.Context, userID, igdbID int64) (GameOverview
 	overview := GameOverview{
 		Game:            game,
 		GameCatalogData: catalogData,
-		UserGame:        userGame,
 		CopyDLCs:        make(map[int64][]CopyDLC),
 	}
 
@@ -85,6 +89,14 @@ func (s *Store) GetGame(ctx context.Context, userID, igdbID int64) (GameOverview
 	}
 
 	if userGame != nil {
+		overview.InLibrary = !userGame.Wishlisted
+		overview.Wishlisted = userGame.Wishlisted
+		overview.Status = gameStatusFrom(userGame.Status)
+		overview.Rating = ratingFrom(userGame.Rating)
+		if userGame.Notes != nil {
+			overview.Notes = *userGame.Notes
+		}
+
 		playthroughRows, err := s.queries.ListPlaythroughsForUserGameID(ctx, userGame.ID)
 		if err != nil {
 			return GameOverview{}, fmt.Errorf("list playthroughs: %w", err)

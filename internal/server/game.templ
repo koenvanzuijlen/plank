@@ -10,17 +10,16 @@ import (
 // game), your library, your copies, your playthroughs and your lists. The library and playthrough sections show only
 // for a game in the library that is not wishlisted.
 templ gameView(page gamePage) {
-	{{ inLibrary := page.Overview.UserGame != nil && !page.Overview.UserGame.Wishlisted }}
 	@layout("") {
 		@gameInfo(page)
 		if !page.IsDLC && (page.Overview.Game.DlcsFetchedAt == nil || len(page.Overview.DLCs) > 0) {
 			@gameDLC(page)
 		}
-		if inLibrary {
+		if page.Overview.InLibrary {
 			@gameLibrary(page)
 		}
 		@gameCopies(page)
-		if inLibrary {
+		if page.Overview.InLibrary {
 			@gamePlaythroughs(page)
 		}
 		@gameListsSection(page)
@@ -154,15 +153,14 @@ templ gameLibraryState(page gamePage) {
 // that, and shows the forms to add it. A wishlisted game states that it is on the wishlist, and shows the form to add it
 // to the library and the form to remove it from the wishlist.
 templ gameCopies(page gamePage) {
-	{{ wishlisted := page.Overview.UserGame != nil && page.Overview.UserGame.Wishlisted }}
 	<section class="page-section">
 		<h2>Your copies</h2>
-		if wishlisted {
+		if page.Overview.Wishlisted {
 			<p>On your wishlist.</p>
-		} else if page.Overview.UserGame == nil && page.Overview.Parent == nil {
+		} else if !page.Overview.InLibrary && page.Overview.Parent == nil {
 			<p>Not in your library.</p>
 		}
-		if page.Overview.UserGame != nil || page.Overview.Parent != nil {
+		if page.Overview.InLibrary || page.Overview.Wishlisted || page.Overview.Parent != nil {
 			{{ url := gameURL(page.Overview.Game.IgdbID) }}
 			if len(page.Overview.OwnedPlatforms) > 0 {
 				<ul class="game-copies">
@@ -220,7 +218,7 @@ templ gameCopies(page gamePage) {
 						</li>
 					}
 				</ul>
-			} else if page.Overview.Parent == nil && !wishlisted {
+			} else if page.Overview.Parent == nil && !page.Overview.Wishlisted {
 				<p>Not owned on any platform.</p>
 			}
 			if page.Overview.Parent != nil {
@@ -231,7 +229,7 @@ templ gameCopies(page gamePage) {
 					Ownership of this DLC is managed on the page of <a href={ gameURL(page.Overview.Parent.IgdbID) }>{ page.Overview.Parent.Title }</a>.
 				</p>
 			}
-			if page.Overview.Parent == nil && !wishlisted && len(page.CopyPlatformOptions) > 0 {
+			if page.Overview.Parent == nil && !page.Overview.Wishlisted && len(page.CopyPlatformOptions) > 0 {
 				<h3>Add a copy</h3>
 				<form class="inline-form" method="post" action={ url + "/copies" }>
 					<label class="field">
@@ -247,7 +245,7 @@ templ gameCopies(page gamePage) {
 			}
 		}
 		@gameLibraryState(page)
-		if wishlisted {
+		if page.Overview.Wishlisted {
 			@gameRemove(page)
 		}
 	</section>
@@ -283,11 +281,17 @@ templ gameLibrary(page gamePage) {
 	<section class="page-section">
 		<h2>Your library</h2>
 		<form class="game-details" method="post" action={ gameURL(page.Overview.Game.IgdbID) + "/details" } data-auto-save>
-			@gameStatusPicker(page.Statuses, page.CurrentStatus)
-			@ratingInput(page.CurrentRating)
+			@gameStatusPicker(page.Statuses, page.Overview.Status)
+			@ratingInput(page.Overview.Rating)
 			<label class="field field--large game-details__notes">
 				Notes
-				<textarea class="input game-details__notes-input" name="notes" maxlength={ page.MaxNotesLength }>{ derefOrZero(page.Overview.UserGame.Notes) }</textarea>
+				<textarea
+					class="input game-details__notes-input"
+					name="notes"
+					maxlength={ page.MaxNotesLength }
+				>
+					{ page.Overview.Notes }
+				</textarea>
 			</label>
 			<noscript>
 				<button class="button" type="submit">Save</button>
@@ -437,7 +441,7 @@ templ gamePlaythrough(page gamePage, entry database.PlaythroughEntry) {
 templ gameRemove(page gamePage) {
 	{{
 		removeFrom := "library"
-		if page.Overview.UserGame.Wishlisted {
+		if page.Overview.Wishlisted {
 			removeFrom = "wishlist"
 		}
 	}}
@@ -450,7 +454,7 @@ templ gameRemove(page gamePage) {
 			method="post"
 			action={ gameURL(page.Overview.Game.IgdbID) + "/" + removeFrom + "/remove" }
 		>
-			if !page.Overview.UserGame.Wishlisted {
+			if !page.Overview.Wishlisted {
 				if page.Overview.Parent != nil {
 					<p>Removes its status, rating and playthroughs. Ownership, managed on the base game's page, is kept.</p>
 				} else {

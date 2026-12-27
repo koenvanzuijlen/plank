@@ -24,17 +24,17 @@ func TestUpdateGameDetails(t *testing.T) {
 	}
 
 	details := getGame(t, store, 100)
-	if details.UserGame == nil {
-		t.Fatal("UserGame = nil, want an entry")
+	if !details.InLibrary {
+		t.Fatal("InLibrary = false, want true")
 	}
 	if details.Game.Title != "Test Game" {
 		t.Errorf("Title = %v, want %v", details.Game.Title, "Test Game")
 	}
-	if details.UserGame.Status == nil || *details.UserGame.Status != "playing" {
-		t.Errorf("UserGame.Status = %v, want %v", derefOrNil(details.UserGame.Status), "playing")
+	if details.Status != GameStatusPlaying {
+		t.Errorf("Status = %q, want %q", details.Status, GameStatusPlaying)
 	}
-	if details.UserGame.Rating == nil || *details.UserGame.Rating != 5 {
-		t.Errorf("UserGame.Rating = %v, want %v", derefOrNil(details.UserGame.Rating), 5)
+	if details.Rating != 5 {
+		t.Errorf("Rating = %d, want %d", details.Rating, 5)
 	}
 }
 
@@ -54,17 +54,17 @@ func TestUpdateGameDetailsInvalidStatus(t *testing.T) {
 
 	// Verify the status and rating were left unchanged
 	details := getGame(t, store, 100)
-	if details.UserGame == nil {
-		t.Fatal("UserGame = nil, want an entry")
+	if !details.InLibrary {
+		t.Fatal("InLibrary = false, want true")
 	}
 	if details.Game.Title != "Test Game" {
 		t.Errorf("Title = %v, want %v", details.Game.Title, "Test Game")
 	}
-	if details.UserGame.Status == nil || *details.UserGame.Status != "backlog" {
-		t.Errorf("UserGame.Status = %v, want %v", derefOrNil(details.UserGame.Status), "backlog")
+	if details.Status != GameStatusBacklog {
+		t.Errorf("Status = %q, want %q", details.Status, GameStatusBacklog)
 	}
-	if details.UserGame.Rating != nil {
-		t.Errorf("UserGame.Rating = %v, want %v", derefOrNil(details.UserGame.Rating), nil)
+	if details.Rating != 0 {
+		t.Errorf("Rating = %d, want %d", details.Rating, 0)
 	}
 }
 
@@ -83,9 +83,8 @@ func TestUpdateGameDetailsClearRating(t *testing.T) {
 	}
 
 	// Verify the rating was set
-	userGame := getUserGame(t, store, 100)
-	if userGame.Rating == nil || *userGame.Rating != 5 {
-		t.Errorf("UserGame.Rating = %v, want %v", derefOrNil(userGame.Rating), 5)
+	if got := getUserGame(t, store, 100).Rating; got != 5 {
+		t.Errorf("Rating = %d, want %d", got, 5)
 	}
 
 	// Clear the rating by passing nil
@@ -95,9 +94,8 @@ func TestUpdateGameDetailsClearRating(t *testing.T) {
 	}
 
 	// Verify the rating was cleared
-	userGame = getUserGame(t, store, 100)
-	if userGame.Rating != nil {
-		t.Errorf("UserGame.Rating = %v, want %v", derefOrNil(userGame.Rating), nil)
+	if got := getUserGame(t, store, 100).Rating; got != 0 {
+		t.Errorf("Rating = %d, want %d", got, 0)
 	}
 }
 
@@ -115,15 +113,15 @@ func TestUpdateGameDetailsNotes(t *testing.T) {
 		t.Fatalf("UpdateGameDetails() failed: %v", err)
 	}
 
-	userGame := getUserGame(t, store, 100)
-	if userGame.Status == nil || *userGame.Status != "playing" {
-		t.Errorf("UserGame.Status = %v, want %v", derefOrNil(userGame.Status), "playing")
+	details := getUserGame(t, store, 100)
+	if details.Status != GameStatusPlaying {
+		t.Errorf("Status = %q, want %q", details.Status, GameStatusPlaying)
 	}
-	if userGame.Rating == nil || *userGame.Rating != 7 {
-		t.Errorf("UserGame.Rating = %v, want %v", derefOrNil(userGame.Rating), 7)
+	if details.Rating != 7 {
+		t.Errorf("Rating = %d, want %d", details.Rating, 7)
 	}
-	if userGame.Notes == nil || *userGame.Notes != notes {
-		t.Errorf("UserGame.Notes = %v, want %q", derefOrNil(userGame.Notes), notes)
+	if details.Notes != "Buy the GOTY edition" {
+		t.Errorf("Notes = %q, want %q", details.Notes, "Buy the GOTY edition")
 	}
 
 	// Updating without notes clears them
@@ -132,9 +130,8 @@ func TestUpdateGameDetailsNotes(t *testing.T) {
 		t.Fatalf("UpdateGameDetails() failed: %v", err)
 	}
 
-	userGame = getUserGame(t, store, 100)
-	if userGame.Notes != nil {
-		t.Errorf("UserGame.Notes = %v, want %v", derefOrNil(userGame.Notes), nil)
+	if got := getUserGame(t, store, 100).Notes; got != "" {
+		t.Errorf("Notes = %q, want %q", got, "")
 	}
 }
 
@@ -156,9 +153,8 @@ func TestUpdateGameDetailsWishlistedGame(t *testing.T) {
 	}
 
 	// Verify the wishlisted game was left without a status
-	userGame := getUserGame(t, store, 100)
-	if userGame.Status != nil {
-		t.Errorf("UserGame.Status = %v, want %v", derefOrNil(userGame.Status), nil)
+	if got := getUserGame(t, store, 100).Status; got != "" {
+		t.Errorf("Status = %q, want %q", got, "")
 	}
 }
 
@@ -207,13 +203,13 @@ func TestEditLibraryGames(t *testing.T) {
 		name       string
 		userID     int64
 		igdbID     int64
-		wantStatus any
+		wantStatus GameStatus
 	}{
-		{"selected game", 1, 100, "completed"},
-		{"second selected game", 1, 101, "completed"},
-		{"game not selected", 1, 102, "backlog"},
-		{"wishlisted game skipped", 1, 103, nil},
-		{"other user's game", anna.ID, 100, "backlog"},
+		{"selected game", 1, 100, GameStatusCompleted},
+		{"second selected game", 1, 101, GameStatusCompleted},
+		{"game not selected", 1, 102, GameStatusBacklog},
+		{"wishlisted game skipped", 1, 103, ""},
+		{"other user's game", anna.ID, 100, GameStatusBacklog},
 	}
 
 	for _, tt := range tests {
@@ -222,17 +218,17 @@ func TestEditLibraryGames(t *testing.T) {
 			if err != nil {
 				t.Fatalf("GetGame(%d, %d) failed: %v", tt.userID, tt.igdbID, err)
 			}
-			if details.UserGame == nil {
-				t.Fatalf("GetGame(%d, %d).UserGame = nil, want an entry", tt.userID, tt.igdbID)
+			if !details.InLibrary && !details.Wishlisted {
+				t.Fatalf("GetGame(%d, %d) is in neither place, want library or wishlist", tt.userID, tt.igdbID)
 			}
-			if got := derefOrNil(details.UserGame.Status); got != tt.wantStatus {
-				t.Errorf("UserGame.Status = %v, want %v", got, tt.wantStatus)
+			if details.Status != tt.wantStatus {
+				t.Errorf("Status = %q, want %q", details.Status, tt.wantStatus)
 			}
 		})
 	}
 
-	if userGame := getUserGame(t, store, 103); !userGame.Wishlisted {
-		t.Errorf("UserGame.Wishlisted = %v, want %v", userGame.Wishlisted, true)
+	if !getUserGame(t, store, 103).Wishlisted {
+		t.Error("Wishlisted = false, want true")
 	}
 }
 
@@ -260,9 +256,8 @@ func TestEditLibraryGamesNoChange(t *testing.T) {
 				t.Errorf("EditLibraryGames() error = %v, want %v", err, tt.wantErr)
 			}
 
-			userGame := getUserGame(t, store, 100)
-			if got := derefOrNil(userGame.Status); got != "backlog" {
-				t.Errorf("UserGame.Status = %v, want %v", got, "backlog")
+			if got := getUserGame(t, store, 100).Status; got != "backlog" {
+				t.Errorf("Status = %v, want %v", got, "backlog")
 			}
 		})
 	}
@@ -323,8 +318,8 @@ func TestEditLibraryGamesGameList(t *testing.T) {
 		}
 	}
 
-	if got := derefOrNil(getUserGame(t, store, 100).Status); got != "backlog" {
-		t.Errorf("UserGame.Status = %v, want %v", got, "backlog")
+	if got := getUserGame(t, store, 100).Status; got != "backlog" {
+		t.Errorf("Status = %v, want %v", got, "backlog")
 	}
 }
 
@@ -341,8 +336,8 @@ func TestEditLibraryGamesStatusAndGameList(t *testing.T) {
 		t.Fatalf("EditLibraryGames() failed: %v", err)
 	}
 
-	if got := derefOrNil(getUserGame(t, store, 100).Status); got != "completed" {
-		t.Errorf("UserGame.Status = %v, want %v", got, "completed")
+	if got := getUserGame(t, store, 100).Status; got != "completed" {
+		t.Errorf("Status = %v, want %v", got, "completed")
 	}
 	entries, err := store.ListGameListEntries(ctx, 1, list.ID)
 	if err != nil {
@@ -383,8 +378,8 @@ func TestEditLibraryGamesGameListNotFound(t *testing.T) {
 				t.Errorf("EditLibraryGames() error = %v, want %v", err, tt.wantErr)
 			}
 
-			if got := derefOrNil(getUserGame(t, store, 100).Status); got != "backlog" {
-				t.Errorf("UserGame.Status = %v, want %v", got, "backlog")
+			if got := getUserGame(t, store, 100).Status; got != "backlog" {
+				t.Errorf("Status = %v, want %v", got, "backlog")
 			}
 			entries, err := store.ListGameListEntries(ctx, anna.ID, 1)
 			if err != nil {
@@ -408,8 +403,8 @@ func TestRemoveFromLibrary(t *testing.T) {
 	}
 
 	for _, igdbID := range []int64{100, 201, 202} {
-		if details := getGame(t, store, igdbID); details.UserGame != nil {
-			t.Errorf("GetGame(%d) UserGame = %+v, want nil", igdbID, *details.UserGame)
+		if details := getGame(t, store, igdbID); details.InLibrary || details.Wishlisted {
+			t.Errorf("GetGame(%d) = %v, %v, want not in library or wishlist", igdbID, details.InLibrary, details.Wishlisted)
 		}
 	}
 
@@ -437,11 +432,11 @@ func TestRemoveFromLibraryReAdd(t *testing.T) {
 	}
 
 	details := getGame(t, store, 100)
-	if details.UserGame == nil {
-		t.Fatal("UserGame = nil, want an entry")
+	if !details.InLibrary {
+		t.Fatal("InLibrary = false, want true")
 	}
-	if details.UserGame.Status == nil || *details.UserGame.Status != string(GameStatusBacklog) {
-		t.Errorf("UserGame.Status = %v, want %q", derefOrNil(details.UserGame.Status), GameStatusBacklog)
+	if details.Status != GameStatusBacklog {
+		t.Errorf("Status = %q, want %q", details.Status, GameStatusBacklog)
 	}
 	if len(details.Playthroughs) != 0 {
 		t.Errorf("len(Playthroughs) = %d, want 0", len(details.Playthroughs))
@@ -462,8 +457,8 @@ func TestRemoveFromLibraryDLC(t *testing.T) {
 		t.Fatalf("RemoveFromLibrary() failed: %v", err)
 	}
 
-	if details := getGame(t, store, 201); details.UserGame != nil {
-		t.Errorf("GetGame(201) UserGame = %+v, want nil", *details.UserGame)
+	if details := getGame(t, store, 201); details.InLibrary || details.Wishlisted {
+		t.Errorf("GetGame(201) InLibrary = %v, Wishlisted = %v, want both false", details.InLibrary, details.Wishlisted)
 	}
 	assertCopyDLCs(t, getGame(t, store, 100).CopyDLCs[6], map[int64]bool{201: true, 202: false})
 }
@@ -519,8 +514,8 @@ func TestRemoveFromLibraryNoEntry(t *testing.T) {
 	}
 
 	details := getGame(t, store, 100)
-	if details.UserGame == nil {
-		t.Fatal("UserGame = nil, want an entry")
+	if !details.InLibrary {
+		t.Fatal("InLibrary = false, want true")
 	}
 	assertPlatformIDs(t, details.OwnedPlatforms, 11)
 }
@@ -793,12 +788,12 @@ func TestAddToLibraryNotOwned(t *testing.T) {
 	}
 
 	details := getGame(t, store, 100)
-	if details.UserGame == nil {
-		t.Fatal("UserGame = nil, want an entry")
+	if !details.InLibrary {
+		t.Fatal("InLibrary = false, want true")
 	}
 	assertPlatformIDs(t, details.OwnedPlatforms)
-	if s := details.UserGame.Status; s == nil || *s != string(GameStatusBacklog) {
-		t.Errorf("Status = %v, want %q", derefOrNil(s), GameStatusBacklog)
+	if details.Status != GameStatusBacklog {
+		t.Errorf("Status = %q, want %q", details.Status, GameStatusBacklog)
 	}
 
 	games, err := store.ListLibrary(ctx, 1)
@@ -827,12 +822,12 @@ func TestAddToLibraryNotOwnedThenOwned(t *testing.T) {
 	}
 
 	details := getGame(t, store, 100)
-	if details.UserGame == nil {
-		t.Fatal("UserGame = nil, want an entry")
+	if !details.InLibrary {
+		t.Fatal("InLibrary = false, want true")
 	}
 	assertPlatformIDs(t, details.OwnedPlatforms, 6)
-	if s := details.UserGame.Status; s == nil || *s != string(GameStatusCompleted) {
-		t.Errorf("Status = %v, want %q", derefOrNil(s), GameStatusCompleted)
+	if details.Status != GameStatusCompleted {
+		t.Errorf("Status = %q, want %q", details.Status, GameStatusCompleted)
 	}
 }
 
@@ -849,12 +844,12 @@ func TestAddToLibraryNotOwnedClearsWishlist(t *testing.T) {
 		t.Fatalf("AddToLibrary() failed: %v", err)
 	}
 
-	userGame := getUserGame(t, store, 100)
-	if userGame.Wishlisted {
+	details := getUserGame(t, store, 100)
+	if details.Wishlisted {
 		t.Errorf("Wishlisted = true, want false")
 	}
-	if s := userGame.Status; s == nil || *s != string(GameStatusBacklog) {
-		t.Errorf("Status = %v, want %q", derefOrNil(s), GameStatusBacklog)
+	if details.Status != GameStatusBacklog {
+		t.Errorf("Status = %q, want %q", details.Status, GameStatusBacklog)
 	}
 }
 
@@ -955,12 +950,12 @@ func TestAddToLibraryPreservesStatus(t *testing.T) {
 	}
 
 	details := getGame(t, store, 100)
-	if details.UserGame == nil {
-		t.Fatal("UserGame = nil, want an entry")
+	if !details.InLibrary {
+		t.Fatal("InLibrary = false, want true")
 	}
 	assertPlatformIDs(t, details.OwnedPlatforms, 6, 11)
-	if s := details.UserGame.Status; s == nil || *s != "completed" {
-		t.Errorf("Status = %v, want %q", derefOrNil(s), "completed")
+	if details.Status != GameStatusCompleted {
+		t.Errorf("Status = %q, want %q", details.Status, GameStatusCompleted)
 	}
 }
 

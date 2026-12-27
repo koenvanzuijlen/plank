@@ -397,15 +397,12 @@ func TestHandleAddWishlistedGameToLibrary(t *testing.T) {
 	}
 	assertLocation(t, w, "/games/1942")
 
-	userGame := getTestGame(t, server).UserGame
-	if userGame.Wishlisted {
+	details := getTestGame(t, server)
+	if details.Wishlisted {
 		t.Error("Wishlisted = true, want false")
 	}
-	if userGame.Status == nil {
-		t.Fatal("Status = nil, want backlog")
-	}
-	if *userGame.Status != "backlog" {
-		t.Errorf("Status = %q, want %q", *userGame.Status, "backlog")
+	if details.Status != "backlog" {
+		t.Errorf("Status = %q, want %q", details.Status, "backlog")
 	}
 }
 
@@ -586,11 +583,11 @@ func TestHandleUpdateGame(t *testing.T) {
 	}
 	assertLocation(t, w, "/games/1942")
 	details := getTestGame(t, server)
-	if details.UserGame.Status == nil || *details.UserGame.Status != "completed" {
-		t.Errorf("status = %v, want %q", derefOrNil(details.UserGame.Status), "completed")
+	if details.Status != "completed" {
+		t.Errorf("status = %q, want %q", details.Status, "completed")
 	}
-	if details.UserGame.Rating == nil || *details.UserGame.Rating != 9 {
-		t.Errorf("rating = %v, want %v", derefOrNil(details.UserGame.Rating), 9)
+	if details.Rating != 9 {
+		t.Errorf("rating = %d, want %d", details.Rating, 9)
 	}
 }
 
@@ -605,11 +602,11 @@ func TestHandleUpdateGameNoRating(t *testing.T) {
 	}
 	assertLocation(t, w, "/games/1942")
 	details := getTestGame(t, server)
-	if details.UserGame.Status == nil || *details.UserGame.Status != "completed" {
-		t.Errorf("status = %v, want %q", derefOrNil(details.UserGame.Status), "completed")
+	if details.Status != "completed" {
+		t.Errorf("status = %q, want %q", details.Status, "completed")
 	}
-	if details.UserGame.Rating != nil {
-		t.Errorf("rating = %v, want %v", derefOrNil(details.UserGame.Rating), nil)
+	if details.Rating != 0 {
+		t.Errorf("rating = %d, want %d", details.Rating, 0)
 	}
 }
 
@@ -618,10 +615,10 @@ func TestHandleUpdateGameNotes(t *testing.T) {
 	tests := []struct {
 		name  string
 		notes string
-		want  *string
+		want  string
 	}{
-		{"trimmed", "  Buy the GOTY edition  ", new("Buy the GOTY edition")},
-		{"whitespace only", "   ", nil},
+		{"trimmed", "  Buy the GOTY edition  ", "Buy the GOTY edition"},
+		{"whitespace only", "   ", ""},
 	}
 
 	for _, tt := range tests {
@@ -634,10 +631,8 @@ func TestHandleUpdateGameNotes(t *testing.T) {
 			if w.Code != http.StatusSeeOther {
 				t.Fatalf("update game status = %d, want %d", w.Code, http.StatusSeeOther)
 			}
-			details := getTestGame(t, server)
-			got := details.UserGame.Notes
-			if (got == nil) != (tt.want == nil) || (got != nil && *got != *tt.want) {
-				t.Errorf("notes = %v, want %v", derefOrNil(got), derefOrNil(tt.want))
+			if got := getTestGame(t, server).Notes; got != tt.want {
+				t.Errorf("notes = %q, want %q", got, tt.want)
 			}
 		})
 	}
