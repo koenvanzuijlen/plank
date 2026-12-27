@@ -14,9 +14,9 @@ import (
 // game. CompletionsChart is the chart of completed playthroughs per year; it has no bars when the user has no
 // completion up to Year. TopRated holds the highest rated games of the year, best first. Timeline is the chart of the
 // playthroughs of the year; TimelineOutcomes are the outcomes in its legend. FinishTimes holds the time to finish of
-// the year when HasFinishTimes is true. MonthsChart shows the completions per month when HasCompletions is true;
-// OutcomesChart shows the outcomes when HasPlaythroughs is true. PlatformsChart and GenresChart show the playthroughs
-// per platform and per genre when HasPlaythroughs is true.
+// the year; it is nil when no completed playthrough of the year has a start date. MonthsChart shows the completions per
+// month when HasCompletions is true; OutcomesChart shows the outcomes when HasPlaythroughs is true. PlatformsChart and
+// GenresChart show the playthroughs per platform and per genre when HasPlaythroughs is true.
 type yearReviewPage struct {
 	Year             int
 	PreviousURL      string
@@ -27,8 +27,7 @@ type yearReviewPage struct {
 	TopRated         []topRatedGame
 	Timeline         timelineLayout
 	TimelineOutcomes []database.PlaythroughOutcome
-	FinishTimes      finishTimes
-	HasFinishTimes   bool
+	FinishTimes      *finishTimes
 	MonthsChart      columnChartLayout
 	HasCompletions   bool
 	OutcomesChart    barChartLayout
@@ -88,10 +87,7 @@ func (server *Server) handleYearReview(w http.ResponseWriter, r *http.Request) {
 	}
 
 	years := completionsPerYear(dates, year)
-	var completedChange *statChange
-	if len(years) >= 2 {
-		completedChange = new(completionChange(years[len(years)-1].Count, years[len(years)-2].Count, years[len(years)-2].Year))
-	}
+	completedChange := completionChange(years, len(years)-1)
 
 	now := server.userNow(r)
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
@@ -101,8 +97,7 @@ func (server *Server) handleYearReview(w http.ResponseWriter, r *http.Request) {
 		todayLine = &today
 	}
 
-	finish, hasFinish := yearFinishTimes(playthroughs, year)
-	completed := countCompleted(playthroughs, year)
+	completed := completedIn(playthroughs, year)
 
 	platforms, unknownPlatforms := platformCounts(playthroughs)
 	genres, noGenre := genreCounts(playthroughs, genresByGame)
@@ -110,17 +105,16 @@ func (server *Server) handleYearReview(w http.ResponseWriter, r *http.Request) {
 	page := yearReviewPage{
 		Year:             year,
 		Empty:            len(playthroughs) == 0 && added == 0,
-		Numbers:          yearReviewNumbers(completed, len(playthroughs), added, completedChange),
+		Numbers:          yearReviewNumbers(len(completed), len(playthroughs), added, completedChange),
 		CompletionsChart: newColumnChart("Playthroughs completed per year", completionChartItems(years, year)),
 		TopRated:         topRatedGames(playthroughs, year),
 		Timeline:         newTimelineChart("Timeline of playthroughs in "+strconv.Itoa(year), year, items, todayLine),
 		TimelineOutcomes: timelineOutcomes(items),
-		FinishTimes:      finish,
-		HasFinishTimes:   hasFinish,
+		FinishTimes:      yearFinishTimes(completed),
 		MonthsChart: newColumnChart("Completions per month in "+strconv.Itoa(year),
-			monthChartItems(monthCounts(playthroughs, year), year),
+			monthChartItems(monthCounts(completed), year),
 		),
-		HasCompletions: completed > 0,
+		HasCompletions: len(completed) > 0,
 		OutcomesChart: newBarChart("Outcomes in "+strconv.Itoa(year),
 			outcomeChartItems(outcomeCounts(playthroughs, year)),
 		),

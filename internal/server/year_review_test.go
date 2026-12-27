@@ -38,31 +38,33 @@ func TestParseYear(t *testing.T) {
 	}
 }
 
-// TestCountCompleted checks that countCompleted counts only the completed playthroughs with a finish date in the year.
-func TestCountCompleted(t *testing.T) {
+// TestCompletedIn checks that completedIn returns only the completed playthroughs with a finish date in the year, in the
+// order of the rows.
+func TestCompletedIn(t *testing.T) {
 	t.Parallel()
 	finished := func(y int, m time.Month, d int) *time.Time {
 		return new(time.Date(y, m, d, 0, 0, 0, 0, time.UTC))
 	}
-	tests := []struct {
-		outcome    string
-		finishedAt *time.Time
-	}{
-		{"completed", finished(2026, 3, 1)},
-		{"completed", finished(2026, 12, 31)},
-		{"completed", finished(2025, 12, 31)},
-		{"completed", nil},
-		{"retired", finished(2026, 5, 1)},
-		{"playing", nil},
+	playthroughs := []dbgen.Playthrough{
+		{ID: 1, Outcome: "completed", FinishedAt: finished(2026, 3, 1)},
+		{ID: 2, Outcome: "completed", FinishedAt: finished(2026, 12, 31)},
+		{ID: 3, Outcome: "completed", FinishedAt: finished(2025, 12, 31)},
+		{ID: 4, Outcome: "completed", FinishedAt: nil},
+		{ID: 5, Outcome: "retired", FinishedAt: finished(2026, 5, 1)},
+		{ID: 6, Outcome: "playing", FinishedAt: nil},
+		{ID: 7, Outcome: "completed", FinishedAt: finished(2027, 1, 5)},
 	}
-	rows := make([]database.YearPlaythrough, 0, len(tests))
-	for _, tt := range tests {
-		rows = append(rows, database.YearPlaythrough{
-			Playthrough: dbgen.Playthrough{Outcome: tt.outcome, FinishedAt: tt.finishedAt},
-		})
+	rows := make([]database.YearPlaythrough, 0, len(playthroughs))
+	for _, p := range playthroughs {
+		rows = append(rows, database.YearPlaythrough{Playthrough: p})
 	}
-	if got := countCompleted(rows, 2026); got != 2 {
-		t.Errorf("countCompleted() = %d, want %d", got, 2)
+
+	var got []int64
+	for _, row := range completedIn(rows, 2026) {
+		got = append(got, row.Playthrough.ID)
+	}
+	if want := []int64{1, 2}; !slices.Equal(got, want) {
+		t.Errorf("completedIn() IDs = %v, want %v", got, want)
 	}
 }
 
@@ -114,25 +116,29 @@ func TestCompletionsPerYear(t *testing.T) {
 	}
 }
 
-// TestCompletionChange checks the change of an increase, a decrease and no change.
+// TestCompletionChange checks the change of an increase, a decrease and no change, and that the first year and an empty
+// list have no change.
 func TestCompletionChange(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		count         int
-		previousCount int
-		previousYear  int
-		want          statChange
+		name  string
+		years []yearCount
+		index int
+		want  *statChange
 	}{
-		{14, 9, 2024, statChange{Diff: 5, Previous: "2024"}},
-		{6, 9, 2024, statChange{Diff: -3, Previous: "2024"}},
-		{4, 4, 2024, statChange{Diff: 0, Previous: "2024"}},
+		{"increase", []yearCount{{2025, 3}, {2026, 5}}, 1, &statChange{Diff: 2, Previous: "2025"}},
+		{"decrease", []yearCount{{2024, 9}, {2025, 6}}, 1, &statChange{Diff: -3, Previous: "2024"}},
+		{"no change", []yearCount{{2024, 4}, {2025, 4}}, 1, &statChange{Diff: 0, Previous: "2024"}},
+		{"first year", []yearCount{{2025, 3}, {2026, 5}}, 0, nil},
+		{"empty list", nil, -1, nil},
 	}
 	for _, tt := range tests {
-		got := completionChange(tt.count, tt.previousCount, tt.previousYear)
-		if got != tt.want {
-			t.Errorf("completionChange(%d, %d, %d) = %+v, want %+v",
-				tt.count, tt.previousCount, tt.previousYear, got, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			got := completionChange(tt.years, tt.index)
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("completionChange(%v, %d) = %+v, want %+v", tt.years, tt.index, got, tt.want)
+			}
+		})
 	}
 }
 
@@ -279,8 +285,8 @@ func TestTopRatedGamesLastFinishedAt(t *testing.T) {
 	}
 }
 
-// TestYearFinishTimes checks which playthroughs count for the time to finish, the rounding of the average, the ties
-// for the longest and the shortest, and a year without completions.
+// TestYearFinishTimes checks that a playthrough without a start date is left out, the rounding of the average, the ties
+// for the longest and the shortest, and the nil result when no playthrough has a start date.
 func TestYearFinishTimes(t *testing.T) {
 	t.Parallel()
 	type side struct {
@@ -290,72 +296,66 @@ func TestYearFinishTimes(t *testing.T) {
 	witcher := timelineTestRow(t, "Witcher", nil, "completed", "2026-01-01", "2026-04-21", "")
 	celeste := timelineTestRow(t, "Celeste", nil, "completed", "2026-03-05", "2026-03-05", "")
 	hades := timelineTestRow(t, "Hades", nil, "completed", "2025-12-20", "2026-01-10", "")
-	balatro := timelineTestRow(t, "Balatro", nil, "retired", "2026-02-01", "2026-03-01", "")
 	ori := timelineTestRow(t, "Ori", nil, "completed", "", "2026-06-01", "")
-	late := timelineTestRow(t, "Late", nil, "completed", "2026-12-20", "2027-01-05", "")
 
 	tests := []struct {
 		name         string
-		rows         []database.YearPlaythrough
-		wantOK       bool
+		completed    []database.YearPlaythrough
+		wantNil      bool
 		wantAverage  int
 		wantLongest  side
 		wantShortest side
 	}{
 		{
 			name:         "mixed",
-			rows:         []database.YearPlaythrough{witcher, celeste, hades, balatro, ori, late},
-			wantOK:       true,
+			completed:    []database.YearPlaythrough{witcher, celeste, hades, ori},
 			wantAverage:  45,
 			wantLongest:  side{"Witcher", 111},
 			wantShortest: side{"Celeste", 1},
 		},
 		{
 			name: "tie on days",
-			rows: []database.YearPlaythrough{
+			completed: []database.YearPlaythrough{
 				timelineTestRow(t, "Astro", nil, "completed", "2026-02-01", "2026-02-10", ""),
 				timelineTestRow(t, "Zelda", nil, "completed", "2026-01-01", "2026-01-10", ""),
 			},
-			wantOK:       true,
 			wantAverage:  10,
 			wantLongest:  side{"Zelda", 10},
 			wantShortest: side{"Zelda", 10},
 		},
 		{
 			name: "tie on days and finish",
-			rows: []database.YearPlaythrough{
+			completed: []database.YearPlaythrough{
 				timelineTestRow(t, "Zelda", nil, "completed", "2026-03-01", "2026-03-04", ""),
 				timelineTestRow(t, "Astro", nil, "completed", "2026-03-01", "2026-03-04", ""),
 			},
-			wantOK:       true,
 			wantAverage:  4,
 			wantLongest:  side{"Astro", 4},
 			wantShortest: side{"Astro", 4},
 		},
 		{
 			name: "average rounds half up",
-			rows: []database.YearPlaythrough{
+			completed: []database.YearPlaythrough{
 				timelineTestRow(t, "Two", nil, "completed", "2026-01-01", "2026-01-02", ""),
 				timelineTestRow(t, "Three", nil, "completed", "2026-02-01", "2026-02-03", ""),
 			},
-			wantOK:       true,
 			wantAverage:  3,
 			wantLongest:  side{"Three", 3},
 			wantShortest: side{"Two", 2},
 		},
 		{
-			name:   "none",
-			rows:   []database.YearPlaythrough{balatro},
-			wantOK: false,
+			name:      "no start date",
+			completed: []database.YearPlaythrough{ori},
+			wantNil:   true,
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, ok := yearFinishTimes(tt.rows, 2026)
-			if ok != tt.wantOK {
-				t.Fatalf("yearFinishTimes() ok = %v, want %v", ok, tt.wantOK)
+			got := yearFinishTimes(tt.completed)
+			if (got == nil) != tt.wantNil {
+				t.Fatalf("yearFinishTimes() = %v, want nil: %v", got, tt.wantNil)
 			}
-			if !ok {
+			if got == nil {
 				return
 			}
 			if got.AverageDays != tt.wantAverage {
@@ -506,20 +506,16 @@ func TestTimelineOutcomes(t *testing.T) {
 	}
 }
 
-// TestMonthCounts checks that monthCounts counts only the completed playthroughs with a finish date in the year, at the
-// month of the finish date.
+// TestMonthCounts checks that monthCounts counts each playthrough at the month of its finish date.
 func TestMonthCounts(t *testing.T) {
 	t.Parallel()
-	rows := []database.YearPlaythrough{
+	completed := []database.YearPlaythrough{
 		timelineTestRow(t, "A", nil, "completed", "", "2026-03-05", ""),
 		timelineTestRow(t, "B", nil, "completed", "", "2026-03-20", ""),
 		timelineTestRow(t, "C", nil, "completed", "", "2026-12-31", ""),
-		timelineTestRow(t, "D", nil, "completed", "", "2025-12-31", ""),
-		timelineTestRow(t, "E", nil, "retired", "", "2026-03-01", ""),
-		timelineTestRow(t, "F", nil, "playing", "2026-03-01", "", ""),
 	}
 	want := [12]int{0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 1}
-	if got := monthCounts(rows, 2026); got != want {
+	if got := monthCounts(completed); got != want {
 		t.Errorf("monthCounts() = %v, want %v", got, want)
 	}
 }

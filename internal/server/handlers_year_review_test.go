@@ -46,18 +46,23 @@ func TestHandleYearReviewStatus(t *testing.T) {
 	}
 }
 
-// TestHandleYearReviewNumbers checks the stat tiles after one game is added and one playthrough is completed, and the
-// message of a year without data.
+// TestHandleYearReviewNumbers checks the stat tiles after one game is added and one playthrough is completed, that a
+// playthrough in progress does not count as completed, and the message of a year without data.
 func TestHandleYearReviewNumbers(t *testing.T) {
 	t.Parallel()
 	server := newYearReviewTestServer(t)
 	playthroughID := startTestPlaythrough(t, server, "", "")
+
+	w := getPage(t, server, "/stats/2026")
+	assertBodyContains(t, w,
+		`<span class="stat__value">0</span> <span class="stat__label text-muted">Playthroughs completed</span>`)
+
 	path := fmt.Sprintf("/games/1942/playthroughs/%d/outcome", playthroughID)
 	if w := postForm(t, server, path, "outcome=completed"); w.Code != http.StatusSeeOther {
 		t.Fatalf("POST %s status = %d, want %d", path, w.Code, http.StatusSeeOther)
 	}
 
-	w := getPage(t, server, "/stats/2026")
+	w = getPage(t, server, "/stats/2026")
 	for _, label := range []string{
 		"Playthrough completed",
 		"Total playthrough",

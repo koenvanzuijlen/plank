@@ -576,8 +576,8 @@ func yearReviewFinishTimesAndOutcomes(page yearReviewPage) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if page.HasFinishTimes {
-			templ_7745c5c3_Err = yearReviewFinishTimes(page.FinishTimes).Render(ctx, templ_7745c5c3_Buffer)
+		if page.FinishTimes != nil {
+			templ_7745c5c3_Err = yearReviewFinishTimes(*page.FinishTimes).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

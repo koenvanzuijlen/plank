@@ -40,18 +40,18 @@ func parseYear(value string) (int, bool) {
 	return year, true
 }
 
-// countCompleted returns the number of playthroughs that were completed in year: the outcome is completed and the
-// finish date is in year.
-func countCompleted(playthroughs []database.YearPlaythrough, year int) int {
-	count := 0
-	for _, p := range playthroughs {
-		if p.Playthrough.Outcome == string(database.PlaythroughOutcomeCompleted) &&
-			p.Playthrough.FinishedAt != nil &&
-			p.Playthrough.FinishedAt.Year() == year {
-			count++
+// completedIn returns the playthroughs of rows that were completed in year, in the same order: the outcome is completed
+// and the finish date is in year.
+func completedIn(rows []database.YearPlaythrough, year int) []database.YearPlaythrough {
+	var completed []database.YearPlaythrough
+	for _, row := range rows {
+		if row.Playthrough.Outcome == string(database.PlaythroughOutcomeCompleted) &&
+			row.Playthrough.FinishedAt != nil &&
+			row.Playthrough.FinishedAt.Year() == year {
+			completed = append(completed, row)
 		}
 	}
-	return count
+	return completed
 }
 
 // completionChartYears is the largest number of years in the chart of completions per year.
@@ -92,9 +92,16 @@ func completionsPerYear(dates []time.Time, year int) []yearCount {
 	return result
 }
 
-// completionChange returns the change in completed playthroughs from previousYear.
-func completionChange(count, previousCount, previousYear int) statChange {
-	return statChange{Diff: count - previousCount, Previous: strconv.Itoa(previousYear)}
+// completionChange returns the change in completed playthroughs of years[i] from the year before it, or nil for the
+// first year and for an empty list.
+func completionChange(years []yearCount, i int) *statChange {
+	if i < 1 {
+		return nil
+	}
+	return &statChange{
+		Diff:     years[i].Count - years[i-1].Count,
+		Previous: strconv.Itoa(years[i-1].Year),
+	}
 }
 
 // completionChartItems returns the chart items of the completions per year. The bar of year is highlighted. Each
@@ -112,9 +119,7 @@ func completionChartItems(years []yearCount, year int) []columnChartItem {
 			Value:     yc.Count,
 			Highlight: yc.Year == year,
 			Tooltip:   tooltip,
-		}
-		if i > 0 {
-			item.Change = new(completionChange(yc.Count, years[i-1].Count, years[i-1].Year))
+			Change:    completionChange(years, i),
 		}
 
 		items = append(items, item)
@@ -122,15 +127,12 @@ func completionChartItems(years []yearCount, year int) []columnChartItem {
 	return items
 }
 
-// monthCounts returns the number of playthroughs completed in each month of year, January first.
-func monthCounts(rows []database.YearPlaythrough, year int) [12]int {
+// monthCounts returns the number of playthroughs per month of their finish date, January first. completed comes from
+// completedIn, so every row has a finish date.
+func monthCounts(completed []database.YearPlaythrough) [12]int {
 	var counts [12]int
-	for _, row := range rows {
-		if row.Playthrough.Outcome == string(database.PlaythroughOutcomeCompleted) &&
-			row.Playthrough.FinishedAt != nil &&
-			row.Playthrough.FinishedAt.Year() == year {
-			counts[row.Playthrough.FinishedAt.Month()-1]++
-		}
+	for _, row := range completed {
+		counts[row.Playthrough.FinishedAt.Month()-1]++
 	}
 	return counts
 }
@@ -288,31 +290,29 @@ type finishTimes struct {
 	Longest, Shortest finishTime
 }
 
-// yearFinishTimes returns the time to finish of the playthroughs completed in year that have a start date. ok is false
-// when there are none. Among playthroughs with the same number of days, the one that finished first is the longest or
-// the shortest, then the one with the first label.
-func yearFinishTimes(rows []database.YearPlaythrough, year int) (finishTimes, bool) {
+// yearFinishTimes returns the time to finish of the playthroughs of completed that have a start date. Returns nil when
+// there are none. completed comes from completedIn, so every row has a finish date. Among playthroughs with the same
+// number of days, the one that finished first is the longest or the shortest, then the one with the first label.
+func yearFinishTimes(completed []database.YearPlaythrough) *finishTimes {
 	var times []finishTime
 	sumDays := 0
-	for _, row := range rows {
-		if row.Playthrough.Outcome == string(database.PlaythroughOutcomeCompleted) &&
-			row.Playthrough.StartedAt != nil &&
-			row.Playthrough.FinishedAt != nil &&
-			row.Playthrough.FinishedAt.Year() == year {
-
-			days := daysInclusive(*row.Playthrough.StartedAt, *row.Playthrough.FinishedAt)
-			sumDays += days
-			times = append(times, finishTime{
-				Days:       days,
-				Label:      playthroughLabel(row.Game.Title, row.Playthrough.Name),
-				IgdbID:     row.Game.IgdbID,
-				FinishedAt: *row.Playthrough.FinishedAt,
-			})
+	for _, row := range completed {
+		if row.Playthrough.StartedAt == nil {
+			continue
 		}
+
+		days := daysInclusive(*row.Playthrough.StartedAt, *row.Playthrough.FinishedAt)
+		sumDays += days
+		times = append(times, finishTime{
+			Days:       days,
+			Label:      playthroughLabel(row.Game.Title, row.Playthrough.Name),
+			IgdbID:     row.Game.IgdbID,
+			FinishedAt: *row.Playthrough.FinishedAt,
+		})
 	}
 
 	if len(times) == 0 {
-		return finishTimes{}, false
+		return nil
 	}
 
 	averageDays := int(math.Round(float64(sumDays) / float64(len(times))))
@@ -332,11 +332,11 @@ func yearFinishTimes(rows []database.YearPlaythrough, year int) (finishTimes, bo
 		)
 	})
 
-	return finishTimes{
+	return &finishTimes{
 		AverageDays: averageDays,
 		Longest:     longest,
 		Shortest:    shortest,
-	}, true
+	}
 }
 
 // timelineItems returns one timeline item per playthrough with a date, earliest start first, then by label, then in the

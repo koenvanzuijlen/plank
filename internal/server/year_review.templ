@@ -131,8 +131,8 @@ templ yearReviewFinishTimes(times finishTimes) {
 // without a time to finish has no section "Time to finish in days".
 templ yearReviewFinishTimesAndOutcomes(page yearReviewPage) {
 	<div class="column-pair">
-		if page.HasFinishTimes {
-			@yearReviewFinishTimes(page.FinishTimes)
+		if page.FinishTimes != nil {
+			@yearReviewFinishTimes(*page.FinishTimes)
 		}
 		<section class="card chart-card page-section">
 			<h2>Outcomes</h2>
