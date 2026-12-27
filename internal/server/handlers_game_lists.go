@@ -41,18 +41,14 @@ func gameListDetailsFromForm(r *http.Request) (details database.GameListDetails,
 	return details, ""
 }
 
-// gameListPage is the data for gameListView: the list, its sorted games, the current and available sorts, and the
-// order with the link that reverses it. ReturnURL is the URL of the page with its sort, which the remove forms
-// send as next. Selecting is select mode, with the link that switches it and the URL of the form that removes the
-// selected games. Name and Description are the values of the edit form, and EditError is the message of a failed
-// edit.
+// gameListPage is the data for gameListView: the list, its sorted games and the sort form. ReturnURL is the URL of
+// the page with its sort, which the remove forms send as next. Selecting is select mode, with the link that switches it
+// and the URL of the form that removes the selected games. Name and Description are the values of the edit form, and
+// EditError is the message of a failed edit.
 type gameListPage struct {
 	List            dbgen.GameList
 	Games           []database.GameListEntry
-	Sort            string
-	SortOptions     []sortOption
-	Order           sortOrder
-	OrderToggleURL  string
+	SortForm        sortFormData
 	ReturnURL       string
 	Selecting       bool
 	SelectToggleURL string
@@ -63,8 +59,8 @@ type gameListPage struct {
 }
 
 // renderGameList renders the page of the list in query with status. It fills the list, the games sorted by query,
-// the sort fields, ReturnURL and the select mode fields. Without an edit error, it fills Name and Description with the values of the list.
-// It answers 404 if the signed-in user has no list with the ID of query.
+// the sort form, ReturnURL and the select mode fields. Without an edit error, it fills Name and Description with the
+// values of the list. It answers 404 if the signed-in user has no list with the ID of query.
 func (server *Server) renderGameList(w http.ResponseWriter, r *http.Request, status int, query gameListQuery, page gameListPage) {
 	ctx := r.Context()
 	userID := currentUser(r).ID
@@ -83,10 +79,7 @@ func (server *Server) renderGameList(w http.ResponseWriter, r *http.Request, sta
 
 	page.List = list
 	page.Games = gameListSorts.Sort(entries, query.Sort)
-	page.Sort = query.Sort.Field
-	page.Order = query.Sort.Order
-	page.SortOptions = gameListSorts.Options()
-	page.OrderToggleURL = query.OrderToggleURL()
+	page.SortForm = gameListSorts.Form(gameListURL(list.ID), query.Sort, query.OrderToggleURL())
 	page.ReturnURL = query.URL()
 	page.Selecting = query.Selecting
 	page.SelectToggleURL = query.SelectToggleURL()

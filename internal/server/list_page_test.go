@@ -276,3 +276,44 @@ func TestGameListSortDates(t *testing.T) {
 		}
 	}
 }
+
+// TestSortForm checks that the sort form of each page opens the same page, contains the fields of the page, and shows
+// the current order.
+func TestSortForm(t *testing.T) {
+	t.Parallel()
+	server := newTestServer(t)
+	createTestGameList(t, server, "RPGs")
+
+	tests := []struct {
+		path      string
+		wantForm  string
+		wantOrder string
+	}{
+		{
+			path: "/library?select=true",
+			wantForm: `<form class="sort-form" method="get" action="/library">` +
+				`<input type="hidden" name="select" value="true">`,
+			wantOrder: `<span class="visually-hidden">Ascending</span>`,
+		},
+		{
+			path: "/wishlist",
+			wantForm: `<form class="sort-form" method="get" action="/wishlist">` +
+				`<label class="field field--inline">Genre`,
+			wantOrder: `<span class="visually-hidden">Ascending</span>`,
+		},
+		{
+			path: "/lists/1?select=true",
+			wantForm: `<form class="sort-form" method="get" action="/lists/1">` +
+				`<input type="hidden" name="select" value="true">`,
+			wantOrder: `<span class="visually-hidden">Descending</span>`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.path, func(t *testing.T) {
+			w := getPage(t, server, tt.path)
+			assertBodyContains(t, w, tt.wantForm)
+			assertBodyContains(t, w, tt.wantOrder)
+		})
+	}
+}

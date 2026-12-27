@@ -37,6 +37,16 @@ type sortOption struct {
 	Label string
 }
 
+// sortFormData is the data of sortForm: the path of the page, the options with the selected value, and the order with
+// the link that reverses it.
+type sortFormData struct {
+	Action         string
+	Options        []sortOption
+	Selected       string
+	Order          sortOrder
+	OrderToggleURL string
+}
+
 // Default returns the default sort with its default order.
 func (s listSort[T]) Default() sortSelection {
 	return sortSelection{
@@ -75,8 +85,8 @@ func (s listSort[T]) Parse(values url.Values) (selection sortSelection, ok bool)
 	}, true
 }
 
-// Options returns the options of the sort select.
-func (s listSort[T]) Options() []sortOption {
+// Form returns the data of the sort form of the page at action, with selection and the link orderToggleURL.
+func (s listSort[T]) Form(action string, selection sortSelection, orderToggleURL string) sortFormData {
 	options := make([]sortOption, 0, len(s.Fields))
 	for _, field := range s.Fields {
 		options = append(options, sortOption{
@@ -84,7 +94,13 @@ func (s listSort[T]) Options() []sortOption {
 			Label: field.Label,
 		})
 	}
-	return options
+	return sortFormData{
+		Action:         action,
+		Options:        options,
+		Selected:       selection.Field,
+		Order:          selection.Order,
+		OrderToggleURL: orderToggleURL,
+	}
 }
 
 // Sort sorts entries in place by selection and returns them. Entries without a date are last in both orders. Ties are

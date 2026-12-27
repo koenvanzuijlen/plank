@@ -9,16 +9,13 @@ import (
 
 // wishlistPage represents the data needed to render the wishlist page: the filtered and sorted games, whether the
 // wishlist has no games before the filter, all genres in the catalog with the selected genre IGDB ID (0 for all
-// genres), the current and available sorts, and the order with the link that reverses it.
+// genres), and the sort form.
 type wishlistPage struct {
-	Games          []database.WishlistEntry
-	WishlistEmpty  bool
-	Genres         []dbgen.Genre
-	Genre          int64
-	Sort           string
-	SortOptions    []sortOption
-	Order          sortOrder
-	OrderToggleURL string
+	Games         []database.WishlistEntry
+	WishlistEmpty bool
+	Genres        []dbgen.Genre
+	Genre         int64
+	SortForm      sortFormData
 }
 
 // handleWishlist renders the wishlist page with the wishlisted games. It reads query values genre, sort and
@@ -63,14 +60,11 @@ func (server *Server) handleWishlist(w http.ResponseWriter, r *http.Request) {
 	wishlistedGames = wishlistSorts.Sort(wishlistedGames, query.Sort)
 
 	server.renderComponent(w, r, http.StatusOK, wishlistView(wishlistPage{
-		Games:          wishlistedGames,
-		WishlistEmpty:  wishlistEmpty,
-		Genres:         genres,
-		Genre:          query.Genre,
-		Sort:           query.Sort.Field,
-		SortOptions:    wishlistSorts.Options(),
-		Order:          query.Sort.Order,
-		OrderToggleURL: query.OrderToggleURL(),
+		Games:         wishlistedGames,
+		WishlistEmpty: wishlistEmpty,
+		Genres:        genres,
+		Genre:         query.Genre,
+		SortForm:      wishlistSorts.Form("/wishlist", query.Sort, query.OrderToggleURL()),
 	}))
 }
 

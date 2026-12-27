@@ -27,7 +27,7 @@ templ libraryView(page libraryPage) {
 					</li>
 				}
 			</ul>
-			<form class="sort-form" method="get" action="/library">
+			@sortForm(page.SortForm) {
 				if page.Selecting {
 					<input type="hidden" name="select" value="true"/>
 				}
@@ -35,19 +35,7 @@ templ libraryView(page libraryPage) {
 					<input type="hidden" name="status" value={ string(status) }/>
 				}
 				@genreSelect(page.Genres, page.Genre)
-				<label class="field field--inline">
-					Sort by
-					<select class="input input--small" name="sort" data-auto-submit>
-						for _, sortOption := range page.SortOptions {
-							<option value={ sortOption.Value } selected?={ sortOption.Value == page.Sort }>{ sortOption.Label }</option>
-						}
-					</select>
-				</label>
-				@sortOrderToggle(page.Order, page.OrderToggleURL)
-				<noscript>
-					<button class="button" type="submit">Apply</button>
-				</noscript>
-			</form>
+			}
 			if !page.Selecting {
 				<a class="button" href={ page.SelectToggleURL }>Select</a>
 			}

@@ -20,23 +20,11 @@ templ gameListView(page gameListPage) {
 		</header>
 		@gameListActions(page)
 		<div class="list-controls">
-			<form class="sort-form" method="get" action={ gameListURL(page.List.ID) }>
+			@sortForm(page.SortForm) {
 				if page.Selecting {
 					<input type="hidden" name="select" value="true"/>
 				}
-				<label class="field field--inline">
-					Sort by
-					<select class="input input--small" name="sort" data-auto-submit>
-						for _, sortOption := range page.SortOptions {
-							<option value={ sortOption.Value } selected?={ sortOption.Value == page.Sort }>{ sortOption.Label }</option>
-						}
-					</select>
-				</label>
-				@sortOrderToggle(page.Order, page.OrderToggleURL)
-				<noscript>
-					<button class="button" type="submit">Apply</button>
-				</noscript>
-			</form>
+			}
 			if !page.Selecting && len(page.Games) > 0 {
 				<a class="button" href={ page.SelectToggleURL }>Select</a>
 			}

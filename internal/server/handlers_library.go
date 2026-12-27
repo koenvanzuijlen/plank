@@ -10,9 +10,8 @@ import (
 
 // libraryPage represents the data needed to render the library page: the filtered and sorted entries, whether the
 // library has no games before the filters, the active statuses with a toggle link for each status, all genres in the
-// catalog with the selected genre IGDB ID (0 for all genres), the current and available sorts, the order with the link
-// that reverses it, select mode with the link that switches it, the mass edit URL, the statuses that a mass edit offers
-// and the lists that a mass edit can add the games to.
+// catalog with the selected genre IGDB ID (0 for all genres), the sort form, select mode with the link that switches
+// it, the mass edit URL, the statuses that a mass edit offers and the lists that a mass edit can add the games to.
 type libraryPage struct {
 	Games           []database.LibraryEntry
 	LibraryEmpty    bool
@@ -20,10 +19,7 @@ type libraryPage struct {
 	StatusToggles   []libraryStatusToggle
 	Genres          []dbgen.Genre
 	Genre           int64
-	Sort            string
-	SortOptions     []sortOption
-	Order           sortOrder
-	OrderToggleURL  string
+	SortForm        sortFormData
 	Selecting       bool
 	SelectToggleURL string
 	EditURL         string
@@ -91,10 +87,7 @@ func (server *Server) handleLibrary(w http.ResponseWriter, r *http.Request) {
 		StatusToggles:   query.StatusToggles(),
 		Genres:          genres,
 		Genre:           query.Genre,
-		Sort:            query.Sort.Field,
-		SortOptions:     librarySorts.Options(),
-		Order:           query.Sort.Order,
-		OrderToggleURL:  query.OrderToggleURL(),
+		SortForm:        librarySorts.Form("/library", query.Sort, query.OrderToggleURL()),
 		Selecting:       query.Selecting,
 		SelectToggleURL: query.SelectToggleURL(),
 		EditURL:         query.EditURL(),

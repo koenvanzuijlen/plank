@@ -1,0 +1,21 @@
+package server
+
+// sortForm is the form with the sort select and the order toggle of a list page. Its children come first: the hidden
+// fields and the filters of the page. A change of a select submits the form. Without JavaScript, it has a button.
+templ sortForm(data sortFormData) {
+	<form class="sort-form" method="get" action={ data.Action }>
+		{ children... }
+		<label class="field field--inline">
+			Sort by
+			<select class="input input--small" name="sort" data-auto-submit>
+				for _, option := range data.Options {
+					<option value={ option.Value } selected?={ option.Value == data.Selected }>{ option.Label }</option>
+				}
+			</select>
+		</label>
+		@sortOrderToggle(data.Order, data.OrderToggleURL)
+		<noscript>
+			<button class="button" type="submit">Apply</button>
+		</noscript>
+	</form>
+}
