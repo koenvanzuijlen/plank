@@ -20,8 +20,8 @@ type libraryPage struct {
 	StatusToggles   []libraryStatusToggle
 	Genres          []dbgen.Genre
 	Genre           int64
-	Sort            librarySort
-	SortOptions     []librarySortOption
+	Sort            string
+	SortOptions     []sortOption
 	Order           sortOrder
 	OrderToggleURL  string
 	Selecting       bool
@@ -73,7 +73,7 @@ func (server *Server) handleLibrary(w http.ResponseWriter, r *http.Request) {
 		}, gameIDs)
 	}
 
-	games = sortLibrary(games, query.Sort, query.Order)
+	games = librarySorts.Sort(games, query.Sort)
 
 	var gameLists []dbgen.GameList
 	if query.Selecting {
@@ -91,9 +91,9 @@ func (server *Server) handleLibrary(w http.ResponseWriter, r *http.Request) {
 		StatusToggles:   query.StatusToggles(),
 		Genres:          genres,
 		Genre:           query.Genre,
-		Sort:            query.Sort,
-		SortOptions:     librarySortOptions(),
-		Order:           query.Order,
+		Sort:            query.Sort.Field,
+		SortOptions:     librarySorts.Options(),
+		Order:           query.Sort.Order,
 		OrderToggleURL:  query.OrderToggleURL(),
 		Selecting:       query.Selecting,
 		SelectToggleURL: query.SelectToggleURL(),

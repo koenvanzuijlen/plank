@@ -15,15 +15,15 @@ type wishlistPage struct {
 	WishlistEmpty  bool
 	Genres         []dbgen.Genre
 	Genre          int64
-	Sort           wishlistSort
-	SortOptions    []wishlistSortOption
+	Sort           string
+	SortOptions    []sortOption
 	Order          sortOrder
 	OrderToggleURL string
 }
 
 // handleWishlist renders the wishlist page with the wishlisted games. It reads query values genre (the IGDB ID of a
-// genre, or empty for all genres), sort (default released) and order (asc or desc; default from
-// wishlistSort.DefaultOrder), and returns 400 for an unknown value or an unknown genre.
+// genre, or empty for all genres), sort and order (see wishlistSorts), and returns 400 for an unknown value or an
+// unknown genre.
 func (server *Server) handleWishlist(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
@@ -33,21 +33,9 @@ func (server *Server) handleWishlist(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sort := wishlistSort(r.URL.Query().Get("sort"))
-	if sort == "" {
-		sort = wishlistSortReleased
-	}
-	if !sort.Valid() {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid sort")
-		return
-	}
-
-	order := sortOrder(r.URL.Query().Get("order"))
-	if order == "" {
-		order = sort.DefaultOrder()
-	}
-	if !order.Valid() {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid order")
+	sort, ok := wishlistSorts.Parse(r.URL.Query())
+	if !ok {
+		server.renderError(w, r, http.StatusBadRequest, "Invalid filter or sort")
 		return
 	}
 
@@ -82,19 +70,18 @@ func (server *Server) handleWishlist(w http.ResponseWriter, r *http.Request) {
 	query := wishlistQuery{
 		Genre: genre,
 		Sort:  sort,
-		Order: order,
 	}
 
-	wishlistedGames = sortWishlist(wishlistedGames, sort, order)
+	wishlistedGames = wishlistSorts.Sort(wishlistedGames, sort)
 
 	server.renderComponent(w, r, http.StatusOK, wishlistView(wishlistPage{
 		Games:          wishlistedGames,
 		WishlistEmpty:  wishlistEmpty,
 		Genres:         genres,
 		Genre:          genre,
-		Sort:           sort,
-		SortOptions:    wishlistSortOptions(),
-		Order:          order,
+		Sort:           sort.Field,
+		SortOptions:    wishlistSorts.Options(),
+		Order:          sort.Order,
 		OrderToggleURL: query.OrderToggleURL(),
 	}))
 }

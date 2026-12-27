@@ -28,7 +28,7 @@ templ gameListView(page gameListPage) {
 					Sort by
 					<select class="input input--small" name="sort" data-auto-submit>
 						for _, sortOption := range page.SortOptions {
-							<option value={ string(sortOption.Value) } selected?={ sortOption.Value == page.Sort }>{ sortOption.Label }</option>
+							<option value={ sortOption.Value } selected?={ sortOption.Value == page.Sort }>{ sortOption.Label }</option>
 						}
 					</select>
 				</label>

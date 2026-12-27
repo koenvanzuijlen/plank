@@ -1,75 +1,52 @@
 package server
 
 import (
-	"cmp"
 	"math/rand/v2"
 	"net/url"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/koenvanzuijlen/plank/internal/database"
+	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 )
 
-// librarySort is the type for sorting the library.
-type librarySort string
-
-// The possible values for librarySort for sorting the library.
-const (
-	librarySortTitle    librarySort = "title"
-	librarySortStarted  librarySort = "started"
-	librarySortFinished librarySort = "finished"
-	librarySortAdded    librarySort = "added"
-)
-
-// librarySorts contains all possible library sorts.
-var librarySorts = []librarySort{
-	librarySortTitle,
-	librarySortStarted,
-	librarySortFinished,
-	librarySortAdded,
-}
-
-// Valid reports whether ls is a known library sort.
-func (ls librarySort) Valid() bool {
-	return slices.Contains(librarySorts, ls)
-}
-
-// DefaultOrder returns the order for ls when the URL has no order: ascending for the title, descending (newest first)
-// for the dates.
-func (ls librarySort) DefaultOrder() sortOrder {
-	switch ls {
-	case librarySortTitle:
-		return sortOrderAsc
-	case librarySortStarted, librarySortFinished, librarySortAdded:
-		return sortOrderDesc
-	default:
-		return sortOrderAsc
-	}
-}
-
-// librarySortOption represents a single option for sorting the library, with a value and a human-readable label.
-type librarySortOption struct {
-	Value librarySort
-	Label string
-}
-
-// librarySortOptions returns all available library sort options, in the order they should be displayed.
-func librarySortOptions() []librarySortOption {
-	return []librarySortOption{
-		{Value: librarySortTitle, Label: "Title"},
-		{Value: librarySortStarted, Label: "Date started"},
-		{Value: librarySortFinished, Label: "Date finished"},
-		{Value: librarySortAdded, Label: "Date added"},
-	}
+// librarySorts are the sorts of the library page.
+var librarySorts = listSort[database.LibraryEntry]{
+	Game: func(e database.LibraryEntry) dbgen.Game {
+		return e.Game
+	},
+	Fields: []sortField[database.LibraryEntry]{
+		{
+			Value:        "title",
+			Label:        "Title",
+			DefaultOrder: sortOrderAsc,
+			Date:         nil,
+		}, {
+			Value:        "started",
+			Label:        "Date started",
+			DefaultOrder: sortOrderDesc,
+			Date:         func(e database.LibraryEntry) *time.Time { return e.LastStartedAt },
+		}, {
+			Value:        "finished",
+			Label:        "Date finished",
+			DefaultOrder: sortOrderDesc,
+			Date:         func(e database.LibraryEntry) *time.Time { return e.LastFinishedAt },
+		}, {
+			Value:        "added",
+			Label:        "Date added",
+			DefaultOrder: sortOrderDesc,
+			Date:         func(e database.LibraryEntry) *time.Time { return &e.AddedAt },
+		},
+	},
 }
 
 // libraryQuery holds the query values of the library page: the active statuses, the genre IGDB ID (0 for all genres),
-// the sort, the sort order and select mode.
+// the sort with its order, and select mode.
 type libraryQuery struct {
 	Statuses  []database.GameStatus
 	Genre     int64
-	Sort      librarySort
-	Order     sortOrder
+	Sort      sortSelection
 	Selecting bool
 }
 
@@ -85,8 +62,8 @@ func (q libraryQuery) values() url.Values {
 	if q.Genre != 0 {
 		values.Set("genre", strconv.FormatInt(q.Genre, 10))
 	}
-	values.Set("sort", string(q.Sort))
-	values.Set("order", string(q.Order))
+	values.Set("sort", q.Sort.Field)
+	values.Set("order", string(q.Sort.Order))
 	return values
 }
 
@@ -148,13 +125,13 @@ func (q libraryQuery) StatusToggles() []libraryStatusToggle {
 // OrderToggleURL returns the library page URL for q with the order reversed. q is not changed.
 func (q libraryQuery) OrderToggleURL() string {
 	next := q
-	next.Order = q.Order.Reverse()
+	next.Sort.Order = q.Sort.Order.Reverse()
 	return next.URL()
 }
 
 // parseLibraryQuery returns the library query in values. It reads status (repeatable; empty values are skipped, none
-// means all statuses), genre (the IGDB ID of a genre, or empty for all genres), sort (default title), order (default
-// from librarySort.DefaultOrder), and select (true for select mode, or empty). ok is false if a value is unknown.
+// means all statuses), genre (the IGDB ID of a genre, or empty for all genres), sort and order (see librarySorts), and
+// select (true for select mode, or empty). ok is false if a value is unknown.
 func parseLibraryQuery(values url.Values) (libraryQuery, bool) {
 	statuses := make([]database.GameStatus, 0, len(values["status"]))
 	for _, s := range values["status"] {
@@ -173,19 +150,8 @@ func parseLibraryQuery(values url.Values) (libraryQuery, bool) {
 		return libraryQuery{}, false
 	}
 
-	sort := librarySort(values.Get("sort"))
-	if sort == "" {
-		sort = librarySortTitle
-	}
-	if !sort.Valid() {
-		return libraryQuery{}, false
-	}
-
-	order := sortOrder(values.Get("order"))
-	if order == "" {
-		order = sort.DefaultOrder()
-	}
-	if !order.Valid() {
+	sort, ok := librarySorts.Parse(values)
+	if !ok {
 		return libraryQuery{}, false
 	}
 
@@ -198,7 +164,6 @@ func parseLibraryQuery(values url.Values) (libraryQuery, bool) {
 		Statuses:  statuses,
 		Genre:     genre,
 		Sort:      sort,
-		Order:     order,
 		Selecting: selecting == "true",
 	}, true
 }
@@ -211,39 +176,6 @@ func filterLibrary(entries []database.LibraryEntry, statuses []database.GameStat
 	}
 	entries = slices.DeleteFunc(entries, func(e database.LibraryEntry) bool {
 		return !slices.Contains(statuses, e.Status)
-	})
-	return entries
-}
-
-// sortLibrary sorts entries in place by sort in the given order and returns them. Undated entries are last in both
-// orders. Ties are decided by title, then IGDB ID, both ascending.
-func sortLibrary(entries []database.LibraryEntry, sort librarySort, order sortOrder) []database.LibraryEntry {
-	var primarySort func(a, b database.LibraryEntry) int
-	switch sort {
-	case librarySortStarted:
-		primarySort = func(a, b database.LibraryEntry) int {
-			return compareDatesNilLast(a.LastStartedAt, b.LastStartedAt, order)
-		}
-	case librarySortFinished:
-		primarySort = func(a, b database.LibraryEntry) int {
-			return compareDatesNilLast(a.LastFinishedAt, b.LastFinishedAt, order)
-		}
-	case librarySortAdded:
-		primarySort = func(a, b database.LibraryEntry) int {
-			return order.Apply(a.AddedAt.Compare(b.AddedAt))
-		}
-	default:
-		primarySort = func(a, b database.LibraryEntry) int {
-			return order.Apply(cmp.Compare(a.Game.Title, b.Game.Title))
-		}
-	}
-
-	slices.SortFunc(entries, func(a, b database.LibraryEntry) int {
-		return cmp.Or(
-			primarySort(a, b),
-			cmp.Compare(a.Game.Title, b.Game.Title),
-			cmp.Compare(a.Game.IgdbID, b.Game.IgdbID),
-		)
 	})
 	return entries
 }

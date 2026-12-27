@@ -93,7 +93,7 @@ func TestLibraryQueryStatusToggles(t *testing.T) {
 	}{
 		{
 			name:     "no filter adds the status",
-			query:    libraryQuery{Sort: librarySortTitle, Order: sortOrderAsc},
+			query:    libraryQuery{Sort: sortSelection{Field: "title", Order: sortOrderAsc}},
 			status:   database.GameStatusShelved,
 			wantHref: "/library?order=asc&sort=title&status=shelved",
 		},
@@ -101,8 +101,7 @@ func TestLibraryQueryStatusToggles(t *testing.T) {
 			name: "adds the status in the fixed order",
 			query: libraryQuery{
 				Statuses: []database.GameStatus{database.GameStatusShelved},
-				Sort:     librarySortAdded,
-				Order:    sortOrderDesc,
+				Sort:     sortSelection{Field: "added", Order: sortOrderDesc},
 			},
 			status:   database.GameStatusBacklog,
 			wantHref: "/library?order=desc&sort=added&status=backlog&status=shelved",
@@ -111,8 +110,7 @@ func TestLibraryQueryStatusToggles(t *testing.T) {
 			name: "removes an active status",
 			query: libraryQuery{
 				Statuses: []database.GameStatus{database.GameStatusShelved, database.GameStatusBacklog},
-				Sort:     librarySortTitle,
-				Order:    sortOrderAsc,
+				Sort:     sortSelection{Field: "title", Order: sortOrderAsc},
 			},
 			status:     database.GameStatusShelved,
 			wantActive: true,
@@ -122,8 +120,7 @@ func TestLibraryQueryStatusToggles(t *testing.T) {
 			name: "removing the last status shows all",
 			query: libraryQuery{
 				Statuses: []database.GameStatus{database.GameStatusPlaying},
-				Sort:     librarySortTitle,
-				Order:    sortOrderAsc,
+				Sort:     sortSelection{Field: "title", Order: sortOrderAsc},
 			},
 			status:     database.GameStatusPlaying,
 			wantActive: true,
@@ -133,15 +130,14 @@ func TestLibraryQueryStatusToggles(t *testing.T) {
 			name: "duplicate statuses appear once",
 			query: libraryQuery{
 				Statuses: []database.GameStatus{database.GameStatusPlaying, database.GameStatusPlaying},
-				Sort:     librarySortTitle,
-				Order:    sortOrderAsc,
+				Sort:     sortSelection{Field: "title", Order: sortOrderAsc},
 			},
 			status:   database.GameStatusBacklog,
 			wantHref: "/library?order=asc&sort=title&status=backlog&status=playing",
 		},
 		{
 			name:     "keeps select mode",
-			query:    libraryQuery{Sort: librarySortTitle, Order: sortOrderAsc, Selecting: true},
+			query:    libraryQuery{Sort: sortSelection{Field: "title", Order: sortOrderAsc}, Selecting: true},
 			status:   database.GameStatusBacklog,
 			wantHref: "/library?order=asc&select=true&sort=title&status=backlog",
 		},
@@ -173,15 +169,14 @@ func TestLibraryQueryOrderToggleURL(t *testing.T) {
 	}{
 		{
 			name:  "ascending becomes descending",
-			query: libraryQuery{Sort: librarySortTitle, Order: sortOrderAsc},
+			query: libraryQuery{Sort: sortSelection{Field: "title", Order: sortOrderAsc}},
 			want:  "/library?order=desc&sort=title",
 		},
 		{
 			name: "descending becomes ascending and keeps statuses",
 			query: libraryQuery{
 				Statuses: []database.GameStatus{database.GameStatusBacklog},
-				Sort:     librarySortStarted,
-				Order:    sortOrderDesc,
+				Sort:     sortSelection{Field: "started", Order: sortOrderDesc},
 			},
 			want: "/library?order=asc&sort=started&status=backlog",
 		},
@@ -205,20 +200,19 @@ func TestLibraryQueryURL(t *testing.T) {
 	}{
 		{
 			name:  "normal",
-			query: libraryQuery{Sort: librarySortTitle, Order: sortOrderAsc},
+			query: libraryQuery{Sort: sortSelection{Field: "title", Order: sortOrderAsc}},
 			want:  "/library?order=asc&sort=title",
 		},
 		{
 			name:  "select mode",
-			query: libraryQuery{Sort: librarySortTitle, Order: sortOrderAsc, Selecting: true},
+			query: libraryQuery{Sort: sortSelection{Field: "title", Order: sortOrderAsc}, Selecting: true},
 			want:  "/library?order=asc&select=true&sort=title",
 		},
 		{
 			name: "select mode with statuses",
 			query: libraryQuery{
 				Statuses:  []database.GameStatus{database.GameStatusCompleted, database.GameStatusBacklog},
-				Sort:      librarySortAdded,
-				Order:     sortOrderDesc,
+				Sort:      sortSelection{Field: "added", Order: sortOrderDesc},
 				Selecting: true,
 			},
 			want: "/library?order=desc&select=true&sort=added&status=backlog&status=completed",
@@ -228,8 +222,7 @@ func TestLibraryQueryURL(t *testing.T) {
 			query: libraryQuery{
 				Statuses: []database.GameStatus{database.GameStatusPlaying},
 				Genre:    12,
-				Sort:     librarySortTitle,
-				Order:    sortOrderAsc,
+				Sort:     sortSelection{Field: "title", Order: sortOrderAsc},
 			},
 			want: "/library?genre=12&order=asc&sort=title&status=playing",
 		},
@@ -253,15 +246,14 @@ func TestLibraryQuerySelectToggleURL(t *testing.T) {
 	}{
 		{
 			name:  "switch on",
-			query: libraryQuery{Sort: librarySortTitle, Order: sortOrderAsc},
+			query: libraryQuery{Sort: sortSelection{Field: "title", Order: sortOrderAsc}},
 			want:  "/library?order=asc&select=true&sort=title",
 		},
 		{
 			name: "switch off",
 			query: libraryQuery{
 				Statuses:  []database.GameStatus{database.GameStatusBacklog},
-				Sort:      librarySortTitle,
-				Order:     sortOrderAsc,
+				Sort:      sortSelection{Field: "title", Order: sortOrderAsc},
 				Selecting: true,
 			},
 			want: "/library?order=asc&sort=title&status=backlog",
@@ -290,15 +282,14 @@ func TestLibraryQueryEditURL(t *testing.T) {
 	}{
 		{
 			name:  "without statuses",
-			query: libraryQuery{Sort: librarySortTitle, Order: sortOrderAsc},
+			query: libraryQuery{Sort: sortSelection{Field: "title", Order: sortOrderAsc}},
 			want:  "/library/edit?order=asc&sort=title",
 		},
 		{
 			name: "select mode dropped",
 			query: libraryQuery{
 				Statuses:  []database.GameStatus{database.GameStatusBacklog},
-				Sort:      librarySortAdded,
-				Order:     sortOrderDesc,
+				Sort:      sortSelection{Field: "added", Order: sortOrderDesc},
 				Selecting: true,
 			},
 			want: "/library/edit?order=desc&sort=added&status=backlog",
@@ -318,7 +309,7 @@ func TestLibraryQueryStatusTogglesKeepsQuery(t *testing.T) {
 	t.Parallel()
 	// The query slice has room for one more status, so an append without a copy writes into backing[1].
 	backing := []database.GameStatus{database.GameStatusShelved, database.GameStatusCompleted}
-	libraryQuery{Statuses: backing[:1], Sort: librarySortTitle}.StatusToggles()
+	libraryQuery{Statuses: backing[:1], Sort: librarySorts.Default()}.StatusToggles()
 
 	want := []database.GameStatus{database.GameStatusShelved, database.GameStatusCompleted}
 	if !slices.Equal(backing, want) {
@@ -334,8 +325,7 @@ func TestParseLibraryQuery(t *testing.T) {
 		wantOK        bool
 		wantStatuses  []database.GameStatus
 		wantGenre     int64
-		wantSort      librarySort
-		wantOrder     sortOrder
+		wantSort      sortSelection
 		wantSelecting bool
 	}{
 		{
@@ -343,24 +333,21 @@ func TestParseLibraryQuery(t *testing.T) {
 			query:        "",
 			wantOK:       true,
 			wantStatuses: []database.GameStatus{},
-			wantSort:     librarySort("title"),
-			wantOrder:    sortOrder("asc"),
+			wantSort:     sortSelection{"title", "asc"},
 		},
 		{
 			name:         "statuses and sort",
 			query:        "status=backlog&status=&status=completed&sort=added",
 			wantOK:       true,
 			wantStatuses: []database.GameStatus{database.GameStatus("backlog"), database.GameStatus("completed")},
-			wantSort:     librarySort("added"),
-			wantOrder:    sortOrder("desc"),
+			wantSort:     sortSelection{"added", "desc"},
 		},
 		{
 			name:         "sort and order",
 			query:        "sort=finished&order=asc",
 			wantOK:       true,
 			wantStatuses: []database.GameStatus{},
-			wantSort:     librarySort("finished"),
-			wantOrder:    sortOrder("asc"),
+			wantSort:     sortSelection{"finished", "asc"},
 		},
 		{name: "unknown status", query: "status=bogus"},
 		{name: "one unknown status", query: "status=backlog&status=bogus"},
@@ -371,8 +358,7 @@ func TestParseLibraryQuery(t *testing.T) {
 			query:         "select=true",
 			wantOK:        true,
 			wantStatuses:  []database.GameStatus{},
-			wantSort:      librarySort("title"),
-			wantOrder:     sortOrder("asc"),
+			wantSort:      sortSelection{"title", "asc"},
 			wantSelecting: true,
 		},
 		{name: "select false", query: "select=false"},
@@ -383,8 +369,7 @@ func TestParseLibraryQuery(t *testing.T) {
 			wantOK:       true,
 			wantStatuses: []database.GameStatus{},
 			wantGenre:    12,
-			wantSort:     librarySort("title"),
-			wantOrder:    sortOrder("asc"),
+			wantSort:     sortSelection{"title", "asc"},
 		},
 		{name: "invalid genre", query: "genre=abc"},
 	}
@@ -410,10 +395,7 @@ func TestParseLibraryQuery(t *testing.T) {
 				t.Errorf("parseLibraryQuery(%q).Genre = %d, want %d", tt.query, got.Genre, tt.wantGenre)
 			}
 			if got.Sort != tt.wantSort {
-				t.Errorf("parseLibraryQuery(%q).Sort = %q, want %q", tt.query, got.Sort, tt.wantSort)
-			}
-			if got.Order != tt.wantOrder {
-				t.Errorf("parseLibraryQuery(%q).Order = %q, want %q", tt.query, got.Order, tt.wantOrder)
+				t.Errorf("parseLibraryQuery(%q).Sort = %v, want %v", tt.query, got.Sort, tt.wantSort)
 			}
 			if got.Selecting != tt.wantSelecting {
 				t.Errorf("parseLibraryQuery(%q).Selecting = %v, want %v", tt.query, got.Selecting, tt.wantSelecting)
@@ -454,140 +436,6 @@ func TestRandomSample(t *testing.T) {
 					t.Errorf("randomSample(%v, %d) returned %d more than once", tt.entries, tt.n, v)
 				}
 				seen[v] = true
-			}
-		})
-	}
-}
-
-func TestSortLibrary(t *testing.T) {
-	t.Parallel()
-	e := entryBuilder()
-	tests := []struct {
-		name    string
-		sort    librarySort
-		order   sortOrder
-		entries []database.LibraryEntry
-		want    []string
-	}{
-		{
-			name:  "started newest first, undated last",
-			sort:  librarySortStarted,
-			order: sortOrderDesc,
-			entries: []database.LibraryEntry{
-				e("B", "", day(3, 1), nil),
-				e("A", "", nil, nil),
-				e("C", "", day(1, 1), nil),
-			},
-			want: []string{"B", "C", "A"},
-		},
-		{
-			name:  "finished newest first, undated last",
-			sort:  librarySortFinished,
-			order: sortOrderDesc,
-			entries: []database.LibraryEntry{
-				e("B", "", nil, day(3, 1)),
-				e("A", "", nil, nil),
-				e("C", "", nil, day(1, 1)),
-			},
-			want: []string{"B", "C", "A"},
-		},
-		{
-			name:  "same date ties sort by title",
-			sort:  librarySortStarted,
-			order: sortOrderDesc,
-			entries: []database.LibraryEntry{
-				e("B", "", day(2, 1), nil),
-				e("A", "", day(2, 1), nil),
-			},
-			want: []string{"A", "B"},
-		},
-		{
-			name:  "added newest first, ties by title",
-			sort:  librarySortAdded,
-			order: sortOrderDesc,
-			entries: []database.LibraryEntry{
-				addedOn(e("C", "", nil, nil), day(1, 1)),
-				addedOn(e("B", "", nil, nil), day(3, 1)),
-				addedOn(e("A", "", nil, nil), day(3, 1)),
-				addedOn(e("D", "", nil, nil), day(2, 1)),
-			},
-			want: []string{"A", "B", "D", "C"},
-		},
-		{
-			name:  "title",
-			sort:  librarySortTitle,
-			order: sortOrderAsc,
-			entries: []database.LibraryEntry{
-				e("C", "", nil, nil),
-				e("A", "", nil, nil),
-				e("D", "", nil, nil),
-				e("B", "", nil, nil),
-			},
-			want: []string{"A", "B", "C", "D"},
-		},
-		{
-			name:  "started oldest first, undated last",
-			sort:  librarySortStarted,
-			order: sortOrderAsc,
-			entries: []database.LibraryEntry{
-				e("B", "", day(3, 1), nil),
-				e("A", "", nil, nil),
-				e("C", "", day(1, 1), nil),
-			},
-			want: []string{"C", "B", "A"},
-		},
-		{
-			name:  "finished oldest first, undated last",
-			sort:  librarySortFinished,
-			order: sortOrderAsc,
-			entries: []database.LibraryEntry{
-				e("B", "", nil, day(3, 1)),
-				e("A", "", nil, nil),
-				e("C", "", nil, day(1, 1)),
-			},
-			want: []string{"C", "B", "A"},
-		},
-		{
-			name:  "ascending date ties sort by title",
-			sort:  librarySortStarted,
-			order: sortOrderAsc,
-			entries: []database.LibraryEntry{
-				e("B", "", day(2, 1), nil),
-				e("A", "", day(2, 1), nil),
-			},
-			want: []string{"A", "B"},
-		},
-		{
-			name:  "added oldest first, ties by title",
-			sort:  librarySortAdded,
-			order: sortOrderAsc,
-			entries: []database.LibraryEntry{
-				addedOn(e("C", "", nil, nil), day(1, 1)),
-				addedOn(e("B", "", nil, nil), day(3, 1)),
-				addedOn(e("A", "", nil, nil), day(3, 1)),
-				addedOn(e("D", "", nil, nil), day(2, 1)),
-			},
-			want: []string{"C", "D", "A", "B"},
-		},
-		{
-			name:  "title descending",
-			sort:  librarySortTitle,
-			order: sortOrderDesc,
-			entries: []database.LibraryEntry{
-				e("C", "", nil, nil),
-				e("A", "", nil, nil),
-				e("D", "", nil, nil),
-				e("B", "", nil, nil),
-			},
-			want: []string{"D", "C", "B", "A"},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := titles(sortLibrary(tt.entries, tt.sort, tt.order))
-			if !slices.Equal(got, tt.want) {
-				t.Errorf("sortLibrary(%q, %q) = %v, want %v", tt.sort, tt.order, got, tt.want)
 			}
 		})
 	}

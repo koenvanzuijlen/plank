@@ -49,8 +49,8 @@ func gameListDetailsFromForm(r *http.Request) (details database.GameListDetails,
 type gameListPage struct {
 	List            dbgen.GameList
 	Games           []database.GameListEntry
-	Sort            gameListSort
-	SortOptions     []gameListSortOption
+	Sort            string
+	SortOptions     []sortOption
 	Order           sortOrder
 	OrderToggleURL  string
 	ReturnURL       string
@@ -82,10 +82,10 @@ func (server *Server) renderGameList(w http.ResponseWriter, r *http.Request, sta
 	}
 
 	page.List = list
-	page.Games = sortGameList(entries, query.Sort, query.Order)
-	page.Sort = query.Sort
-	page.Order = query.Order
-	page.SortOptions = gameListSortOptions()
+	page.Games = gameListSorts.Sort(entries, query.Sort)
+	page.Sort = query.Sort.Field
+	page.Order = query.Sort.Order
+	page.SortOptions = gameListSorts.Options()
 	page.OrderToggleURL = query.OrderToggleURL()
 	page.ReturnURL = query.URL()
 	page.Selecting = query.Selecting
@@ -100,10 +100,9 @@ func (server *Server) renderGameList(w http.ResponseWriter, r *http.Request, sta
 	server.renderComponent(w, r, status, gameListView(page))
 }
 
-// handleGameList renders the page of a list of the signed-in user. It reads path value listID and query values sort
-// (default added), order (asc or desc; default from gameListSort.DefaultOrder) and select (true for select mode, or
-// empty). It returns 400 for an invalid query value, and 404 for an invalid listID or a list that the user does not
-// have.
+// handleGameList renders the page of a list of the signed-in user. It reads path value listID and query values sort,
+// order and select (see parseGameListQuery). It returns 400 for an invalid query value, and 404 for an invalid listID
+// or a list that the user does not have.
 func (server *Server) handleGameList(w http.ResponseWriter, r *http.Request) {
 	listID, ok := server.pathID(w, r, "listID")
 	if !ok {
