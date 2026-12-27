@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/koenvanzuijlen/plank/internal/database"
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
@@ -315,6 +316,55 @@ func TestHandleGameNotInIGDB(t *testing.T) {
 
 	if w.Code != http.StatusNotFound {
 		t.Errorf("status = %d, want %d", w.Code, http.StatusNotFound)
+	}
+}
+
+// TestNewGamePage checks which add forms the game page offers for each kind of game and each place of the game.
+func TestNewGamePage(t *testing.T) {
+	t.Parallel()
+	mainGame := dbgen.Game{IgdbID: 100, GameType: int64(igdb.GameTypeMain)}
+	dlc := dbgen.Game{IgdbID: 201, GameType: int64(igdb.GameTypeDLCAddon)}
+
+	tests := []struct {
+		name          string
+		overview      database.GameOverview
+		wantLibrary   bool
+		wantWishlist  bool
+		wantDLCAdding bool
+	}{
+		{"standalone game, in neither", database.GameOverview{Game: mainGame}, true, true, false},
+		{"standalone game, wishlisted", database.GameOverview{Game: mainGame, Wishlisted: true}, true, false, false},
+		{"standalone game, in the library", database.GameOverview{Game: mainGame, InLibrary: true}, false, false, false},
+		{
+			"DLC, base game in the library",
+			database.GameOverview{Game: dlc, Parent: &mainGame, ParentInLibrary: true},
+			false, false, true,
+		},
+		{
+			"DLC, base game not in the library",
+			database.GameOverview{Game: dlc, Parent: &mainGame},
+			false, false, false,
+		},
+		{
+			"DLC in the library",
+			database.GameOverview{Game: dlc, InLibrary: true, Parent: &mainGame, ParentInLibrary: true},
+			false, false, false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			page := newGamePage(tt.overview, nil, nil, time.UTC)
+			if page.CanAddToLibrary != tt.wantLibrary {
+				t.Errorf("CanAddToLibrary = %v, want %v", page.CanAddToLibrary, tt.wantLibrary)
+			}
+			if page.CanAddToWishlist != tt.wantWishlist {
+				t.Errorf("CanAddToWishlist = %v, want %v", page.CanAddToWishlist, tt.wantWishlist)
+			}
+			if page.CanAddDLC != tt.wantDLCAdding {
+				t.Errorf("CanAddDLC = %v, want %v", page.CanAddDLC, tt.wantDLCAdding)
+			}
+		})
 	}
 }
 

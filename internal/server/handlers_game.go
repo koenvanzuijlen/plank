@@ -136,10 +136,8 @@ func (server *Server) fetchGame(ctx context.Context, igdbID int64) (igdb.Game, e
 }
 
 // handleGame renders the game page of any game: from the library, the wishlist, or only the catalog. It shows the
-// cached game; the scheduled refresh keeps it current. A game that isn't in the catalog is fetched from IGDB and cached
-// first: 404 if IGDB doesn't know it, 500 if IGDB fails. On the first view of a base game it fetches and caches its
-// DLC; if that fails, the error is logged and the page renders without DLC. It also lists the lists of the user for the
-// section "Your lists". It reads path value igdbID.
+// cached game; the scheduled refresh keeps it current. See loadGame for a game that isn't in the catalog. It reads path
+// value igdbID. It answers 404 if IGDB doesn't know the game, and 500 if IGDB fails.
 func (server *Server) handleGame(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	userID := currentUser(r).ID
@@ -149,45 +147,62 @@ func (server *Server) handleGame(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	overview, err := server.store.GetGame(ctx, userID, igdbID)
-	switch {
-	case err == nil:
-		// Game found in the catalog, proceed.
-	case errors.Is(err, database.ErrGameNotInCatalog):
-		_, fetchErr := server.fetchGame(ctx, igdbID)
-		if fetchErr != nil {
-			server.renderFailure(w, r, "fetch game", fetchErr)
-			return
-		}
-		overview, err = server.store.GetGame(ctx, userID, igdbID)
-		if err != nil {
-			server.renderFailure(w, r, "get game", err)
-			return
-		}
-	default:
-		server.renderFailure(w, r, "get game", err)
+	overview, err := server.loadGame(ctx, userID, igdbID)
+	if err != nil {
+		server.renderFailure(w, r, "load game", err)
 		return
 	}
 
-	if overview.Game.DlcsFetchedAt == nil && !overview.IsDLC() {
-		err := server.fetchDLCs(ctx, igdbID)
-		if err != nil {
-			server.logger.Warn("failed to fetch DLCs", "igdb_id", igdbID, "error", err)
-		} else {
-			overview, err = server.store.GetGame(ctx, userID, igdbID)
-			if err != nil {
-				server.renderFailure(w, r, "get game", err)
-				return
-			}
-		}
-	}
-
-	gameLists, gameListOptions, err := server.store.ListGameListsForGame(ctx, userID, overview.Game.ID)
+	lists, otherLists, err := server.store.ListGameListsForGame(ctx, userID, overview.Game.ID)
 	if err != nil {
 		server.renderFailure(w, r, "list lists of game", err)
 		return
 	}
 
+	server.renderComponent(w, r,
+		http.StatusOK,
+		gameView(newGamePage(overview, lists, otherLists, userLocation(currentUser(r)))),
+	)
+}
+
+// loadGame returns the overview of the game with igdbID for the user. A game that isn't in the catalog is fetched from
+// IGDB first. On the first view of a base game, loadGame also fetches its DLC. If that fails, it logs the error and
+// returns the overview without DLC. Returns an error that wraps igdb.ErrGameNotFound if IGDB doesn't know the game, or
+// another error if IGDB or the store fails.
+func (server *Server) loadGame(ctx context.Context, userID, igdbID int64) (database.GameOverview, error) {
+	overview, err := server.store.GetGame(ctx, userID, igdbID)
+	if errors.Is(err, database.ErrGameNotInCatalog) {
+		_, err = server.fetchGame(ctx, igdbID)
+		if err != nil {
+			return database.GameOverview{}, fmt.Errorf("fetch game: %w", err)
+		}
+		overview, err = server.store.GetGame(ctx, userID, igdbID)
+	}
+	if err != nil {
+		return database.GameOverview{}, fmt.Errorf("get game: %w", err)
+	}
+
+	if overview.IsDLC() || overview.Game.DlcsFetchedAt != nil {
+		return overview, nil
+	}
+
+	err = server.fetchDLCs(ctx, igdbID)
+	if err != nil {
+		server.logger.Warn("failed to fetch DLCs", "igdb_id", igdbID, "error", err)
+		return overview, nil
+	}
+
+	overview, err = server.store.GetGame(ctx, userID, igdbID)
+	if err != nil {
+		return database.GameOverview{}, fmt.Errorf("get game: %w", err)
+	}
+
+	return overview, nil
+}
+
+// newGamePage returns the data of the game page. lists are the lists of the user that hold the game, and otherLists are
+// the other lists. loc is the time zone of the user.
+func newGamePage(overview database.GameOverview, lists, otherLists []dbgen.GameList, loc *time.Location) gamePage {
 	var copyPlatformOptions []dbgen.Platform
 	for _, platform := range overview.Platforms {
 		if !slices.ContainsFunc(overview.OwnedPlatforms, func(p dbgen.Platform) bool {
@@ -197,9 +212,9 @@ func (server *Server) handleGame(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	pageData := gamePage{
+	return gamePage{
 		Overview:            overview,
-		UpdatedAt:           overview.Game.FetchedAt.In(userLocation(currentUser(r))),
+		UpdatedAt:           overview.Game.FetchedAt.In(loc),
 		Facts:               gameFacts(overview),
 		ReleaseGroups:       releaseGroups(overview.Releases),
 		CopyPlatformOptions: copyPlatformOptions,
@@ -215,11 +230,9 @@ func (server *Server) handleGame(w http.ResponseWriter, r *http.Request) {
 			overview.IsDLC() &&
 			overview.Parent != nil &&
 			overview.ParentInLibrary,
-		GameLists:       gameLists,
-		GameListOptions: gameListOptions,
+		GameLists:       lists,
+		GameListOptions: otherLists,
 	}
-
-	server.renderComponent(w, r, http.StatusOK, gameView(pageData))
 }
 
 // handleRefreshGame fetches a game from IGDB and caches it with its platforms, and for a base game also its DLC list.
