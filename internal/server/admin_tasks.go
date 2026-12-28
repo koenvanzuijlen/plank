@@ -15,6 +15,41 @@ type adminTasksPage struct {
 	Message string
 }
 
+// handleAdminTasks renders the admin page with the background tasks: the schedule, the next run, the last run and the
+// button "Run now" of each task. It reads query values started and running.
+func (server *Server) handleAdminTasks(w http.ResponseWriter, r *http.Request) {
+	runs, err := server.store.ListTaskRuns(r.Context())
+	if err != nil {
+		server.renderFailure(w, r, "list task runs", err)
+		return
+	}
+
+	page := adminTasksPage{
+		Tasks:   adminTaskRows(server.tasks, runs, server.now(), userLocation(currentUser(r))),
+		Message: adminTasksMessage(server.tasks, r.URL.Query()),
+	}
+	server.renderComponent(w, r, http.StatusOK, adminTasksView(page))
+}
+
+// handleRunTask starts a task in the background. It reads path value task, and redirects to the tasks page with
+// started=<task>, or with running=<task> when the task is running already, which counts as success.
+func (server *Server) handleRunTask(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("task")
+	found, started := server.startTask(name)
+	if !found {
+		server.renderError(w, r, http.StatusNotFound, "Task not found")
+		return
+	}
+	query := url.Values{}
+	if started {
+		query.Set("started", name)
+	} else {
+		query.Set("running", name)
+	}
+
+	http.Redirect(w, r, "/admin/tasks?"+query.Encode(), http.StatusSeeOther)
+}
+
 // adminTaskRow is one task on the tasks page. NextRun is nil when the task has no schedule, and LastRun is nil when
 // the task never ran. The times are in the time zone of the admin.
 type adminTaskRow struct {
@@ -96,39 +131,4 @@ func taskRunDuration(run dbgen.TaskRun) string {
 		return ""
 	}
 	return run.FinishedAt.Sub(run.StartedAt).Round(time.Second).String()
-}
-
-// handleAdminTasks renders the admin page with the background tasks: the schedule, the next run, the last run and the
-// button "Run now" of each task. It reads query values started and running.
-func (server *Server) handleAdminTasks(w http.ResponseWriter, r *http.Request) {
-	runs, err := server.store.ListTaskRuns(r.Context())
-	if err != nil {
-		server.renderFailure(w, r, "list task runs", err)
-		return
-	}
-
-	page := adminTasksPage{
-		Tasks:   adminTaskRows(server.tasks, runs, server.now(), userLocation(currentUser(r))),
-		Message: adminTasksMessage(server.tasks, r.URL.Query()),
-	}
-	server.renderComponent(w, r, http.StatusOK, adminTasksView(page))
-}
-
-// handleRunTask starts a task in the background. It reads path value task, and redirects to the tasks page with
-// started=<task>, or with running=<task> when the task is running already, which counts as success.
-func (server *Server) handleRunTask(w http.ResponseWriter, r *http.Request) {
-	name := r.PathValue("task")
-	found, started := server.startTask(name)
-	if !found {
-		server.renderError(w, r, http.StatusNotFound, "Task not found")
-		return
-	}
-	query := url.Values{}
-	if started {
-		query.Set("started", name)
-	} else {
-		query.Set("running", name)
-	}
-
-	http.Redirect(w, r, "/admin/tasks?"+query.Encode(), http.StatusSeeOther)
 }

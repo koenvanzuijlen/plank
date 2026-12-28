@@ -424,3 +424,8 @@ func playthroughLabel(title string, name *string) string {
 	}
 	return fmt.Sprintf("%s (%s)", title, *name)
 }
+
+// yearReviewURL returns the path of the year in review of year.
+func yearReviewURL(year int) string {
+	return fmt.Sprintf("/stats/%d", year)
+}

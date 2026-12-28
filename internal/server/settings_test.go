@@ -296,3 +296,20 @@ func TestHandleChangePasswordKeepsSession(t *testing.T) {
 
 	getPage(t, server, "/library")
 }
+
+func TestThemeLabel(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		theme database.Theme
+		want  string
+	}{
+		{database.ThemeSystem, "Follow system"},
+		{database.ThemeLight, "Light"},
+		{database.ThemeDark, "Dark"},
+	}
+	for _, tt := range tests {
+		if got := themeLabel(tt.theme); got != tt.want {
+			t.Errorf("themeLabel(%q) = %q, want %q", tt.theme, got, tt.want)
+		}
+	}
+}

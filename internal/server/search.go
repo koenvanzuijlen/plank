@@ -1,8 +1,12 @@
 package server
 
 import (
+	"fmt"
 	"net/http"
+	"net/url"
+	"strconv"
 
+	"github.com/koenvanzuijlen/plank/internal/database"
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 	"github.com/koenvanzuijlen/plank/internal/igdb"
 )
@@ -37,6 +41,9 @@ type searchPage struct {
 	PreviousURL       string
 	NextURL           string
 }
+
+// searchPageSize is the number of results on one search page.
+const searchPageSize = 24
 
 // handleSearch renders the search page. It reads the optional query values q and page, searches IGDB when q is set,
 // and shows the page of results, 24 per page, each with its state in the library and on the wishlist of the user.
@@ -112,4 +119,98 @@ func (server *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	}
 
 	server.renderComponent(w, r, http.StatusOK, searchView(page))
+}
+
+// searchQuery holds the query values of the search page: the search text and the page, counted from 1.
+type searchQuery struct {
+	Text string
+	Page int
+}
+
+// parseSearchQuery returns the query of the search page from values. An empty page gives page 1. ok is false for a
+// page that isn't a positive integer.
+func parseSearchQuery(values url.Values) (searchQuery, bool) {
+	text := values.Get("q")
+	pageStr := values.Get("page")
+
+	page := 1
+	if pageStr != "" {
+		var err error
+		page, err = strconv.Atoi(pageStr)
+		if err != nil || page < 1 {
+			return searchQuery{}, false
+		}
+	}
+
+	return searchQuery{
+		Text: text,
+		Page: page,
+	}, true
+}
+
+// searchURL returns the path of a page of the search for text. Page 1 has no page value, so its path is the path that
+// the search form sends.
+func searchURL(text string, page int) string {
+	values := url.Values{"q": {text}}
+	if page > 1 {
+		values.Set("page", strconv.Itoa(page))
+	}
+	return "/search?" + values.Encode()
+}
+
+// pageCount returns the number of pages that total items fill when each page holds size items. 0 items give 0 pages.
+func pageCount(total, size int) int {
+	return (total + size - 1) / size
+}
+
+// pageItems returns the items of page (counted from 1) when each page holds size items. A page after the last page
+// gives nil.
+func pageItems[T any](items []T, page, size int) []T {
+	start := (page - 1) * size
+	if start >= len(items) {
+		return nil
+	}
+	end := min(start+size, len(items))
+	return items[start:end]
+}
+
+// searchResult is one result of the search page: the game from IGDB and the state of the game for the user.
+type searchResult struct {
+	Game  igdb.Game
+	State database.UserGameState
+}
+
+// CanAddToLibrary reports whether "Add to library" changes something: the game is not in the library yet.
+func (r searchResult) CanAddToLibrary() bool {
+	return !r.State.InLibrary
+}
+
+// CanAddToWishlist reports whether "Add to wishlist" changes something: the game is neither in the library nor on the
+// wishlist.
+func (r searchResult) CanAddToWishlist() bool {
+	return !r.State.InLibrary && !r.State.Wishlisted
+}
+
+// searchResults combines the IGDB games of a search page with their state from states, in the same order.
+func searchResults(games []igdb.Game, states map[int64]database.UserGameState) []searchResult {
+	result := make([]searchResult, len(games))
+	for i, game := range games {
+		result[i] = searchResult{
+			Game:  game,
+			State: states[game.ID],
+		}
+	}
+	return result
+}
+
+// searchResultID returns the id of the search result of the game with igdbID, for example "result-1942". The add
+// forms of the result return to it.
+func searchResultID(igdbID int64) string {
+	return "result-" + strconv.FormatInt(igdbID, 10)
+}
+
+// searchPanelID returns the id of a popover of a search result: panel, a dash and the IGDB ID, for example
+// "library-1942".
+func searchPanelID(panel string, igdbID int64) string {
+	return fmt.Sprintf("%s-%d", panel, igdbID)
 }

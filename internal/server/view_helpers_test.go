@@ -9,30 +9,6 @@ import (
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 )
 
-func TestSearchResultID(t *testing.T) {
-	t.Parallel()
-	if got := searchResultID(1942); got != "result-1942" {
-		t.Errorf("searchResultID(1942) = %q, want %q", got, "result-1942")
-	}
-}
-
-func TestSearchPanelID(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		panel  string
-		igdbID int64
-		want   string
-	}{
-		{"library", 1942, "library-1942"},
-		{"list", 80, "list-80"},
-	}
-	for _, tt := range tests {
-		if got := searchPanelID(tt.panel, tt.igdbID); got != tt.want {
-			t.Errorf("searchPanelID(%q, %d) = %q, want %q", tt.panel, tt.igdbID, got, tt.want)
-		}
-	}
-}
-
 func TestDLCTitle(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -229,23 +205,6 @@ func TestPlaythroughPlatformOptions(t *testing.T) {
 				t.Errorf("playthroughPlatformOptions() IGDB IDs = %v, want %v", got, tt.want)
 			}
 		})
-	}
-}
-
-func TestThemeLabel(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		theme database.Theme
-		want  string
-	}{
-		{database.ThemeSystem, "Follow system"},
-		{database.ThemeLight, "Light"},
-		{database.ThemeDark, "Dark"},
-	}
-	for _, tt := range tests {
-		if got := themeLabel(tt.theme); got != tt.want {
-			t.Errorf("themeLabel(%q) = %q, want %q", tt.theme, got, tt.want)
-		}
 	}
 }
 

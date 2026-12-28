@@ -4,6 +4,8 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -972,5 +974,373 @@ func TestHandleAddSavesPlatforms(t *testing.T) {
 				t.Errorf("POST %s platforms = %d, want %d", tt.path, len(details.Platforms), 7)
 			}
 		})
+	}
+}
+
+func TestParseLibraryQuery(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name          string
+		query         string
+		wantOK        bool
+		wantStatuses  []database.GameStatus
+		wantGenre     int64
+		wantSort      sortSelection
+		wantSelecting bool
+	}{
+		{
+			name:         "defaults",
+			query:        "",
+			wantOK:       true,
+			wantStatuses: []database.GameStatus{},
+			wantSort:     sortSelection{"title", "asc"},
+		},
+		{
+			name:         "statuses and sort",
+			query:        "status=backlog&status=&status=completed&sort=added",
+			wantOK:       true,
+			wantStatuses: []database.GameStatus{database.GameStatus("backlog"), database.GameStatus("completed")},
+			wantSort:     sortSelection{"added", "desc"},
+		},
+		{
+			name:         "sort and order",
+			query:        "sort=finished&order=asc",
+			wantOK:       true,
+			wantStatuses: []database.GameStatus{},
+			wantSort:     sortSelection{"finished", "asc"},
+		},
+		{name: "unknown status", query: "status=bogus"},
+		{name: "one unknown status", query: "status=backlog&status=bogus"},
+		{name: "unknown sort", query: "sort=bogus"},
+		{name: "unknown order", query: "order=bogus"},
+		{
+			name:          "select mode",
+			query:         "select=true",
+			wantOK:        true,
+			wantStatuses:  []database.GameStatus{},
+			wantSort:      sortSelection{"title", "asc"},
+			wantSelecting: true,
+		},
+		{name: "select false", query: "select=false"},
+		{name: "select other", query: "select=yes"},
+		{
+			name:         "genre",
+			query:        "genre=12",
+			wantOK:       true,
+			wantStatuses: []database.GameStatus{},
+			wantGenre:    12,
+			wantSort:     sortSelection{"title", "asc"},
+		},
+		{name: "invalid genre", query: "genre=abc"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			values, err := url.ParseQuery(tt.query)
+			if err != nil {
+				t.Fatalf("url.ParseQuery(%q) failed: %v", tt.query, err)
+			}
+
+			got, ok := parseLibraryQuery(values)
+			if ok != tt.wantOK {
+				t.Fatalf("parseLibraryQuery(%q) ok = %v, want %v", tt.query, ok, tt.wantOK)
+			}
+			if !ok {
+				return
+			}
+			if !slices.Equal(got.Statuses, tt.wantStatuses) {
+				t.Errorf("parseLibraryQuery(%q).Statuses = %v, want %v", tt.query, got.Statuses, tt.wantStatuses)
+			}
+			if got.Genre != tt.wantGenre {
+				t.Errorf("parseLibraryQuery(%q).Genre = %d, want %d", tt.query, got.Genre, tt.wantGenre)
+			}
+			if got.Sort != tt.wantSort {
+				t.Errorf("parseLibraryQuery(%q).Sort = %v, want %v", tt.query, got.Sort, tt.wantSort)
+			}
+			if got.Selecting != tt.wantSelecting {
+				t.Errorf("parseLibraryQuery(%q).Selecting = %v, want %v", tt.query, got.Selecting, tt.wantSelecting)
+			}
+		})
+	}
+}
+
+func TestLibraryQueryURL(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name  string
+		query libraryQuery
+		want  string
+	}{
+		{
+			name:  "normal",
+			query: libraryQuery{Sort: sortSelection{Field: "title", Order: sortOrderAsc}},
+			want:  "/library?order=asc&sort=title",
+		},
+		{
+			name:  "select mode",
+			query: libraryQuery{Sort: sortSelection{Field: "title", Order: sortOrderAsc}, Selecting: true},
+			want:  "/library?order=asc&select=true&sort=title",
+		},
+		{
+			name: "select mode with statuses",
+			query: libraryQuery{
+				Statuses:  []database.GameStatus{database.GameStatusCompleted, database.GameStatusBacklog},
+				Sort:      sortSelection{Field: "added", Order: sortOrderDesc},
+				Selecting: true,
+			},
+			want: "/library?order=desc&select=true&sort=added&status=backlog&status=completed",
+		},
+		{
+			name: "genre",
+			query: libraryQuery{
+				Statuses: []database.GameStatus{database.GameStatusPlaying},
+				Genre:    12,
+				Sort:     sortSelection{Field: "title", Order: sortOrderAsc},
+			},
+			want: "/library?genre=12&order=asc&sort=title&status=playing",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.query.URL(); got != tt.want {
+				t.Errorf("URL() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestLibraryQueryOrderToggleURL(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name  string
+		query libraryQuery
+		want  string
+	}{
+		{
+			name:  "ascending becomes descending",
+			query: libraryQuery{Sort: sortSelection{Field: "title", Order: sortOrderAsc}},
+			want:  "/library?order=desc&sort=title",
+		},
+		{
+			name: "descending becomes ascending and keeps statuses",
+			query: libraryQuery{
+				Statuses: []database.GameStatus{database.GameStatusBacklog},
+				Sort:     sortSelection{Field: "started", Order: sortOrderDesc},
+			},
+			want: "/library?order=asc&sort=started&status=backlog",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.query.OrderToggleURL(); got != tt.want {
+				t.Errorf("OrderToggleURL() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestLibraryQuerySelectToggleURL(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name  string
+		query libraryQuery
+		want  string
+	}{
+		{
+			name:  "switch on",
+			query: libraryQuery{Sort: sortSelection{Field: "title", Order: sortOrderAsc}},
+			want:  "/library?order=asc&select=true&sort=title",
+		},
+		{
+			name: "switch off",
+			query: libraryQuery{
+				Statuses:  []database.GameStatus{database.GameStatusBacklog},
+				Sort:      sortSelection{Field: "title", Order: sortOrderAsc},
+				Selecting: true,
+			},
+			want: "/library?order=asc&sort=title&status=backlog",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			before := tt.query.Selecting
+			if got := tt.query.SelectToggleURL(); got != tt.want {
+				t.Errorf("SelectToggleURL() = %q, want %q", got, tt.want)
+			}
+			if tt.query.Selecting != before {
+				t.Errorf("Selecting after SelectToggleURL() = %v, want %v", tt.query.Selecting, before)
+			}
+		})
+	}
+}
+
+func TestLibraryQueryEditURL(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name  string
+		query libraryQuery
+		want  string
+	}{
+		{
+			name:  "without statuses",
+			query: libraryQuery{Sort: sortSelection{Field: "title", Order: sortOrderAsc}},
+			want:  "/library/edit?order=asc&sort=title",
+		},
+		{
+			name: "select mode dropped",
+			query: libraryQuery{
+				Statuses:  []database.GameStatus{database.GameStatusBacklog},
+				Sort:      sortSelection{Field: "added", Order: sortOrderDesc},
+				Selecting: true,
+			},
+			want: "/library/edit?order=desc&sort=added&status=backlog",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.query.EditURL(); got != tt.want {
+				t.Errorf("EditURL() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestLibraryQueryStatusToggles(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name       string
+		query      libraryQuery
+		status     database.GameStatus
+		wantActive bool
+		wantHref   string
+	}{
+		{
+			name:     "no filter adds the status",
+			query:    libraryQuery{Sort: sortSelection{Field: "title", Order: sortOrderAsc}},
+			status:   database.GameStatusShelved,
+			wantHref: "/library?order=asc&sort=title&status=shelved",
+		},
+		{
+			name: "adds the status in the fixed order",
+			query: libraryQuery{
+				Statuses: []database.GameStatus{database.GameStatusShelved},
+				Sort:     sortSelection{Field: "added", Order: sortOrderDesc},
+			},
+			status:   database.GameStatusBacklog,
+			wantHref: "/library?order=desc&sort=added&status=backlog&status=shelved",
+		},
+		{
+			name: "removes an active status",
+			query: libraryQuery{
+				Statuses: []database.GameStatus{database.GameStatusShelved, database.GameStatusBacklog},
+				Sort:     sortSelection{Field: "title", Order: sortOrderAsc},
+			},
+			status:     database.GameStatusShelved,
+			wantActive: true,
+			wantHref:   "/library?order=asc&sort=title&status=backlog",
+		},
+		{
+			name: "removing the last status shows all",
+			query: libraryQuery{
+				Statuses: []database.GameStatus{database.GameStatusPlaying},
+				Sort:     sortSelection{Field: "title", Order: sortOrderAsc},
+			},
+			status:     database.GameStatusPlaying,
+			wantActive: true,
+			wantHref:   "/library?order=asc&sort=title",
+		},
+		{
+			name: "duplicate statuses appear once",
+			query: libraryQuery{
+				Statuses: []database.GameStatus{database.GameStatusPlaying, database.GameStatusPlaying},
+				Sort:     sortSelection{Field: "title", Order: sortOrderAsc},
+			},
+			status:   database.GameStatusBacklog,
+			wantHref: "/library?order=asc&sort=title&status=backlog&status=playing",
+		},
+		{
+			name:     "keeps select mode",
+			query:    libraryQuery{Sort: sortSelection{Field: "title", Order: sortOrderAsc}, Selecting: true},
+			status:   database.GameStatusBacklog,
+			wantHref: "/library?order=asc&select=true&sort=title&status=backlog",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			toggles := tt.query.StatusToggles()
+			i := slices.IndexFunc(toggles, func(toggle libraryStatusToggle) bool { return toggle.Status == tt.status })
+			if i == -1 {
+				t.Fatalf("StatusToggles() has no toggle for %q", tt.status)
+			}
+			if toggles[i].Active != tt.wantActive {
+				t.Errorf("StatusToggles()[%q].Active = %v, want %v", tt.status, toggles[i].Active, tt.wantActive)
+			}
+			if toggles[i].Href != tt.wantHref {
+				t.Errorf("StatusToggles()[%q].Href = %q, want %q", tt.status, toggles[i].Href, tt.wantHref)
+			}
+		})
+	}
+}
+
+// TestLibraryQueryStatusTogglesKeepsQuery checks that StatusToggles does not change the statuses of the query.
+func TestLibraryQueryStatusTogglesKeepsQuery(t *testing.T) {
+	t.Parallel()
+	// The query slice has room for one more status, so an append without a copy writes into backing[1].
+	backing := []database.GameStatus{database.GameStatusShelved, database.GameStatusCompleted}
+	libraryQuery{Statuses: backing[:1], Sort: librarySorts.Default()}.StatusToggles()
+
+	want := []database.GameStatus{database.GameStatusShelved, database.GameStatusCompleted}
+	if !slices.Equal(backing, want) {
+		t.Errorf("statuses after StatusToggles() = %v, want %v", backing, want)
+	}
+}
+
+func TestFilterLibrary(t *testing.T) {
+	t.Parallel()
+	entries := func() []database.LibraryEntry {
+		e := entryBuilder()
+		return []database.LibraryEntry{
+			e("A", database.GameStatusPlaying, nil, nil),
+			e("B", database.GameStatusBacklog, nil, nil),
+			e("C", database.GameStatusPlaying, nil, nil),
+			e("D", "", nil, nil),
+		}
+	}
+
+	tests := []struct {
+		name     string
+		statuses []database.GameStatus
+		want     []string
+	}{
+		{"matching status", []database.GameStatus{database.GameStatusPlaying}, []string{"A", "C"}},
+		{"no statuses returns all", nil, []string{"A", "B", "C", "D"}},
+		{"status nobody has", []database.GameStatus{database.GameStatusRetired}, []string{}},
+		{
+			"several statuses",
+			[]database.GameStatus{database.GameStatusPlaying, database.GameStatusBacklog},
+			[]string{"A", "B", "C"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := titles(filterLibrary(entries(), tt.statuses))
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("filterLibrary(%v) = %v, want %v", tt.statuses, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestLibraryGenreURL(t *testing.T) {
+	t.Parallel()
+	want := "/library?genre=12&order=asc&sort=title"
+	if got := libraryGenreURL(12); got != want {
+		t.Errorf("libraryGenreURL(12) = %q, want %q", got, want)
 	}
 }

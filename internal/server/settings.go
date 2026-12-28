@@ -27,16 +27,6 @@ var accountSavedMessages = map[string]string{
 	"password": "Password changed. Other sessions are signed out.",
 }
 
-// renderSettingsAccount renders the account page of the settings of the signed-in user with status. It fills
-// page.User, and page.Username when it is empty.
-func (server *Server) renderSettingsAccount(w http.ResponseWriter, r *http.Request, status int, page settingsAccountPage) {
-	page.User = currentUser(r)
-	if page.Username == "" {
-		page.Username = page.User.Username
-	}
-	server.renderComponent(w, r, status, settingsAccountView(page))
-}
-
 // handleSettingsAccount renders the account page of the settings. It reads query value saved, and shows the message
 // of a successful change for a known value.
 func (server *Server) handleSettingsAccount(w http.ResponseWriter, r *http.Request) {
@@ -124,6 +114,16 @@ func (server *Server) handleChangePassword(w http.ResponseWriter, r *http.Reques
 	http.Redirect(w, r, "/settings/account?saved=password", http.StatusSeeOther)
 }
 
+// renderSettingsAccount renders the account page of the settings of the signed-in user with status. It fills
+// page.User, and page.Username when it is empty.
+func (server *Server) renderSettingsAccount(w http.ResponseWriter, r *http.Request, status int, page settingsAccountPage) {
+	page.User = currentUser(r)
+	if page.Username == "" {
+		page.Username = page.User.Username
+	}
+	server.renderComponent(w, r, status, settingsAccountView(page))
+}
+
 // settingsPreferencesPage is the data for settingsPreferencesView. Saved is the message of a successful change.
 // ThemeError and TimeZoneError are the messages of a failed change in that section. Theme is the checked theme.
 // TimeZone is the value of the time zone field. ServerTimeZone is the name of the server time zone, or "" if it has
@@ -142,20 +142,6 @@ type settingsPreferencesPage struct {
 var preferencesSavedMessages = map[string]string{
 	"time-zone": "Time zone saved.",
 	"theme":     "Theme saved.",
-}
-
-// renderSettingsPreferences renders the preferences page of the settings of the signed-in user with status. It fills
-// page.ServerTimeZone, page.Theme when it is empty, and page.TimeZone when it is empty and no time zone error is set.
-func (server *Server) renderSettingsPreferences(w http.ResponseWriter, r *http.Request, status int, page settingsPreferencesPage) {
-	user := currentUser(r)
-	if page.TimeZone == "" && page.TimeZoneError == "" && user.TimeZone != nil {
-		page.TimeZone = *user.TimeZone
-	}
-	if page.Theme == "" {
-		page.Theme = user.Theme
-	}
-	page.ServerTimeZone = serverTimeZoneLabel()
-	server.renderComponent(w, r, status, settingsPreferencesView(page))
 }
 
 // handleSettingsPreferences renders the preferences page of the settings. It reads query value saved, and shows the
@@ -209,6 +195,20 @@ func (server *Server) handleSetTimeZone(w http.ResponseWriter, r *http.Request) 
 	http.Redirect(w, r, "/settings/preferences?saved=time-zone", http.StatusSeeOther)
 }
 
+// renderSettingsPreferences renders the preferences page of the settings of the signed-in user with status. It fills
+// page.ServerTimeZone, page.Theme when it is empty, and page.TimeZone when it is empty and no time zone error is set.
+func (server *Server) renderSettingsPreferences(w http.ResponseWriter, r *http.Request, status int, page settingsPreferencesPage) {
+	user := currentUser(r)
+	if page.TimeZone == "" && page.TimeZoneError == "" && user.TimeZone != nil {
+		page.TimeZone = *user.TimeZone
+	}
+	if page.Theme == "" {
+		page.Theme = user.Theme
+	}
+	page.ServerTimeZone = serverTimeZoneLabel()
+	server.renderComponent(w, r, status, settingsPreferencesView(page))
+}
+
 // serverTimeZoneLabel returns the name of the server time zone for the settings page, or "" if Go knows the zone only
 // as Local.
 func serverTimeZoneLabel() string {
@@ -217,4 +217,16 @@ func serverTimeZoneLabel() string {
 		return ""
 	}
 	return local
+}
+
+// themeLabel returns the text of theme in the theme setting.
+func themeLabel(theme database.Theme) string {
+	switch theme {
+	case database.ThemeLight:
+		return "Light"
+	case database.ThemeDark:
+		return "Dark"
+	default:
+		return "Follow system"
+	}
 }

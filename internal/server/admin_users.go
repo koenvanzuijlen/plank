@@ -19,24 +19,6 @@ type adminUsersPage struct {
 	NewRole     database.UserRole
 }
 
-// renderAdminUsers renders the admin page with all users and status. It fills page.Users and page.SelfID, and sets
-// page.NewRole to the role user when it is empty.
-func (server *Server) renderAdminUsers(w http.ResponseWriter, r *http.Request, status int, page adminUsersPage) {
-	users, err := server.store.ListUsers(r.Context())
-	if err != nil {
-		server.renderFailure(w, r, "list users", err)
-		return
-	}
-
-	page.Users = users
-	page.SelfID = currentUser(r).ID
-	if page.NewRole == "" {
-		page.NewRole = database.UserRoleUser
-	}
-
-	server.renderComponent(w, r, status, adminUsersView(page))
-}
-
 // handleAdminUsers renders all users with the forms to manage them. It reads no input.
 func (server *Server) handleAdminUsers(w http.ResponseWriter, r *http.Request) {
 	server.renderAdminUsers(w, r, http.StatusOK, adminUsersPage{})
@@ -83,25 +65,6 @@ func (server *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	http.Redirect(w, r, "/admin/users", http.StatusSeeOther)
-}
-
-// adminTargetUserID returns the user ID in the path of an admin action. It renders a 404 for an ID that is not valid.
-// When the ID is the own account and ownAccountError is not empty, it renders the admin page with ownAccountError and
-// a 400. ok is false after an error page.
-func (server *Server) adminTargetUserID(w http.ResponseWriter, r *http.Request, ownAccountError string) (int64, bool) {
-	userID, ok := server.pathID(w, r, "userID")
-	if !ok {
-		return 0, false
-	}
-
-	if ownAccountError != "" && userID == currentUser(r).ID {
-		server.renderAdminUsers(w, r, http.StatusBadRequest, adminUsersPage{
-			Error: ownAccountError,
-		})
-		return 0, false
-	}
-
-	return userID, true
 }
 
 // handleAdminRenameUser changes the username of a user. It reads path value userID and form value username, and
@@ -218,4 +181,41 @@ func (server *Server) handleDeleteUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	http.Redirect(w, r, "/admin/users", http.StatusSeeOther)
+}
+
+// renderAdminUsers renders the admin page with all users and status. It fills page.Users and page.SelfID, and sets
+// page.NewRole to the role user when it is empty.
+func (server *Server) renderAdminUsers(w http.ResponseWriter, r *http.Request, status int, page adminUsersPage) {
+	users, err := server.store.ListUsers(r.Context())
+	if err != nil {
+		server.renderFailure(w, r, "list users", err)
+		return
+	}
+
+	page.Users = users
+	page.SelfID = currentUser(r).ID
+	if page.NewRole == "" {
+		page.NewRole = database.UserRoleUser
+	}
+
+	server.renderComponent(w, r, status, adminUsersView(page))
+}
+
+// adminTargetUserID returns the user ID in the path of an admin action. It renders a 404 for an ID that is not valid.
+// When the ID is the own account and ownAccountError is not empty, it renders the admin page with ownAccountError and
+// a 400. ok is false after an error page.
+func (server *Server) adminTargetUserID(w http.ResponseWriter, r *http.Request, ownAccountError string) (int64, bool) {
+	userID, ok := server.pathID(w, r, "userID")
+	if !ok {
+		return 0, false
+	}
+
+	if ownAccountError != "" && userID == currentUser(r).ID {
+		server.renderAdminUsers(w, r, http.StatusBadRequest, adminUsersPage{
+			Error: ownAccountError,
+		})
+		return 0, false
+	}
+
+	return userID, true
 }

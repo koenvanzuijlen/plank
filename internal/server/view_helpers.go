@@ -17,28 +17,6 @@ func gameURL(igdbID int64) string {
 	return fmt.Sprintf("/games/%d", igdbID)
 }
 
-// searchResultID returns the id of the search result of the game with igdbID, for example "result-1942". The add
-// forms of the result return to it.
-func searchResultID(igdbID int64) string {
-	return "result-" + strconv.FormatInt(igdbID, 10)
-}
-
-// searchPanelID returns the id of a popover of a search result: panel, a dash and the IGDB ID, for example
-// "library-1942".
-func searchPanelID(panel string, igdbID int64) string {
-	return fmt.Sprintf("%s-%d", panel, igdbID)
-}
-
-// gameListURL returns the path of the page of the list with the given ID.
-func gameListURL(listID int64) string {
-	return fmt.Sprintf("/lists/%d", listID)
-}
-
-// yearReviewURL returns the path of the year in review of year.
-func yearReviewURL(year int) string {
-	return fmt.Sprintf("/stats/%d", year)
-}
-
 // ratingScore returns the rating as a number of stars from 0.5 to 5, without trailing zeros ("4.5", "5").
 func ratingScore(rating int64) string {
 	starCount := float64(rating) / 2
@@ -133,16 +111,4 @@ func layoutTheme(ctx context.Context) database.Theme {
 		return database.ThemeSystem
 	}
 	return user.Theme
-}
-
-// themeLabel returns the text of theme in the theme setting.
-func themeLabel(theme database.Theme) string {
-	switch theme {
-	case database.ThemeLight:
-		return "Light"
-	case database.ThemeDark:
-		return "Dark"
-	default:
-		return "Follow system"
-	}
 }

@@ -4,10 +4,13 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/koenvanzuijlen/plank/internal/database"
 	"github.com/koenvanzuijlen/plank/internal/igdb"
 )
 
@@ -338,5 +341,173 @@ func TestHandleSearchUserGameState(t *testing.T) {
 				t.Errorf("wishlist badge shown = %v, want %v", got, tt.wantWishlist)
 			}
 		})
+	}
+}
+
+// TestParseSearchQuery checks the default page and that a page that isn't a positive integer is rejected.
+func TestParseSearchQuery(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		query  string
+		want   searchQuery
+		wantOK bool
+	}{
+		{query: "", want: searchQuery{Text: "", Page: 1}, wantOK: true},
+		{query: "q=mario", want: searchQuery{Text: "mario", Page: 1}, wantOK: true},
+		{query: "q=mario&page=1", want: searchQuery{Text: "mario", Page: 1}, wantOK: true},
+		{query: "q=mario&page=3", want: searchQuery{Text: "mario", Page: 3}, wantOK: true},
+		{query: "q=mario&page=", want: searchQuery{Text: "mario", Page: 1}, wantOK: true},
+		{query: "q=mario&page=0", want: searchQuery{}, wantOK: false},
+		{query: "q=mario&page=-1", want: searchQuery{}, wantOK: false},
+		{query: "q=mario&page=abc", want: searchQuery{}, wantOK: false},
+		{query: "q=mario&page=1.5", want: searchQuery{}, wantOK: false},
+	}
+
+	for _, tt := range tests {
+		values, err := url.ParseQuery(tt.query)
+		if err != nil {
+			t.Fatalf("url.ParseQuery(%q) failed: %v", tt.query, err)
+		}
+		got, ok := parseSearchQuery(values)
+		if ok != tt.wantOK {
+			t.Errorf("parseSearchQuery(%q) ok = %v, want %v", tt.query, ok, tt.wantOK)
+		}
+		if got != tt.want {
+			t.Errorf("parseSearchQuery(%q) = %+v, want %+v", tt.query, got, tt.want)
+		}
+	}
+}
+
+// TestSearchURL checks that page 1 has no page value and that the text is escaped.
+func TestSearchURL(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		text string
+		page int
+		want string
+	}{
+		{text: "mario", page: 1, want: "/search?q=mario"},
+		{text: "mario", page: 2, want: "/search?page=2&q=mario"},
+		{text: `say "hi"`, page: 1, want: "/search?q=say+%22hi%22"},
+	}
+
+	for _, tt := range tests {
+		if got := searchURL(tt.text, tt.page); got != tt.want {
+			t.Errorf("searchURL(%q, %d) = %q, want %q", tt.text, tt.page, got, tt.want)
+		}
+	}
+}
+
+// TestPageCount checks that a partial page counts as a page and that 0 items give 0 pages.
+func TestPageCount(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		total, size int
+		want        int
+	}{
+		{total: 0, size: 24, want: 0},
+		{total: 1, size: 24, want: 1},
+		{total: 24, size: 24, want: 1},
+		{total: 25, size: 24, want: 2},
+		{total: 500, size: 24, want: 21},
+	}
+
+	for _, tt := range tests {
+		if got := pageCount(tt.total, tt.size); got != tt.want {
+			t.Errorf("pageCount(%d, %d) = %d, want %d", tt.total, tt.size, got, tt.want)
+		}
+	}
+}
+
+// TestPageItems checks the items of full pages, of the last partial page and of a page after the last page.
+func TestPageItems(t *testing.T) {
+	t.Parallel()
+	items := []int{1, 2, 3, 4, 5}
+	tests := []struct {
+		page int
+		want []int
+	}{
+		{page: 1, want: []int{1, 2}},
+		{page: 2, want: []int{3, 4}},
+		{page: 3, want: []int{5}},
+		{page: 4, want: []int{}},
+	}
+
+	for _, tt := range tests {
+		if got := pageItems(items, tt.page, 2); !slices.Equal(got, tt.want) {
+			t.Errorf("pageItems(%v, %d, 2) = %v, want %v", items, tt.page, got, tt.want)
+		}
+	}
+}
+
+// TestSearchResultCan checks which add forms change something for each state of a game.
+func TestSearchResultCan(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name         string
+		state        database.UserGameState
+		wantLibrary  bool
+		wantWishlist bool
+	}{
+		{"neither", database.UserGameState{}, true, true},
+		{"wishlist", database.UserGameState{Wishlisted: true}, true, false},
+		{"library", database.UserGameState{InLibrary: true, Status: "backlog"}, false, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result := searchResult{State: tt.state}
+			if got := result.CanAddToLibrary(); got != tt.wantLibrary {
+				t.Errorf("CanAddToLibrary() = %v, want %v", got, tt.wantLibrary)
+			}
+			if got := result.CanAddToWishlist(); got != tt.wantWishlist {
+				t.Errorf("CanAddToWishlist() = %v, want %v", got, tt.wantWishlist)
+			}
+		})
+	}
+}
+
+// TestSearchResults checks that the results keep the order of the games, and that a game without a state gets the zero
+// state.
+func TestSearchResults(t *testing.T) {
+	t.Parallel()
+	games := []igdb.Game{{ID: 1942, Name: "A"}, {ID: 80, Name: "B"}}
+	states := map[int64]database.UserGameState{1942: {InLibrary: true}}
+
+	results := searchResults(games, states)
+	if len(results) != 2 {
+		t.Fatalf("len(searchResults()) = %d, want 2", len(results))
+	}
+	if results[0].Game.ID != 1942 || results[1].Game.ID != 80 {
+		t.Errorf("searchResults() IDs = [%d %d], want [1942 80]", results[0].Game.ID, results[1].Game.ID)
+	}
+	if !results[0].State.InLibrary {
+		t.Errorf("results[0].State.InLibrary = false, want true")
+	}
+	if results[1].State != (database.UserGameState{}) {
+		t.Errorf("results[1].State = %v, want the zero state", results[1].State)
+	}
+}
+
+func TestSearchResultID(t *testing.T) {
+	t.Parallel()
+	if got := searchResultID(1942); got != "result-1942" {
+		t.Errorf("searchResultID(1942) = %q, want %q", got, "result-1942")
+	}
+}
+
+func TestSearchPanelID(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		panel  string
+		igdbID int64
+		want   string
+	}{
+		{"library", 1942, "library-1942"},
+		{"list", 80, "list-80"},
+	}
+	for _, tt := range tests {
+		if got := searchPanelID(tt.panel, tt.igdbID); got != tt.want {
+			t.Errorf("searchPanelID(%q, %d) = %q, want %q", tt.panel, tt.igdbID, got, tt.want)
+		}
 	}
 }

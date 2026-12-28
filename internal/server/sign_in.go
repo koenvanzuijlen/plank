@@ -17,18 +17,6 @@ type setupPage struct {
 	Error    string
 }
 
-// signInPage is the data for signInView: the submitted username, the message of a failed attempt and the page to
-// open after sign-in.
-type signInPage struct {
-	Username string
-	Error    string
-	Next     string
-}
-
-// dummyPasswordHash is a valid hash that no account uses. A sign-in with an unknown username verifies against it, so
-// the response time does not show whether the username exists. It is computed on first use.
-var dummyPasswordHash = sync.OnceValue(func() string { return auth.HashPassword("plank dummy password") })
-
 // handleSetupPage renders the form that creates the first admin account. It renders a 404 when an admin already
 // exists. It reads no input.
 func (server *Server) handleSetupPage(w http.ResponseWriter, r *http.Request) {
@@ -90,6 +78,14 @@ func (server *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
+// signInPage is the data for signInView: the submitted username, the message of a failed attempt and the page to
+// open after sign-in.
+type signInPage struct {
+	Username string
+	Error    string
+	Next     string
+}
+
 // handleSignInPage renders the sign-in form. Before the first admin exists, it redirects to the setup page. A
 // signed-in user goes to the next page without the form. It reads the session cookie and query value next, the page
 // to open after sign-in. An invalid next gives the home page.
@@ -120,6 +116,10 @@ func (server *Server) handleSignInPage(w http.ResponseWriter, r *http.Request) {
 		Next: next,
 	}))
 }
+
+// dummyPasswordHash is a valid hash that no account uses. A sign-in with an unknown username verifies against it, so
+// the response time does not show whether the username exists. It is computed on first use.
+var dummyPasswordHash = sync.OnceValue(func() string { return auth.HashPassword("plank dummy password") })
 
 // handleSignIn signs in the user with the username and the password. A wrong username or password renders the form
 // again with a 401. After too many attempts without success, it renders the form with a 429 and does not check the
