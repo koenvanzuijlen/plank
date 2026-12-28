@@ -52,6 +52,10 @@ CI runs these checks and govulncheck on every pull request. Run `mise run check`
 - Use a feature as the scope (`library`, `wishlist`, `lists`, `game`, `search`, `home`, `dlc`, `account`, `admin`, `stats`), not a Go package. Leave the scope out when no feature fits.
 - Use a specific type instead of `chore`: `build`, `ci`, `docs`, `refactor`, `style` or `test`. Only `feat`, `fix`, `perf`, `revert` and `deps` appear in the changelog.
 
+## Code
+
+[AGENTS.md](AGENTS.md) holds the design rules, the code style, the rules for doc comments and the rules for tests. They apply to people and to AI tools.
+
 ## Migrations
 
 Migrations are in `internal/database/migrations`. A migration on `main` never changes: CI fails a pull request that edits, deletes or renames one. Add a new migration with `mise run migrate-new <name>`. Plank backs up the database before it runs new migrations.
