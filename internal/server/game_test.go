@@ -438,26 +438,6 @@ func TestHandleGameNotInLibraryForms(t *testing.T) {
 	assertBodyContains(t, w, "Not in your library.")
 }
 
-func TestHandleAddWishlistedGameToLibrary(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	wishlistTestGame(t, server)
-
-	w := postForm(t, server, "/games/1942/library", "platform_id=6")
-	if w.Code != http.StatusSeeOther {
-		t.Fatalf("add to library status = %d, want %d", w.Code, http.StatusSeeOther)
-	}
-	assertLocation(t, w, "/games/1942")
-
-	details := getTestGame(t, server)
-	if details.Wishlisted {
-		t.Error("Wishlisted = true, want false")
-	}
-	if details.Status != "backlog" {
-		t.Errorf("Status = %q, want %q", details.Status, "backlog")
-	}
-}
-
 func TestHandleGameActivePlaythrough(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
@@ -540,6 +520,26 @@ func TestHandleGameCopyDLCs(t *testing.T) {
 	assertBodyNotContains(t, w, "DLC owned")
 }
 
+// TestHandleAddOwnedCopyForm checks that the form offers only platforms on which the user does not own the game.
+func TestHandleAddOwnedCopyForm(t *testing.T) {
+	t.Parallel()
+	server := newTestServer(t)
+	addTestGame(t, server)
+
+	w := getTestGamePage(t, server)
+	assertBodyContains(t, w, `action="/games/1942/copies"`)
+	assertBodyContains(t, w, `<option value="48">`)
+
+	_, form, ok := strings.Cut(w.Body.String(), `action="/games/1942/copies"`)
+	if !ok {
+		t.Fatal("copies form not found")
+	}
+	form, _, _ = strings.Cut(form, "</form>")
+	if strings.Contains(form, `value="6"`) {
+		t.Errorf("copies form offers PC, which is already owned:\n%s", form)
+	}
+}
+
 func TestHandleGameDLCsNotInLibrary(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
@@ -605,126 +605,6 @@ func TestHandleGameNoDLCs(t *testing.T) {
 	}
 }
 
-func TestHandleUpdateGameValidation(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name       string
-		path       string
-		body       string
-		wantStatus int
-	}{
-		{"bad id", "/games/abc/details", "status=backlog&rating=10", http.StatusNotFound},
-		{"no status", "/games/1942/details", "rating=10", http.StatusBadRequest},
-		{"invalid status", "/games/1942/details", "status=invalid&rating=10", http.StatusBadRequest},
-		{"low rating", "/games/1942/details", "status=backlog&rating=0", http.StatusBadRequest},
-		{"high rating", "/games/1942/details", "status=backlog&rating=11", http.StatusBadRequest},
-		{"invalid rating", "/games/1942/details", "status=backlog&rating=abc", http.StatusBadRequest},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			server := newTestServer(t)
-			w := postForm(t, server, tt.path, tt.body)
-
-			if w.Code != tt.wantStatus {
-				t.Errorf("status = %d, want %d", w.Code, tt.wantStatus)
-			}
-		})
-	}
-}
-
-func TestHandleUpdateGame(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	addTestGame(t, server)
-
-	w := postForm(t, server, "/games/1942/details", "status=completed&rating=9")
-	if w.Code != http.StatusSeeOther {
-		t.Fatalf("update game status = %d, want %d", w.Code, http.StatusSeeOther)
-	}
-	assertLocation(t, w, "/games/1942")
-	details := getTestGame(t, server)
-	if details.Status != "completed" {
-		t.Errorf("status = %q, want %q", details.Status, "completed")
-	}
-	if details.Rating != 9 {
-		t.Errorf("rating = %d, want %d", details.Rating, 9)
-	}
-}
-
-func TestHandleUpdateGameNoRating(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	addTestGame(t, server)
-
-	w := postForm(t, server, "/games/1942/details", "status=completed&rating=")
-	if w.Code != http.StatusSeeOther {
-		t.Fatalf("update game status = %d, want %d", w.Code, http.StatusSeeOther)
-	}
-	assertLocation(t, w, "/games/1942")
-	details := getTestGame(t, server)
-	if details.Status != "completed" {
-		t.Errorf("status = %q, want %q", details.Status, "completed")
-	}
-	if details.Rating != 0 {
-		t.Errorf("rating = %d, want %d", details.Rating, 0)
-	}
-}
-
-func TestHandleUpdateGameNotes(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name  string
-		notes string
-		want  string
-	}{
-		{"trimmed", "  Buy the GOTY edition  ", "Buy the GOTY edition"},
-		{"whitespace only", "   ", ""},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			server := newTestServer(t)
-			addTestGame(t, server)
-
-			body := url.Values{"status": {"completed"}, "notes": {tt.notes}}.Encode()
-			w := postForm(t, server, "/games/1942/details", body)
-			if w.Code != http.StatusSeeOther {
-				t.Fatalf("update game status = %d, want %d", w.Code, http.StatusSeeOther)
-			}
-			if got := getTestGame(t, server).Notes; got != tt.want {
-				t.Errorf("notes = %q, want %q", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestHandleUpdateGameNotesLength(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name  string
-		notes string
-		want  int
-	}{
-		{"over limit", strings.Repeat("a", maxNotesLength+1), http.StatusBadRequest},
-		{"at limit", strings.Repeat("a", maxNotesLength), http.StatusSeeOther},
-		{"multibyte at limit", strings.Repeat("é", maxNotesLength), http.StatusSeeOther},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			server := newTestServer(t)
-			addTestGame(t, server)
-
-			body := url.Values{"status": {"completed"}, "notes": {tt.notes}}.Encode()
-			w := postForm(t, server, "/games/1942/details", body)
-			if w.Code != tt.want {
-				t.Errorf("update game status = %d, want %d", w.Code, tt.want)
-			}
-		})
-	}
-}
-
 func TestHandleGameNotesPrefill(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
@@ -738,17 +618,6 @@ func TestHandleGameNotesPrefill(t *testing.T) {
 
 	w = getTestGamePage(t, server)
 	assertBodyContains(t, w, "&lt;b&gt;hi&lt;/b&gt;</textarea>")
-}
-
-func TestHandleUpdateGameWishlisted(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	wishlistTestGame(t, server)
-
-	w := postForm(t, server, "/games/1942/details", "status=completed&rating=9")
-	if w.Code != http.StatusNotFound {
-		t.Fatalf("update game status = %d, want %d", w.Code, http.StatusNotFound)
-	}
 }
 
 func TestHandleGamePlaythroughEditFormSelectedPlatform(t *testing.T) {

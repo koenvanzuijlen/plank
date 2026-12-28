@@ -6,39 +6,12 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
-	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/koenvanzuijlen/plank/internal/database"
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 	"github.com/koenvanzuijlen/plank/internal/igdb"
 )
-
-// maxNotesLength defines the maximum allowed length for game notes.
-const maxNotesLength = 10_000
-
-// igdbPageTimeout is the longest time that a page waits for one IGDB request. It is shorter than the limit of the
-// IGDB client, because the user sees no page during the wait.
-const igdbPageTimeout = 3 * time.Second
-
-// outcomeOption is a playthrough outcome as offered on the game page.
-type outcomeOption struct {
-	Value string
-	Label string
-}
-
-// outcomeOptions returns all playthrough outcomes in display order with their labels, for the outcome buttons.
-func outcomeOptions() []outcomeOption {
-	options := make([]outcomeOption, 0, len(database.PlaythroughOutcomes))
-	for _, outcome := range database.PlaythroughOutcomes {
-		options = append(options, outcomeOption{
-			Value: string(outcome),
-			Label: outcomeLabel(string(outcome)),
-		})
-	}
-	return options
-}
 
 // gamePage represents the data needed to render the game detail page.
 type gamePage struct {
@@ -54,25 +27,6 @@ type gamePage struct {
 	CanAddDLC           bool             // the game is a DLC outside the library, and its base game is in the library
 	GameLists           []dbgen.GameList // the lists of the user that hold the game, by name
 	GameListOptions     []dbgen.GameList // the other lists of the user, for the add form, by name
-}
-
-// fetchGame fetches a game from IGDB, caches it in the catalog with its platforms, and returns it. Only the IGDB call
-// is limited to igdbPageTimeout. Errors wrap the IGDB error, so callers can check for igdb.ErrGameNotFound.
-func (server *Server) fetchGame(ctx context.Context, igdbID int64) (igdb.Game, error) {
-	now := server.now().UTC()
-
-	igdbCtx, cancel := context.WithTimeout(ctx, igdbPageTimeout)
-	defer cancel()
-	game, err := server.igdbClient.GameByID(igdbCtx, igdbID)
-	if err != nil {
-		return igdb.Game{}, fmt.Errorf("fetch from igdb: %w", err)
-	}
-
-	err = server.store.SaveGame(ctx, catalogGameFromIGDB(game), now)
-	if err != nil {
-		return igdb.Game{}, fmt.Errorf("save game: %w", err)
-	}
-	return game, nil
 }
 
 // handleGame renders the game page of any game: from the library, the wishlist, or only the catalog. It shows the
@@ -103,6 +57,31 @@ func (server *Server) handleGame(w http.ResponseWriter, r *http.Request) {
 		http.StatusOK,
 		gameView(newGamePage(overview, lists, otherLists, userLocation(currentUser(r)))),
 	)
+}
+
+// handleRefreshGame fetches a game from IGDB and caches it with its platforms, and for a base game also its DLC list.
+// It reads path value igdbID, and redirects to the game page. It answers 404 if IGDB doesn't know the game.
+func (server *Server) handleRefreshGame(w http.ResponseWriter, r *http.Request) {
+	igdbID, ok := server.pathID(w, r, "igdbID")
+	if !ok {
+		return
+	}
+
+	game, err := server.fetchGame(r.Context(), igdbID)
+	if err != nil {
+		server.renderFailure(w, r, "refresh game", err)
+		return
+	}
+
+	if !game.GameType.DLC() {
+		err = server.fetchDLCs(r.Context(), igdbID)
+		if err != nil {
+			server.renderFailure(w, r, "refresh DLCs", err)
+			return
+		}
+	}
+
+	http.Redirect(w, r, gameURL(igdbID), http.StatusSeeOther)
 }
 
 // loadGame returns the overview of the game with igdbID for the user. A game that isn't in the catalog is fetched from
@@ -174,66 +153,7 @@ func newGamePage(overview database.GameOverview, lists, otherLists []dbgen.GameL
 	}
 }
 
-// handleRefreshGame fetches a game from IGDB and caches it with its platforms, and for a base game also its DLC list.
-// It reads path value igdbID, and redirects to the game page. It answers 404 if IGDB doesn't know the game.
-func (server *Server) handleRefreshGame(w http.ResponseWriter, r *http.Request) {
-	igdbID, ok := server.pathID(w, r, "igdbID")
-	if !ok {
-		return
-	}
-
-	game, err := server.fetchGame(r.Context(), igdbID)
-	if err != nil {
-		server.renderFailure(w, r, "refresh game", err)
-		return
-	}
-
-	if !game.GameType.DLC() {
-		err = server.fetchDLCs(r.Context(), igdbID)
-		if err != nil {
-			server.renderFailure(w, r, "refresh DLCs", err)
-			return
-		}
-	}
-
-	http.Redirect(w, r, gameURL(igdbID), http.StatusSeeOther)
-}
-
-// handleUpdateGameDetails updates the status, rating and notes of a library game. It reads path value igdbID and form
-// values status, rating (optional) and notes (optional), and redirects to the game page.
-func (server *Server) handleUpdateGameDetails(w http.ResponseWriter, r *http.Request) {
-	igdbID, ok := server.pathID(w, r, "igdbID")
-	if !ok {
-		return
-	}
-
-	status := database.GameStatus(r.PostFormValue("status"))
-	if !status.Valid() {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid game status")
-		return
-	}
-
-	rating, ok := formOptionalPositiveInt(r, "rating")
-	if !ok || (rating != nil && *rating > 10) {
-		server.renderError(w, r, http.StatusBadRequest, "Invalid rating")
-		return
-	}
-
-	notes := strings.TrimSpace(r.PostFormValue("notes"))
-	if utf8.RuneCountInString(notes) > maxNotesLength {
-		server.renderError(w, r, http.StatusBadRequest, "Notes too long")
-		return
-	}
-
-	err := server.store.UpdateGameDetails(r.Context(), currentUser(r).ID, igdbID, database.GameDetails{
-		Status: status,
-		Rating: rating,
-		Notes:  ptrIfNonZero(notes),
-	})
-	if err != nil {
-		server.renderFailure(w, r, "update game details", err)
-		return
-	}
-
-	http.Redirect(w, r, gameURL(igdbID), http.StatusSeeOther)
+// gameURL returns the path of the game page for the game with the given IGDB ID.
+func gameURL(igdbID int64) string {
+	return fmt.Sprintf("/games/%d", igdbID)
 }
