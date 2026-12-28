@@ -7,14 +7,6 @@ import (
 	"time"
 )
 
-// environmentOf returns an environment that has only the variables of values.
-func environmentOf(values map[string]string) environment {
-	return func(key string) (string, bool) {
-		value, ok := values[key]
-		return value, ok
-	}
-}
-
 // TestLoadConfig checks that loadConfig uses the default value of each variable that is not set, and reads each
 // variable that is set.
 func TestLoadConfig(t *testing.T) {
@@ -82,6 +74,14 @@ func TestLoadConfig(t *testing.T) {
 				t.Errorf("RefreshSchedule.Next() ok = %v, want %v", ok, tt.wantScheduled)
 			}
 		})
+	}
+}
+
+// environmentOf returns an environment that has only the variables of values.
+func environmentOf(values map[string]string) environment {
+	return func(key string) (string, bool) {
+		value, ok := values[key]
+		return value, ok
 	}
 }
 

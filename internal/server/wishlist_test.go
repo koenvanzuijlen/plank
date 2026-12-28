@@ -9,18 +9,6 @@ import (
 	"github.com/koenvanzuijlen/plank/internal/igdb"
 )
 
-// addTwoWishlistGames adds The Witcher 3 (1942, released 2015) and The Witcher IV (194662, released 2029) to the
-// wishlist.
-func addTwoWishlistGames(t *testing.T, server *Server) {
-	t.Helper()
-	wishlistTestGame(t, server)
-
-	server.igdbClient = &fakeIGDB{game: loadIGDBGames(t, "games_search.json")[0]}
-	if w := postForm(t, server, "/games/194662/wishlist", ""); w.Code != http.StatusSeeOther {
-		t.Fatalf("wishlist status = %d, want %d", w.Code, http.StatusSeeOther)
-	}
-}
-
 func TestHandleWishlistSortOrder(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
@@ -46,6 +34,18 @@ func TestHandleWishlistSortOrder(t *testing.T) {
 				t.Errorf("index of %s = %d, want before %s at %d", tt.wantFirst, first, tt.wantSecond, second)
 			}
 		})
+	}
+}
+
+// addTwoWishlistGames adds The Witcher 3 (1942, released 2015) and The Witcher IV (194662, released 2029) to the
+// wishlist.
+func addTwoWishlistGames(t *testing.T, server *Server) {
+	t.Helper()
+	wishlistTestGame(t, server)
+
+	server.igdbClient = &fakeIGDB{game: loadIGDBGames(t, "games_search.json")[0]}
+	if w := postForm(t, server, "/games/194662/wishlist", ""); w.Code != http.StatusSeeOther {
+		t.Fatalf("wishlist status = %d, want %d", w.Code, http.StatusSeeOther)
 	}
 }
 

@@ -8,20 +8,6 @@ import (
 
 var sessionT0 = time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 
-// newSessionStore returns a store with the admin "koen" and the session "token-a" created at sessionT0.
-func newSessionStore(t *testing.T) *Store {
-	t.Helper()
-	store := newTestStore(t)
-	ctx := t.Context()
-	if _, err := store.CompleteSetup(ctx, "koen", "hash"); err != nil {
-		t.Fatalf("CompleteSetup() failed: %v", err)
-	}
-	if _, err := store.CreateSession(ctx, 1, "token-a", sessionT0); err != nil {
-		t.Fatalf("CreateSession() failed: %v", err)
-	}
-	return store
-}
-
 // TestGetSession checks expiry, renewal and lookup of sessions.
 func TestGetSession(t *testing.T) {
 	t.Parallel()
@@ -76,6 +62,20 @@ func TestGetSession(t *testing.T) {
 			}
 		})
 	}
+}
+
+// newSessionStore returns a store with the admin "koen" and the session "token-a" created at sessionT0.
+func newSessionStore(t *testing.T) *Store {
+	t.Helper()
+	store := newTestStore(t)
+	ctx := t.Context()
+	if _, err := store.CompleteSetup(ctx, "koen", "hash"); err != nil {
+		t.Fatalf("CompleteSetup() failed: %v", err)
+	}
+	if _, err := store.CreateSession(ctx, 1, "token-a", sessionT0); err != nil {
+		t.Fatalf("CreateSession() failed: %v", err)
+	}
+	return store
 }
 
 func TestSessionRenewalDue(t *testing.T) {

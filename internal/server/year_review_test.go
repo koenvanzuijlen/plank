@@ -15,15 +15,6 @@ import (
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 )
 
-// newYearReviewTestServer returns a signed-in test server whose clock is fixed at 14 December 2026, 12:00 UTC. The
-// date is in 2026 in every time zone.
-func newYearReviewTestServer(t *testing.T) *Server {
-	t.Helper()
-	server := newTestServer(t)
-	server.now = func() time.Time { return time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC) }
-	return server
-}
-
 // TestHandleYearReviewStatus checks the status of the year in review for valid, future and invalid years.
 func TestHandleYearReviewStatus(t *testing.T) {
 	t.Parallel()
@@ -47,6 +38,15 @@ func TestHandleYearReviewStatus(t *testing.T) {
 			}
 		})
 	}
+}
+
+// newYearReviewTestServer returns a signed-in test server whose clock is fixed at 14 December 2026, 12:00 UTC. The
+// date is in 2026 in every time zone.
+func newYearReviewTestServer(t *testing.T) *Server {
+	t.Helper()
+	server := newTestServer(t)
+	server.now = func() time.Time { return time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC) }
+	return server
 }
 
 // TestHandleYearReviewNumbers checks the stat tiles after one game is added and one playthrough is completed, that a
@@ -614,16 +614,6 @@ func TestCompletionChange(t *testing.T) {
 	}
 }
 
-// topRatedRow returns a playthrough of the year for the game with igdbID and title, with the rating of the user game
-// and the finish date of the playthrough.
-func topRatedRow(igdbID int64, title string, rating *int64, finished *time.Time) database.YearPlaythrough {
-	return database.YearPlaythrough{
-		Playthrough: dbgen.Playthrough{FinishedAt: finished},
-		Game:        dbgen.Game{ID: igdbID, IgdbID: igdbID, Title: title},
-		Rating:      rating,
-	}
-}
-
 // TestTopRatedGames checks the order, the limit, one entry per game, finish dates after the year, the title as
 // tie-break, and games without a rating.
 func TestTopRatedGames(t *testing.T) {
@@ -695,6 +685,16 @@ func TestTopRatedGames(t *testing.T) {
 				t.Errorf("topRatedGames() = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+// topRatedRow returns a playthrough of the year for the game with igdbID and title, with the rating of the user game
+// and the finish date of the playthrough.
+func topRatedRow(igdbID int64, title string, rating *int64, finished *time.Time) database.YearPlaythrough {
+	return database.YearPlaythrough{
+		Playthrough: dbgen.Playthrough{FinishedAt: finished},
+		Game:        dbgen.Game{ID: igdbID, IgdbID: igdbID, Title: title},
+		Rating:      rating,
 	}
 }
 

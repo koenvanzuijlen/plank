@@ -11,31 +11,6 @@ import (
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 )
 
-// wishlistEntryBuilder returns a function that builds wishlist entries with IGDB IDs counting up from 1.
-// A nil added gives the zero time.
-func wishlistEntryBuilder() func(title string, released, added *time.Time) database.WishlistEntry {
-	var nextID int64
-	return func(title string, released, added *time.Time) database.WishlistEntry {
-		nextID++
-		entry := database.WishlistEntry{
-			Game: dbgen.Game{Title: title, IgdbID: nextID, ReleasedAt: released},
-		}
-		if added != nil {
-			entry.AddedAt = *added
-		}
-		return entry
-	}
-}
-
-// wishlistTitles returns the titles of entries in order.
-func wishlistTitles(entries []database.WishlistEntry) []string {
-	out := make([]string, 0, len(entries))
-	for _, e := range entries {
-		out = append(out, e.Game.Title)
-	}
-	return out
-}
-
 // TestListSortParse checks the defaults of the sort and the order, and that unknown values are rejected.
 func TestListSortParse(t *testing.T) {
 	t.Parallel()
@@ -155,6 +130,31 @@ func TestListSortSort(t *testing.T) {
 	}
 }
 
+// wishlistEntryBuilder returns a function that builds wishlist entries with IGDB IDs counting up from 1.
+// A nil added gives the zero time.
+func wishlistEntryBuilder() func(title string, released, added *time.Time) database.WishlistEntry {
+	var nextID int64
+	return func(title string, released, added *time.Time) database.WishlistEntry {
+		nextID++
+		entry := database.WishlistEntry{
+			Game: dbgen.Game{Title: title, IgdbID: nextID, ReleasedAt: released},
+		}
+		if added != nil {
+			entry.AddedAt = *added
+		}
+		return entry
+	}
+}
+
+// wishlistTitles returns the titles of entries in order.
+func wishlistTitles(entries []database.WishlistEntry) []string {
+	out := make([]string, 0, len(entries))
+	for _, e := range entries {
+		out = append(out, e.Game.Title)
+	}
+	return out
+}
+
 // TestListSortSortSameTitle checks that entries with the same date and title are in the order of their IGDB IDs, also
 // in descending order.
 func TestListSortSortSameTitle(t *testing.T) {
@@ -171,15 +171,6 @@ func TestListSortSortSameTitle(t *testing.T) {
 	if want := []int64{1, 2}; !slices.Equal(got, want) {
 		t.Errorf("Sort() IGDB IDs = %v, want %v", got, want)
 	}
-}
-
-// sortDefaults returns the value of each sort of s with its default order, in the order of the select.
-func sortDefaults[T any](s listSort[T]) []sortSelection {
-	defaults := make([]sortSelection, 0, len(s.Fields))
-	for _, field := range s.Fields {
-		defaults = append(defaults, sortSelection{Field: field.Value, Order: field.DefaultOrder})
-	}
-	return defaults
 }
 
 // TestListSortFields checks the values and the default orders in the table of each page. A wrong line in a table still
@@ -213,6 +204,15 @@ func TestListSortFields(t *testing.T) {
 			t.Errorf("%s = %v, want %v", tt.name, tt.got, tt.want)
 		}
 	}
+}
+
+// sortDefaults returns the value of each sort of s with its default order, in the order of the select.
+func sortDefaults[T any](s listSort[T]) []sortSelection {
+	defaults := make([]sortSelection, 0, len(s.Fields))
+	for _, field := range s.Fields {
+		defaults = append(defaults, sortSelection{Field: field.Value, Order: field.DefaultOrder})
+	}
+	return defaults
 }
 
 // TestLibrarySortDates checks that each library sort uses its own date. Each date gives a different order.

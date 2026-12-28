@@ -213,15 +213,6 @@ type signInStep struct {
 	lockPage       bool
 }
 
-// repeatSignIn returns n steps that post body without moving the clock, each with the status want.
-func repeatSignIn(n int, body string, want int) []signInStep {
-	steps := make([]signInStep, n)
-	for i := range steps {
-		steps[i] = signInStep{body: body, wantStatus: want}
-	}
-	return steps
-}
-
 // TestHandleSignInThrottle tests that sign-in locks a username after too many attempts without success.
 func TestHandleSignInThrottle(t *testing.T) {
 	t.Parallel()
@@ -287,6 +278,15 @@ func TestHandleSignInThrottle(t *testing.T) {
 			}
 		})
 	}
+}
+
+// repeatSignIn returns n steps that post body without moving the clock, each with the status want.
+func repeatSignIn(n int, body string, want int) []signInStep {
+	steps := make([]signInStep, n)
+	for i := range steps {
+		steps[i] = signInStep{body: body, wantStatus: want}
+	}
+	return steps
 }
 
 // TestHandleSignInPageNext tests that the sign-in form keeps only a local next page in its hidden field.

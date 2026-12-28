@@ -72,25 +72,6 @@ func TestGameReleaseYear(t *testing.T) {
 	}
 }
 
-// readSearchFixture returns the IGDB text search response for "witcher".
-func readSearchFixture(t *testing.T) []byte {
-	t.Helper()
-	search, err := os.ReadFile("testdata/games_search.json")
-	if err != nil {
-		t.Fatalf("os.ReadFile() failed: %v", err)
-	}
-	return search
-}
-
-// gameIDs returns the IGDB IDs of games, in order.
-func gameIDs(games []Game) []int64 {
-	ids := make([]int64, len(games))
-	for i, g := range games {
-		ids[i] = g.ID
-	}
-	return ids
-}
-
 func TestSearchGames(t *testing.T) {
 	search := readSearchFixture(t)
 	var requests int
@@ -141,6 +122,25 @@ func TestSearchGames(t *testing.T) {
 	if games[i].Cover.URL == "" {
 		t.Errorf("SearchGames() %q cover URL = %v, want it to be non-empty", wantName, games[i].Cover.URL)
 	}
+}
+
+// readSearchFixture returns the IGDB text search response for "witcher".
+func readSearchFixture(t *testing.T) []byte {
+	t.Helper()
+	search, err := os.ReadFile("testdata/games_search.json")
+	if err != nil {
+		t.Fatalf("os.ReadFile() failed: %v", err)
+	}
+	return search
+}
+
+// gameIDs returns the IGDB IDs of games, in order.
+func gameIDs(games []Game) []int64 {
+	ids := make([]int64, len(games))
+	for i, g := range games {
+		ids[i] = g.ID
+	}
+	return ids
 }
 
 func TestSearchGamesEscapes(t *testing.T) {
@@ -328,15 +328,6 @@ func TestDLCsEmpty(t *testing.T) {
 	}
 }
 
-// numbers returns the integers 1 to n, in order.
-func numbers(n int) []int64 {
-	ids := make([]int64, n)
-	for i := range ids {
-		ids[i] = int64(i + 1)
-	}
-	return ids
-}
-
 func TestGamesByIDs(t *testing.T) {
 	tests := []struct {
 		name         string
@@ -372,6 +363,15 @@ func TestGamesByIDs(t *testing.T) {
 			}
 		})
 	}
+}
+
+// numbers returns the integers 1 to n, in order.
+func numbers(n int) []int64 {
+	ids := make([]int64, n)
+	for i := range ids {
+		ids[i] = int64(i + 1)
+	}
+	return ids
 }
 
 func TestGamesByIDsError(t *testing.T) {

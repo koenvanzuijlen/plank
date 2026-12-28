@@ -159,22 +159,6 @@ func TestUpdateGameDetailsWishlistedGame(t *testing.T) {
 	}
 }
 
-// setupRemoveFromLibrary extends setupLibraryDLCs with playthroughs on 100 and 201 and adds game 300's DLC 401 to the
-// library.
-func setupRemoveFromLibrary(t *testing.T, store *Store) {
-	t.Helper()
-	ctx := t.Context()
-	setupLibraryDLCs(t, store)
-	for _, igdbID := range []int64{100, 201} {
-		if _, err := store.StartPlaythrough(ctx, 1, igdbID, nil, nil, time.Now().UTC()); err != nil {
-			t.Fatalf("StartPlaythrough(%d) failed: %v", igdbID, err)
-		}
-	}
-	if err := store.AddDLCToLibrary(ctx, 1, 300, 401, time.Now().UTC()); err != nil {
-		t.Fatalf("AddDLCToLibrary(401) failed: %v", err)
-	}
-}
-
 func TestEditLibraryGames(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -415,6 +399,22 @@ func TestRemoveFromLibrary(t *testing.T) {
 
 	if _, err := store.queries.GetGameByIGDBID(ctx, 201); err != nil {
 		t.Errorf("GetGameByIGDBID(201) failed: %v", err)
+	}
+}
+
+// setupRemoveFromLibrary extends setupLibraryDLCs with playthroughs on 100 and 201 and adds game 300's DLC 401 to the
+// library.
+func setupRemoveFromLibrary(t *testing.T, store *Store) {
+	t.Helper()
+	ctx := t.Context()
+	setupLibraryDLCs(t, store)
+	for _, igdbID := range []int64{100, 201} {
+		if _, err := store.StartPlaythrough(ctx, 1, igdbID, nil, nil, time.Now().UTC()); err != nil {
+			t.Fatalf("StartPlaythrough(%d) failed: %v", igdbID, err)
+		}
+	}
+	if err := store.AddDLCToLibrary(ctx, 1, 300, 401, time.Now().UTC()); err != nil {
+		t.Fatalf("AddDLCToLibrary(401) failed: %v", err)
 	}
 }
 

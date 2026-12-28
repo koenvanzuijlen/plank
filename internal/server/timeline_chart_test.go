@@ -9,18 +9,6 @@ import (
 	"github.com/koenvanzuijlen/plank/internal/database"
 )
 
-// timelineBar returns a completed timeline item from start to end, both in the form 2006-01-02.
-func timelineBar(t *testing.T, label, start, end string) timelineItem {
-	t.Helper()
-	return timelineItem{
-		Label:   label,
-		Start:   timelineDate(t, start),
-		End:     timelineDate(t, end),
-		Outcome: database.PlaythroughOutcomeCompleted,
-		Tooltip: []string{label},
-	}
-}
-
 // TestNewTimelineChart checks the placement of a bar clipped at the start, a bar clipped at the end, a diamond and a
 // one-day bar, the months and the line for today, in 2026. The tooltips cover each vertical placement: below the row,
 // above it, and filling the chart from the bottom and from the top when neither side has room.
@@ -108,6 +96,18 @@ func TestNewTimelineChart(t *testing.T) {
 		if tt.got != tt.want {
 			t.Errorf("newTimelineChart() %s = %q, want %q", tt.name, tt.got, tt.want)
 		}
+	}
+}
+
+// timelineBar returns a completed timeline item from start to end, both in the form 2006-01-02.
+func timelineBar(t *testing.T, label, start, end string) timelineItem {
+	t.Helper()
+	return timelineItem{
+		Label:   label,
+		Start:   timelineDate(t, start),
+		End:     timelineDate(t, end),
+		Outcome: database.PlaythroughOutcomeCompleted,
+		Tooltip: []string{label},
 	}
 }
 

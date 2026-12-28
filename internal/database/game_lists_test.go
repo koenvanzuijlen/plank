@@ -220,28 +220,6 @@ func TestDeleteGameList(t *testing.T) {
 	}
 }
 
-// newCoverGame returns a main game with the given IGDB ID and title, and a cover URL that contains the IGDB ID.
-func newCoverGame(igdbID int64, title string) CatalogGame {
-	game := newCatalogGame(igdbID, title)
-	game.CoverURL = new(fmt.Sprintf("https://example.com/%d.jpg", igdbID))
-	return game
-}
-
-// gameListIGDBIDs returns the IGDB IDs of the games in the list of the user, in the order of ListGameListEntries. It
-// fails the test if the entries cannot be read.
-func gameListIGDBIDs(t *testing.T, store *Store, userID, listID int64) []int64 {
-	t.Helper()
-	entries, err := store.ListGameListEntries(t.Context(), userID, listID)
-	if err != nil {
-		t.Fatalf("ListGameListEntries() failed: %v", err)
-	}
-	ids := []int64{}
-	for _, e := range entries {
-		ids = append(ids, e.Game.IgdbID)
-	}
-	return ids
-}
-
 // TestAddToGameList checks that an add stores the game in the list, and that a repeated add keeps the first date.
 func TestAddToGameList(t *testing.T) {
 	t.Parallel()
@@ -418,6 +396,21 @@ func TestRemoveFromGameList(t *testing.T) {
 	}
 }
 
+// gameListIGDBIDs returns the IGDB IDs of the games in the list of the user, in the order of ListGameListEntries. It
+// fails the test if the entries cannot be read.
+func gameListIGDBIDs(t *testing.T, store *Store, userID, listID int64) []int64 {
+	t.Helper()
+	entries, err := store.ListGameListEntries(t.Context(), userID, listID)
+	if err != nil {
+		t.Fatalf("ListGameListEntries() failed: %v", err)
+	}
+	ids := []int64{}
+	for _, e := range entries {
+		ids = append(ids, e.Game.IgdbID)
+	}
+	return ids
+}
+
 // TestRemoveFromLibraryKeepsGameListItem checks that a game removed from the library stays in its lists, without a
 // status.
 func TestRemoveFromLibraryKeepsGameListItem(t *testing.T) {
@@ -504,6 +497,13 @@ func TestListGameLists(t *testing.T) {
 			t.Errorf("%s Covers = %v, want %v", tt.name, summary.Covers, tt.wantCovers)
 		}
 	}
+}
+
+// newCoverGame returns a main game with the given IGDB ID and title, and a cover URL that contains the IGDB ID.
+func newCoverGame(igdbID int64, title string) CatalogGame {
+	game := newCatalogGame(igdbID, title)
+	game.CoverURL = new(fmt.Sprintf("https://example.com/%d.jpg", igdbID))
+	return game
 }
 
 // TestListGameListsWithoutGames checks that only the lists of the user appear, sorted by name.

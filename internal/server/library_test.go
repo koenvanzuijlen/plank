@@ -154,6 +154,15 @@ func TestHandleAddToLibraryDLC(t *testing.T) {
 	assertBodyNotContains(t, w, `action="`+testAddDLCPath+`"`)
 }
 
+// TestHandleAddToLibraryDLCWithPlatform checks that an add of a DLC with a platform gets a 400.
+func TestHandleAddToLibraryDLCWithPlatform(t *testing.T) {
+	t.Parallel()
+	w := postAddDLCVariant(t, testDLCGame(t), "platform_id=6")
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("status = %d, want %d", w.Code, http.StatusBadRequest)
+	}
+}
+
 // postAddDLCVariant adds Hearts of Stone to a library that has The Witcher 3 and its DLCs, with IGDB serving dlc and
 // the form body given, and returns the response.
 func postAddDLCVariant(t *testing.T, dlc igdb.Game, body string) *httptest.ResponseRecorder {
@@ -162,15 +171,6 @@ func postAddDLCVariant(t *testing.T, dlc igdb.Game, body string) *httptest.Respo
 	fake := addTestGameWithDLCs(t, server)
 	fake.game = dlc
 	return postForm(t, server, "/games/"+strconv.FormatInt(dlc.ID, 10)+"/library", body)
-}
-
-// TestHandleAddToLibraryDLCWithPlatform checks that an add of a DLC with a platform gets a 400.
-func TestHandleAddToLibraryDLCWithPlatform(t *testing.T) {
-	t.Parallel()
-	w := postAddDLCVariant(t, testDLCGame(t), "platform_id=6")
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("status = %d, want %d", w.Code, http.StatusBadRequest)
-	}
 }
 
 // TestHandleAddToLibraryDLCWithoutParent checks that a DLC for which IGDB has no base game gets a 400.
@@ -248,21 +248,6 @@ func TestHandleAddToLibraryDatabaseFailure(t *testing.T) {
 	assertLocation(t, w, "")
 }
 
-// addBacklogAndCompletedGames adds The Witcher IV (194662) with status backlog and The Witcher 3 (1942) with status
-// completed to the library.
-func addBacklogAndCompletedGames(t *testing.T, server *Server) {
-	t.Helper()
-	addTestGame(t, server)
-	if w := postForm(t, server, "/games/1942/details", "status=completed"); w.Code != http.StatusSeeOther {
-		t.Fatalf("update game status = %d, want %d", w.Code, http.StatusSeeOther)
-	}
-
-	server.igdbClient = &fakeIGDB{game: loadIGDBGames(t, "games_search.json")[0]}
-	if w := postForm(t, server, "/games/194662/library", "platform_id=6"); w.Code != http.StatusSeeOther {
-		t.Fatalf("add to library status = %d, want %d", w.Code, http.StatusSeeOther)
-	}
-}
-
 // TestHandleLibraryShowsStatusAndRating checks that the cards of the library show the status and the rating of a game,
 // and that select mode shows only the status.
 func TestHandleLibraryShowsStatusAndRating(t *testing.T) {
@@ -316,6 +301,21 @@ func TestHandleLibraryFiltersByStatus(t *testing.T) {
 				assertBodyNotContains(t, w, unwanted)
 			}
 		})
+	}
+}
+
+// addBacklogAndCompletedGames adds The Witcher IV (194662) with status backlog and The Witcher 3 (1942) with status
+// completed to the library.
+func addBacklogAndCompletedGames(t *testing.T, server *Server) {
+	t.Helper()
+	addTestGame(t, server)
+	if w := postForm(t, server, "/games/1942/details", "status=completed"); w.Code != http.StatusSeeOther {
+		t.Fatalf("update game status = %d, want %d", w.Code, http.StatusSeeOther)
+	}
+
+	server.igdbClient = &fakeIGDB{game: loadIGDBGames(t, "games_search.json")[0]}
+	if w := postForm(t, server, "/games/194662/library", "platform_id=6"); w.Code != http.StatusSeeOther {
+		t.Fatalf("add to library status = %d, want %d", w.Code, http.StatusSeeOther)
 	}
 }
 
@@ -566,29 +566,6 @@ func TestHandleLibraryEmptyStates(t *testing.T) {
 	}
 }
 
-// userGameOf returns the overview of a game in the test user's library or wishlist. It fails the test if the game is in
-// neither.
-func userGameOf(t *testing.T, server *Server, igdbID int64) database.GameOverview {
-	t.Helper()
-	overview, err := server.store.GetGame(t.Context(), testUserID, igdbID)
-	if err != nil {
-		t.Fatalf("GetGame(%d) failed: %v", igdbID, err)
-	}
-	if !overview.InLibrary && !overview.Wishlisted {
-		t.Fatalf("GetGame(%d) is in neither place, want library or wishlist", igdbID)
-	}
-	return overview
-}
-
-// assertStatus reports an error if the test user's entry for igdbID does not have status want. An empty want means no
-// status.
-func assertStatus(t *testing.T, server *Server, igdbID int64, want string) {
-	t.Helper()
-	if got := string(userGameOf(t, server, igdbID).Status); got != want {
-		t.Errorf("status of %d = %q, want %q", igdbID, got, want)
-	}
-}
-
 func TestHandleEditLibrary(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -648,6 +625,29 @@ func TestHandleEditLibrary(t *testing.T) {
 			assertStatus(t, server, 194662, tt.want194662)
 		})
 	}
+}
+
+// assertStatus reports an error if the test user's entry for igdbID does not have status want. An empty want means no
+// status.
+func assertStatus(t *testing.T, server *Server, igdbID int64, want string) {
+	t.Helper()
+	if got := string(userGameOf(t, server, igdbID).Status); got != want {
+		t.Errorf("status of %d = %q, want %q", igdbID, got, want)
+	}
+}
+
+// userGameOf returns the overview of a game in the test user's library or wishlist. It fails the test if the game is in
+// neither.
+func userGameOf(t *testing.T, server *Server, igdbID int64) database.GameOverview {
+	t.Helper()
+	overview, err := server.store.GetGame(t.Context(), testUserID, igdbID)
+	if err != nil {
+		t.Fatalf("GetGame(%d) failed: %v", igdbID, err)
+	}
+	if !overview.InLibrary && !overview.Wishlisted {
+		t.Fatalf("GetGame(%d) is in neither place, want library or wishlist", igdbID)
+	}
+	return overview
 }
 
 func TestHandleEditLibraryValidation(t *testing.T) {

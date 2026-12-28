@@ -8,55 +8,6 @@ import (
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 )
 
-// addDatedPlaythrough adds a playthrough with the given name, outcome and dates to the user game. It writes the rows
-// directly, so the dates can be in any year. It fails the test if a query fails.
-func addDatedPlaythrough(
-	t *testing.T,
-	store *Store,
-	userGameID int64,
-	name string,
-	outcome PlaythroughOutcome,
-	startedAt, finishedAt *time.Time,
-) {
-	t.Helper()
-	ctx := t.Context()
-	playthrough, err := store.queries.CreatePlaythrough(ctx, dbgen.CreatePlaythroughParams{
-		UserGameID: userGameID,
-		Name:       &name,
-		StartedAt:  startedAt,
-	})
-	if err != nil {
-		t.Fatalf("CreatePlaythrough(%q) failed: %v", name, err)
-	}
-	if outcome == PlaythroughOutcomePlaying {
-		return
-	}
-	err = store.queries.UpdatePlaythroughOutcome(ctx, dbgen.UpdatePlaythroughOutcomeParams{
-		Outcome:    string(outcome),
-		FinishedAt: finishedAt,
-		ID:         playthrough.ID,
-	})
-	if err != nil {
-		t.Fatalf("UpdatePlaythroughOutcome(%q) failed: %v", name, err)
-	}
-}
-
-// addOtherUserGame creates the user "other" and adds the game with igdbID to the library of that user. It returns the
-// ID of the user game. It fails the test if a step fails.
-func addOtherUserGame(t *testing.T, store *Store, igdbID int64) int64 {
-	t.Helper()
-	ctx := t.Context()
-	other, err := store.CreateUser(ctx, "other", "hash", UserRoleUser)
-	if err != nil {
-		t.Fatalf("CreateUser() failed: %v", err)
-	}
-	game := newCatalogGame(igdbID, "Other Game", newCatalogPlatform(11, "Xbox"))
-	if err := store.AddToLibrary(ctx, other.ID, game, new(int64(11)), time.Now().UTC()); err != nil {
-		t.Fatalf("AddToLibrary(%d) failed: %v", igdbID, err)
-	}
-	return getUserGameID(t, store, other.ID, igdbID)
-}
-
 // TestListPlaythroughsInYear checks which playthroughs ListPlaythroughsInYear returns for 2026, for each combination
 // of start date, finish date and outcome, and that it leaves out the playthroughs of another user.
 func TestListPlaythroughsInYear(t *testing.T) {
@@ -107,6 +58,55 @@ func TestListPlaythroughsInYear(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("ListPlaythroughsInYear() names = %q, want %q", got, want)
 	}
+}
+
+// addDatedPlaythrough adds a playthrough with the given name, outcome and dates to the user game. It writes the rows
+// directly, so the dates can be in any year. It fails the test if a query fails.
+func addDatedPlaythrough(
+	t *testing.T,
+	store *Store,
+	userGameID int64,
+	name string,
+	outcome PlaythroughOutcome,
+	startedAt, finishedAt *time.Time,
+) {
+	t.Helper()
+	ctx := t.Context()
+	playthrough, err := store.queries.CreatePlaythrough(ctx, dbgen.CreatePlaythroughParams{
+		UserGameID: userGameID,
+		Name:       &name,
+		StartedAt:  startedAt,
+	})
+	if err != nil {
+		t.Fatalf("CreatePlaythrough(%q) failed: %v", name, err)
+	}
+	if outcome == PlaythroughOutcomePlaying {
+		return
+	}
+	err = store.queries.UpdatePlaythroughOutcome(ctx, dbgen.UpdatePlaythroughOutcomeParams{
+		Outcome:    string(outcome),
+		FinishedAt: finishedAt,
+		ID:         playthrough.ID,
+	})
+	if err != nil {
+		t.Fatalf("UpdatePlaythroughOutcome(%q) failed: %v", name, err)
+	}
+}
+
+// addOtherUserGame creates the user "other" and adds the game with igdbID to the library of that user. It returns the
+// ID of the user game. It fails the test if a step fails.
+func addOtherUserGame(t *testing.T, store *Store, igdbID int64) int64 {
+	t.Helper()
+	ctx := t.Context()
+	other, err := store.CreateUser(ctx, "other", "hash", UserRoleUser)
+	if err != nil {
+		t.Fatalf("CreateUser() failed: %v", err)
+	}
+	game := newCatalogGame(igdbID, "Other Game", newCatalogPlatform(11, "Xbox"))
+	if err := store.AddToLibrary(ctx, other.ID, game, new(int64(11)), time.Now().UTC()); err != nil {
+		t.Fatalf("AddToLibrary(%d) failed: %v", igdbID, err)
+	}
+	return getUserGameID(t, store, other.ID, igdbID)
 }
 
 // TestListCompletionDates checks that ListCompletionDates returns only the finish dates of completed playthroughs of

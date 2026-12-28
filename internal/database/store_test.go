@@ -35,37 +35,6 @@ var (
 	migrationB = &fstest.MapFile{Data: []byte("-- +goose Up\nCREATE TABLE b (id INTEGER PRIMARY KEY);\n")}
 )
 
-// openRawDB opens the database file at path without running the migrations. It closes the database at the end of the
-// test, and fails the test if the database cannot be opened.
-func openRawDB(t *testing.T, path string) *sql.DB {
-	t.Helper()
-	db, err := sql.Open("sqlite", dsn(path))
-	if err != nil {
-		t.Fatalf("sql.Open(%q) failed: %v", path, err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
-	return db
-}
-
-// runMigrate applies the migrations in fsys to db, whose file is at path. It fails the test if a migration fails.
-func runMigrate(t *testing.T, db *sql.DB, fsys fstest.MapFS, path string) {
-	t.Helper()
-	err := migrate(t.Context(), db, fsys, slog.New(slog.DiscardHandler), path)
-	if err != nil {
-		t.Fatalf("migrate() failed: %v", err)
-	}
-}
-
-// backupFiles returns the paths of the backups of the database file at path.
-func backupFiles(t *testing.T, path string) []string {
-	t.Helper()
-	matches, err := filepath.Glob(path + ".v*.bak")
-	if err != nil {
-		t.Fatalf("glob backups: %v", err)
-	}
-	return matches
-}
-
 func TestMigrateBackup(t *testing.T) {
 	t.Parallel()
 	bothFS := fstest.MapFS{"00001_a.sql": migrationA, "00002_b.sql": migrationB}
@@ -141,6 +110,37 @@ func TestMigrateBackup(t *testing.T) {
 			t.Errorf("backup files = %v, want none", got)
 		}
 	})
+}
+
+// openRawDB opens the database file at path without running the migrations. It closes the database at the end of the
+// test, and fails the test if the database cannot be opened.
+func openRawDB(t *testing.T, path string) *sql.DB {
+	t.Helper()
+	db, err := sql.Open("sqlite", dsn(path))
+	if err != nil {
+		t.Fatalf("sql.Open(%q) failed: %v", path, err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	return db
+}
+
+// runMigrate applies the migrations in fsys to db, whose file is at path. It fails the test if a migration fails.
+func runMigrate(t *testing.T, db *sql.DB, fsys fstest.MapFS, path string) {
+	t.Helper()
+	err := migrate(t.Context(), db, fsys, slog.New(slog.DiscardHandler), path)
+	if err != nil {
+		t.Fatalf("migrate() failed: %v", err)
+	}
+}
+
+// backupFiles returns the paths of the backups of the database file at path.
+func backupFiles(t *testing.T, path string) []string {
+	t.Helper()
+	matches, err := filepath.Glob(path + ".v*.bak")
+	if err != nil {
+		t.Fatalf("glob backups: %v", err)
+	}
+	return matches
 }
 
 func TestMigrateUpDownUp(t *testing.T) {

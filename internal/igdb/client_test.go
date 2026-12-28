@@ -118,13 +118,6 @@ func TestAccessTokenConcurrency(t *testing.T) {
 	}
 }
 
-// countingHandler counts calls and answers each call with respond(callNumber).
-func countingHandler(calls *atomic.Int32, respond func(n int32, w http.ResponseWriter)) http.HandlerFunc {
-	return func(w http.ResponseWriter, _ *http.Request) {
-		respond(calls.Add(1), w)
-	}
-}
-
 func TestQueryRetrySucceeds(t *testing.T) {
 	var calls atomic.Int32
 	client := newTestClient(t, countingHandler(&calls, func(n int32, w http.ResponseWriter) {
@@ -142,6 +135,13 @@ func TestQueryRetrySucceeds(t *testing.T) {
 	// SearchGames sends one query. The query takes two calls because of the retry.
 	if got := calls.Load(); got != 2 {
 		t.Errorf("calls = %d, want 2", got)
+	}
+}
+
+// countingHandler counts calls and answers each call with respond(callNumber).
+func countingHandler(calls *atomic.Int32, respond func(n int32, w http.ResponseWriter)) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		respond(calls.Add(1), w)
 	}
 }
 

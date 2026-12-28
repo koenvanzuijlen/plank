@@ -10,19 +10,6 @@ import (
 	"github.com/koenvanzuijlen/plank/internal/igdb"
 )
 
-// countGamePlatforms returns the number of game_platforms links for the game with the given IGDB ID.
-func countGamePlatforms(t *testing.T, store *Store, igdbID int64) int {
-	t.Helper()
-	var n int
-	err := store.db.QueryRowContext(t.Context(),
-		`SELECT COUNT(*) FROM game_platforms gp JOIN games g ON g.id = gp.game_id WHERE g.igdb_id = ?`, igdbID,
-	).Scan(&n)
-	if err != nil {
-		t.Fatalf("count game_platforms failed: %v", err)
-	}
-	return n
-}
-
 func TestSaveDLCs(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -78,6 +65,19 @@ func TestSaveDLCsPlatforms(t *testing.T) {
 			t.Errorf("GetPlatformByIGDBID(%d) failed: %v", igdbID, err)
 		}
 	}
+}
+
+// countGamePlatforms returns the number of game_platforms links for the game with the given IGDB ID.
+func countGamePlatforms(t *testing.T, store *Store, igdbID int64) int {
+	t.Helper()
+	var n int
+	err := store.db.QueryRowContext(t.Context(),
+		`SELECT COUNT(*) FROM game_platforms gp JOIN games g ON g.id = gp.game_id WHERE g.igdb_id = ?`, igdbID,
+	).Scan(&n)
+	if err != nil {
+		t.Fatalf("count game_platforms failed: %v", err)
+	}
+	return n
 }
 
 func TestSaveDLCsReplacesPlatforms(t *testing.T) {

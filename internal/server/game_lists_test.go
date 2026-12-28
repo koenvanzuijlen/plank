@@ -354,17 +354,6 @@ func TestHandleGameListsEmpty(t *testing.T) {
 	assertBodyContains(t, w, `You have no lists yet.`)
 }
 
-// countTestGameListEntries returns the number of games in the list of the test user with listID. It fails the test if
-// the entries cannot be read.
-func countTestGameListEntries(t *testing.T, server *Server, listID int64) int {
-	t.Helper()
-	entries, err := server.store.ListGameListEntries(t.Context(), testUserID, listID)
-	if err != nil {
-		t.Fatalf("ListGameListEntries() failed: %v", err)
-	}
-	return len(entries)
-}
-
 // TestHandleAddToGameList checks which adds succeed, that a failed add puts no game in the list, and the redirect
 // with and without next, where next never leaves the site.
 func TestHandleAddToGameList(t *testing.T) {
@@ -439,6 +428,17 @@ func TestHandleAddToGameList(t *testing.T) {
 			}
 		})
 	}
+}
+
+// countTestGameListEntries returns the number of games in the list of the test user with listID. It fails the test if
+// the entries cannot be read.
+func countTestGameListEntries(t *testing.T, server *Server, listID int64) int {
+	t.Helper()
+	entries, err := server.store.ListGameListEntries(t.Context(), testUserID, listID)
+	if err != nil {
+		t.Fatalf("ListGameListEntries() failed: %v", err)
+	}
+	return len(entries)
 }
 
 // TestHandleAddToGameListTwice checks that adding a game that is already in the list counts as success.

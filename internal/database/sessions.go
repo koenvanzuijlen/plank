@@ -13,10 +13,6 @@ import (
 // SessionLifetime is how long a session stays valid after it was created or last renewed.
 const SessionLifetime = 30 * 24 * time.Hour
 
-// sessionRenewalInterval is the minimum time between two renewals of a session,
-// so most requests do not write to the database.
-const sessionRenewalInterval = 24 * time.Hour
-
 // ErrSessionNotFound is returned when no session has the given token hash, or the session has expired.
 var ErrSessionNotFound = errors.New("session not found")
 
@@ -94,6 +90,10 @@ func (s *Store) GetSession(ctx context.Context, tokenHash string, now time.Time)
 	}
 	return session, nil
 }
+
+// sessionRenewalInterval is the minimum time between two renewals of a session,
+// so most requests do not write to the database.
+const sessionRenewalInterval = 24 * time.Hour
 
 // sessionRenewalDue reports whether more than sessionRenewalInterval has passed since the session
 // that expires at expiresAt was created or renewed.

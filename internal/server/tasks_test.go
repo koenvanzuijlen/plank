@@ -103,20 +103,6 @@ func TestRunOnScheduleRunNow(t *testing.T) {
 	})
 }
 
-// onlyTaskRun returns the stored run of the task with the given name. It fails the test if the task has no run.
-func onlyTaskRun(t *testing.T, server *Server, name string) dbgen.TaskRun {
-	t.Helper()
-	runs, err := server.store.ListTaskRuns(t.Context())
-	if err != nil {
-		t.Fatalf("ListTaskRuns() failed: %v", err)
-	}
-	run, ok := runs[name]
-	if !ok {
-		t.Fatalf("ListTaskRuns() has no run of %q", name)
-	}
-	return run
-}
-
 // TestRunTask checks what runTask stores for a run that succeeds and for a run that fails.
 func TestRunTask(t *testing.T) {
 	t.Parallel()
@@ -149,6 +135,20 @@ func TestRunTask(t *testing.T) {
 			}
 		})
 	}
+}
+
+// onlyTaskRun returns the stored run of the task with the given name. It fails the test if the task has no run.
+func onlyTaskRun(t *testing.T, server *Server, name string) dbgen.TaskRun {
+	t.Helper()
+	runs, err := server.store.ListTaskRuns(t.Context())
+	if err != nil {
+		t.Fatalf("ListTaskRuns() failed: %v", err)
+	}
+	run, ok := runs[name]
+	if !ok {
+		t.Fatalf("ListTaskRuns() has no run of %q", name)
+	}
+	return run
 }
 
 // TestRunTaskCanceled checks that a run that stops because its context ended stays running in the database, so the

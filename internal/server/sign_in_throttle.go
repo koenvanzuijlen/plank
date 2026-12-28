@@ -23,16 +23,6 @@ type signInAttempts struct {
 	last  time.Time
 }
 
-// signInLockDuration returns how long a username is locked after count attempts: signInFirstLock after
-// signInFreeAttempts attempts, doubled for each further attempt, and at most signInMaxLock.
-func signInLockDuration(count int) time.Duration {
-	lock := signInFirstLock
-	for i := signInFreeAttempts; i < count && lock < signInMaxLock; i++ {
-		lock *= 2
-	}
-	return min(lock, signInMaxLock)
-}
-
 // lockedUntil returns the end of the sign-in lock after a's attempts, or the zero time if the free attempts are not
 // used up.
 func (a signInAttempts) lockedUntil() time.Time {
@@ -81,14 +71,6 @@ func (t *signInThrottle) attempt(username string, now time.Time) time.Duration {
 	return 0
 }
 
-// reset removes the attempts of username, after a successful sign-in.
-func (t *signInThrottle) reset(username string) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-
-	delete(t.attempts, username)
-}
-
 // sweep removes the attempts that are older than signInForgetAfter, at most once per signInForgetAfter. The caller
 // holds t.mu.
 func (t *signInThrottle) sweep(now time.Time) {
@@ -101,6 +83,24 @@ func (t *signInThrottle) sweep(now time.Time) {
 		}
 	}
 	t.lastSweep = now
+}
+
+// reset removes the attempts of username, after a successful sign-in.
+func (t *signInThrottle) reset(username string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	delete(t.attempts, username)
+}
+
+// signInLockDuration returns how long a username is locked after count attempts: signInFirstLock after
+// signInFreeAttempts attempts, doubled for each further attempt, and at most signInMaxLock.
+func signInLockDuration(count int) time.Duration {
+	lock := signInFirstLock
+	for i := signInFreeAttempts; i < count && lock < signInMaxLock; i++ {
+		lock *= 2
+	}
+	return min(lock, signInMaxLock)
 }
 
 // signInLockedMessage returns the message of the sign-in form for a username that is locked for wait. It rounds the

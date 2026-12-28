@@ -33,15 +33,6 @@ type task struct {
 	runNow      chan struct{}
 }
 
-// taskByName returns the task in tasks with the given name, or nil if there is none.
-func taskByName(tasks []*task, name string) *task {
-	i := slices.IndexFunc(tasks, func(t *task) bool { return t.Name == name })
-	if i == -1 {
-		return nil
-	}
-	return tasks[i]
-}
-
 // newTasks returns the background tasks of Plank, in the order of the tasks page. The refreshes from IGDB run at the
 // times of refresh.
 func (server *Server) newTasks(refresh schedule.Schedule) []*task {
@@ -64,6 +55,36 @@ func (server *Server) newTasks(refresh schedule.Schedule) []*task {
 			runNow:      make(chan struct{}),
 		},
 	}
+}
+
+// RunTasks runs every task on its schedule and on request (startTask), until ctx ends. It first marks the runs that
+// were still running when Plank stopped as interrupted. Then it runs each task with RunAtStart once. It returns
+// when every task has stopped.
+func (server *Server) RunTasks(ctx context.Context) {
+	err := server.store.InterruptTaskRuns(ctx)
+	if err != nil {
+		server.logger.Error("failed to mark interrupted task runs", "error", err)
+	}
+	var wg sync.WaitGroup
+	for _, t := range server.tasks {
+		wg.Go(func() { server.runTaskLoop(ctx, t) })
+	}
+	wg.Wait()
+}
+
+// runTaskLoop runs t once when t.RunAtStart is true, then on its schedule and on request until ctx ends.
+func (server *Server) runTaskLoop(ctx context.Context, t *task) {
+	if t.Schedule.String() != "" {
+		server.logger.Info("Scheduled task", "task", t.Name, "schedule", t.Schedule.String())
+	} else {
+		server.logger.Info("Task runs on request only", "task", t.Name)
+	}
+	if t.RunAtStart {
+		server.runTask(ctx, t)
+	}
+	runOnSchedule(ctx, t.Schedule, server.now, t.runNow, func(ctx context.Context) {
+		server.runTask(ctx, t)
+	})
 }
 
 // runOnSchedule calls job at each time of sched, and each time runNow receives a value, until ctx ends. When sched has
@@ -101,36 +122,6 @@ func runOnSchedule(
 		}
 		job(ctx)
 	}
-}
-
-// RunTasks runs every task on its schedule and on request (startTask), until ctx ends. It first marks the runs that
-// were still running when Plank stopped as interrupted. Then it runs each task with RunAtStart once. It returns
-// when every task has stopped.
-func (server *Server) RunTasks(ctx context.Context) {
-	err := server.store.InterruptTaskRuns(ctx)
-	if err != nil {
-		server.logger.Error("failed to mark interrupted task runs", "error", err)
-	}
-	var wg sync.WaitGroup
-	for _, t := range server.tasks {
-		wg.Go(func() { server.runTaskLoop(ctx, t) })
-	}
-	wg.Wait()
-}
-
-// runTaskLoop runs t once when t.RunAtStart is true, then on its schedule and on request until ctx ends.
-func (server *Server) runTaskLoop(ctx context.Context, t *task) {
-	if t.Schedule.String() != "" {
-		server.logger.Info("Scheduled task", "task", t.Name, "schedule", t.Schedule.String())
-	} else {
-		server.logger.Info("Task runs on request only", "task", t.Name)
-	}
-	if t.RunAtStart {
-		server.runTask(ctx, t)
-	}
-	runOnSchedule(ctx, t.Schedule, server.now, t.runNow, func(ctx context.Context) {
-		server.runTask(ctx, t)
-	})
 }
 
 // runTask runs t once and stores the run: running at the start, then succeeded or failed at the end. It logs a failed
@@ -172,4 +163,13 @@ func (server *Server) startTask(name string) (found, started bool) {
 	default:
 		return true, false
 	}
+}
+
+// taskByName returns the task in tasks with the given name, or nil if there is none.
+func taskByName(tasks []*task, name string) *task {
+	i := slices.IndexFunc(tasks, func(t *task) bool { return t.Name == name })
+	if i == -1 {
+		return nil
+	}
+	return tasks[i]
 }

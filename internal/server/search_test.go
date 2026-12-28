@@ -14,15 +14,6 @@ import (
 	"github.com/koenvanzuijlen/plank/internal/igdb"
 )
 
-// searchTestGames returns n games with the IDs 1001 to 1000+n, in that order.
-func searchTestGames(n int) []igdb.Game {
-	games := make([]igdb.Game, n)
-	for i := range games {
-		games[i] = igdb.Game{ID: int64(1001 + i), Name: fmt.Sprintf("Game %d", i+1)}
-	}
-	return games
-}
-
 // TestHandleSearchPages checks the results, the list start and the pager links of each page of 50 results.
 func TestHandleSearchPages(t *testing.T) {
 	t.Parallel()
@@ -74,6 +65,15 @@ func TestHandleSearchPages(t *testing.T) {
 			}
 		})
 	}
+}
+
+// searchTestGames returns n games with the IDs 1001 to 1000+n, in that order.
+func searchTestGames(n int) []igdb.Game {
+	games := make([]igdb.Game, n)
+	for i := range games {
+		games[i] = igdb.Game{ID: int64(1001 + i), Name: fmt.Sprintf("Game %d", i+1)}
+	}
+	return games
 }
 
 // TestHandleSearchSinglePage checks the result count and that one page of results has no pager.
@@ -260,28 +260,6 @@ func TestHandleSearchActions(t *testing.T) {
 	}
 }
 
-// wishlistBadgeShown reports whether body contains a badge without a status class with an icon and the text
-// "Wishlist" directly after the icon.
-func wishlistBadgeShown(body string) bool {
-	const start = `<span class="badge">`
-	rest := body
-	for {
-		_, after, found := strings.Cut(rest, start)
-		if !found {
-			return false
-		}
-		rest = after
-		_, afterIcon, found := strings.Cut(rest, "</span>")
-		if !found {
-			return false
-		}
-		text, _, _ := strings.Cut(afterIcon, "</span>")
-		if strings.TrimSpace(text) == "Wishlist" {
-			return true
-		}
-	}
-}
-
 // TestHandleSearchUserGameState checks the status badge of a library game and the badge of a wishlist game, and that
 // a result shows only the add buttons and forms that change something.
 func TestHandleSearchUserGameState(t *testing.T) {
@@ -341,6 +319,28 @@ func TestHandleSearchUserGameState(t *testing.T) {
 				t.Errorf("wishlist badge shown = %v, want %v", got, tt.wantWishlist)
 			}
 		})
+	}
+}
+
+// wishlistBadgeShown reports whether body contains a badge without a status class with an icon and the text
+// "Wishlist" directly after the icon.
+func wishlistBadgeShown(body string) bool {
+	const start = `<span class="badge">`
+	rest := body
+	for {
+		_, after, found := strings.Cut(rest, start)
+		if !found {
+			return false
+		}
+		rest = after
+		_, afterIcon, found := strings.Cut(rest, "</span>")
+		if !found {
+			return false
+		}
+		text, _, _ := strings.Cut(afterIcon, "</span>")
+		if strings.TrimSpace(text) == "Wishlist" {
+			return true
+		}
 	}
 }
 
