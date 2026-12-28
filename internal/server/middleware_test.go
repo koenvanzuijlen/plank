@@ -101,7 +101,7 @@ func TestRequestLoggingSkipsSuccessfulHealthCheck(t *testing.T) {
 			var buf bytes.Buffer
 			server.logger = slog.New(slog.NewTextHandler(&buf, nil))
 
-			server.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(tt.method, tt.path, nil))
+			sendRequest(t, server, tt.method, tt.path, "")
 
 			if logged := strings.Contains(buf.String(), "msg=request"); logged != tt.wantLogged {
 				t.Errorf("requestLogging() logged = %v, want %v; log: %q", logged, tt.wantLogged, buf.String())
@@ -127,10 +127,7 @@ func TestContentSecurityPolicy(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			server := newTestServer(t)
-			req := httptest.NewRequest(http.MethodGet, tt.path, nil)
-			w := httptest.NewRecorder()
-
-			server.ServeHTTP(w, req)
+			w := sendRequest(t, server, http.MethodGet, tt.path, "")
 
 			got := w.Result().Header.Get("Content-Security-Policy")
 			if got != want {
@@ -233,7 +230,7 @@ func TestRequireUser(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			server := tt.newServer(t)
-			w := serveWithCookie(t, server, tt.method, tt.path, "", tt.cookie)
+			w := sendRequest(t, server, tt.method, tt.path, "", tt.cookie)
 			if w.Code != tt.wantStatus {
 				t.Errorf("status = %d, want %d", w.Code, tt.wantStatus)
 			}
@@ -341,7 +338,7 @@ func TestRequireUserRenewsSession(t *testing.T) {
 				t.Fatalf("CreateSession() failed: %v", err)
 			}
 			cookie := &http.Cookie{Name: sessionCookieName, Value: "renew-token"}
-			w := serveWithCookie(t, server, http.MethodGet, "/library", "", cookie)
+			w := sendRequest(t, server, http.MethodGet, "/library", "", cookie)
 			if w.Code != http.StatusOK {
 				t.Errorf("status = %d, want %d", w.Code, http.StatusOK)
 			}
@@ -378,7 +375,7 @@ func TestRequireAdmin(t *testing.T) {
 				_, cookie = addSignedInUser(t, server, "anna")
 			}
 
-			w := serveWithCookie(t, server, http.MethodGet, "/admin/users", "", cookie)
+			w := sendRequest(t, server, http.MethodGet, "/admin/users", "", cookie)
 			if w.Code != tt.wantStatus {
 				t.Errorf("GET /admin/users status = %d, want %d", w.Code, tt.wantStatus)
 			}

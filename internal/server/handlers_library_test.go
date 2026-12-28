@@ -359,8 +359,7 @@ func TestHandleLibraryInvalidQuery(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			server := newTestServer(t)
-			w := httptest.NewRecorder()
-			server.ServeHTTP(w, httptest.NewRequest(http.MethodGet, tt.path, nil))
+			w := sendRequest(t, server, http.MethodGet, tt.path, "")
 
 			if w.Code != http.StatusBadRequest {
 				t.Errorf("status = %d, want %d", w.Code, http.StatusBadRequest)
@@ -700,7 +699,7 @@ func TestHandleEditLibraryOtherUser(t *testing.T) {
 	addTestGame(t, server)
 	_, annaCookie := addSignedInUser(t, server, "anna")
 
-	w := serveWithCookie(t, server, http.MethodPost, "/library/edit", "igdb_id=1942&status=shelved", annaCookie)
+	w := sendRequest(t, server, http.MethodPost, "/library/edit", "igdb_id=1942&status=shelved", annaCookie)
 
 	if w.Code != http.StatusSeeOther {
 		t.Errorf("status = %d, want %d", w.Code, http.StatusSeeOther)
@@ -920,7 +919,7 @@ func TestLibraryPerUser(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			w := serveWithCookie(t, server, http.MethodGet, tt.path, "", tt.cookie)
+			w := sendRequest(t, server, http.MethodGet, tt.path, "", tt.cookie)
 			if w.Code != http.StatusOK {
 				t.Fatalf("GET %s status = %d, want %d", tt.path, w.Code, http.StatusOK)
 			}

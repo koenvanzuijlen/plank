@@ -25,7 +25,7 @@ func TestMenuBar(t *testing.T) {
 	t.Run("signed in as user", func(t *testing.T) {
 		server := newTestServer(t)
 		_, cookie := addSignedInUser(t, server, "anna")
-		w := serveWithCookie(t, server, http.MethodGet, "/library", "", cookie)
+		w := sendRequest(t, server, http.MethodGet, "/library", "", cookie)
 		if w.Code != http.StatusOK {
 			t.Fatalf("GET /library status = %d, want %d", w.Code, http.StatusOK)
 		}
@@ -35,7 +35,7 @@ func TestMenuBar(t *testing.T) {
 	})
 
 	t.Run("signed out", func(t *testing.T) {
-		w := serveWithCookie(t, newSignedOutTestServer(t), http.MethodGet, "/sign-in", "", nil)
+		w := sendRequest(t, newSignedOutTestServer(t), http.MethodGet, "/sign-in", "", nil)
 		if w.Code != http.StatusOK {
 			t.Fatalf("GET /sign-in status = %d, want %d", w.Code, http.StatusOK)
 		}

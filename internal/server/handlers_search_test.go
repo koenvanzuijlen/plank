@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/http/httptest"
 	"regexp"
 	"strings"
 	"testing"
@@ -111,8 +110,7 @@ func TestHandleSearchStatus(t *testing.T) {
 			server := newTestServer(t)
 			server.igdbClient = tt.fake
 
-			w := httptest.NewRecorder()
-			server.ServeHTTP(w, httptest.NewRequest(http.MethodGet, tt.path, nil))
+			w := sendRequest(t, server, http.MethodGet, tt.path, "")
 			if w.Code != tt.want {
 				t.Errorf("GET %s status = %d, want %d", tt.path, w.Code, tt.want)
 			}

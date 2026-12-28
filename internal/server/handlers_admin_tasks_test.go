@@ -306,7 +306,7 @@ func TestAdminTasksForbidden(t *testing.T) {
 			server := newTestServer(t)
 			_, cookie := addSignedInUser(t, server, "anna")
 
-			w := serveWithCookie(t, server, tt.method, tt.path, "", cookie)
+			w := sendRequest(t, server, tt.method, tt.path, "", cookie)
 			if w.Code != http.StatusForbidden {
 				t.Errorf("%s %s status = %d, want %d", tt.method, tt.path, w.Code, http.StatusForbidden)
 			}

@@ -217,7 +217,7 @@ func TestResetPasswordEndsSessions(t *testing.T) {
 		t.Fatalf("POST password status = %d, want %d", w.Code, http.StatusSeeOther)
 	}
 
-	w = serveWithCookie(t, server, http.MethodGet, "/library", "", cookie)
+	w = sendRequest(t, server, http.MethodGet, "/library", "", cookie)
 	if w.Code != http.StatusSeeOther {
 		t.Errorf("GET /library status = %d, want %d", w.Code, http.StatusSeeOther)
 	}

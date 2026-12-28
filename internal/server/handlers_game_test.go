@@ -83,9 +83,7 @@ func TestHandleGameValidation(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			server := newTestServer(t)
-			req := httptest.NewRequest(http.MethodGet, tt.path, nil)
-			w := httptest.NewRecorder()
-			server.ServeHTTP(w, req)
+			w := sendRequest(t, server, http.MethodGet, tt.path, "")
 
 			if w.Code != http.StatusNotFound {
 				t.Errorf("status = %d, want %d", w.Code, http.StatusNotFound)
@@ -142,8 +140,7 @@ func TestHandleGameUncachedIGDBError(t *testing.T) {
 	server := newTestServer(t)
 	server.igdbClient = &fakeIGDB{gameErr: errors.New("down")}
 
-	w := httptest.NewRecorder()
-	server.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/games/1942", nil))
+	w := sendRequest(t, server, http.MethodGet, "/games/1942", "")
 	if w.Code != http.StatusInternalServerError {
 		t.Errorf("status = %d, want %d", w.Code, http.StatusInternalServerError)
 	}
@@ -309,9 +306,7 @@ func TestHandleGameNotInIGDB(t *testing.T) {
 	server := newTestServer(t)
 	server.igdbClient = &fakeIGDB{gameErr: igdb.ErrGameNotFound}
 
-	req := httptest.NewRequest(http.MethodGet, "/games/999999", nil)
-	w := httptest.NewRecorder()
-	server.ServeHTTP(w, req)
+	w := sendRequest(t, server, http.MethodGet, "/games/999999", "")
 
 	if w.Code != http.StatusNotFound {
 		t.Errorf("status = %d, want %d", w.Code, http.StatusNotFound)

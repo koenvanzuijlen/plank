@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"fmt"
 	"net/http"
-	"net/http/httptest"
 	"reflect"
 	"regexp"
 	"slices"
@@ -42,8 +41,7 @@ func TestHandleYearReviewStatus(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.path, func(t *testing.T) {
 			server := newYearReviewTestServer(t)
-			w := httptest.NewRecorder()
-			server.ServeHTTP(w, httptest.NewRequest(http.MethodGet, tt.path, nil))
+			w := sendRequest(t, server, http.MethodGet, tt.path, "")
 			if w.Code != tt.want {
 				t.Errorf("GET %s status = %d, want %d", tt.path, w.Code, tt.want)
 			}

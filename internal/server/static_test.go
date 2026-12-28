@@ -2,7 +2,6 @@ package server
 
 import (
 	"net/http"
-	"net/http/httptest"
 	"testing"
 )
 
@@ -25,10 +24,7 @@ func TestStaticFiles(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			req := httptest.NewRequest(http.MethodGet, tt.path, nil)
-			w := httptest.NewRecorder()
-
-			server.ServeHTTP(w, req)
+			w := sendRequest(t, server, http.MethodGet, tt.path, "")
 
 			if w.Code != tt.wantStatus {
 				t.Errorf("ServeHTTP() status = %d, want %d", w.Code, tt.wantStatus)

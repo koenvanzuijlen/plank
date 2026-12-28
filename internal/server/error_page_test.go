@@ -37,11 +37,7 @@ func TestErrorPage(t *testing.T) {
 			if tt.closeDB {
 				_ = server.store.Close()
 			}
-			req := httptest.NewRequest(tt.method, tt.path, strings.NewReader(tt.body))
-			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-			w := httptest.NewRecorder()
-
-			server.ServeHTTP(w, req)
+			w := sendRequest(t, server, tt.method, tt.path, tt.body)
 
 			if w.Code != tt.status {
 				t.Errorf("ServeHTTP() status = %d, want %d", w.Code, tt.status)

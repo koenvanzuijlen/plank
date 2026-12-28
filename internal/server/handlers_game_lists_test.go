@@ -40,7 +40,7 @@ func TestHandleGameList(t *testing.T) {
 				_, cookie = addSignedInUser(t, server, "anna")
 			}
 
-			w := serveWithCookie(t, server, http.MethodGet, tt.path, "", cookie)
+			w := sendRequest(t, server, http.MethodGet, tt.path, "", cookie)
 			if w.Code != tt.wantStatus {
 				t.Errorf("GET %s status = %d, want %d", tt.path, w.Code, tt.wantStatus)
 			}
@@ -628,7 +628,7 @@ func TestHandleRemoveGamesFromGameList(t *testing.T) {
 			var w *httptest.ResponseRecorder
 			if tt.otherUser {
 				_, cookie := addSignedInUser(t, server, "anna")
-				w = serveWithCookie(t, server, http.MethodPost, tt.path, tt.body, cookie)
+				w = sendRequest(t, server, http.MethodPost, tt.path, tt.body, cookie)
 			} else {
 				w = postForm(t, server, tt.path, tt.body)
 			}

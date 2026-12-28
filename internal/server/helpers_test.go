@@ -189,18 +189,20 @@ func addSignedInUser(t *testing.T, server *Server, username string) (database.Us
 	return user, &http.Cookie{Name: sessionCookieName, Value: token}
 }
 
-// serveWithCookie sends a request through server.ServeHTTP. It sets the form content type when body is not empty.
-// A nil cookie sends no cookie.
-func serveWithCookie(
-	t *testing.T, server *Server, method, path, body string, cookie *http.Cookie,
+// sendRequest sends a request through server.ServeHTTP and returns the response. A POST request has the form content
+// type. A nil cookie is left out.
+func sendRequest(
+	t *testing.T, server *Server, method, path, body string, cookies ...*http.Cookie,
 ) *httptest.ResponseRecorder {
 	t.Helper()
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
-	if body != "" {
+	if method == http.MethodPost {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	}
-	if cookie != nil {
-		req.AddCookie(cookie)
+	for _, cookie := range cookies {
+		if cookie != nil {
+			req.AddCookie(cookie)
+		}
 	}
 	w := httptest.NewRecorder()
 	server.ServeHTTP(w, req)
@@ -256,8 +258,7 @@ func getGamePage(t *testing.T, server *Server, igdbID int64) *httptest.ResponseR
 // getPage requests path and asserts a 200 response.
 func getPage(t *testing.T, server *Server, path string) *httptest.ResponseRecorder {
 	t.Helper()
-	w := httptest.NewRecorder()
-	server.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+	w := sendRequest(t, server, http.MethodGet, path, "")
 	if w.Code != http.StatusOK {
 		t.Fatalf("GET %s status = %d, want %d", path, w.Code, http.StatusOK)
 	}
@@ -289,11 +290,7 @@ func onlyPlaythrough(t *testing.T, overview database.GameOverview) database.Play
 // postForm sends a POST request with the given form body to the specified URL and returns the response recorder.
 func postForm(t *testing.T, server *Server, path, body string) *httptest.ResponseRecorder {
 	t.Helper()
-	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	w := httptest.NewRecorder()
-	server.ServeHTTP(w, req)
-	return w
+	return sendRequest(t, server, http.MethodPost, path, body)
 }
 
 // collapseSpace replaces every run of whitespace in s with a single space, so assertions don't depend on template

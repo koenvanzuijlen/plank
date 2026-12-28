@@ -1,8 +1,6 @@
 package server
 
 import (
-	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 )
@@ -12,13 +10,7 @@ func TestFooterShowsVersion(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
 
-	rec := httptest.NewRecorder()
-	server.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/library", nil))
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("GET /library status = %d, want %d", rec.Code, http.StatusOK)
-	}
-	body := rec.Body.String()
+	body := getPage(t, server, "/library").Body.String()
 	for _, want := range []string{testVersion, sourceURL, igdbURL} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body does not contain %q", want)
