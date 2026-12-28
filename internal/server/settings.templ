@@ -2,6 +2,50 @@ package server
 
 import "github.com/koenvanzuijlen/plank/internal/database"
 
+// settingsAccountView is the account page of the settings: the username and the password. Each section shows the
+// message of its failed change.
+templ settingsAccountView(page settingsAccountPage) {
+	@settingsLayout("/settings/account") {
+		<h1>Account</h1>
+		if page.Saved != "" {
+			<p class="notice" role="status">{ page.Saved }</p>
+		}
+		@settingsSection("Username") {
+			<form class="stacked-form" method="post" action="/settings/account/username">
+				if page.UsernameError != "" {
+					@formError(page.UsernameError)
+				}
+				<label class="field">
+					Username
+					<input class="input" type="text" name="username" autocomplete="username" value={ page.Username } required/>
+					<span class="field__hint">{ usernameRule }</span>
+				</label>
+				<button class="button" type="submit">Save username</button>
+			</form>
+		}
+		@settingsSection("Password") {
+			<form class="stacked-form" method="post" action="/settings/account/password">
+				if page.PasswordError != "" {
+					@formError(page.PasswordError)
+				}
+				<label class="field">
+					Current password
+					<input class="input" type="password" name="current_password" autocomplete="current-password" required/>
+				</label>
+				<label class="field">
+					New password
+					@newPasswordInput("new_password")
+				</label>
+				<label class="field">
+					Repeat new password
+					@newPasswordInput("new_password_confirm")
+				</label>
+				<button class="button" type="submit">Change password</button>
+			</form>
+		}
+	}
+}
+
 // settingsPreferencesView is the preferences page of the settings: the theme and the time zone. Each section shows the
 // message of its failed change.
 templ settingsPreferencesView(page settingsPreferencesPage) {
@@ -62,4 +106,13 @@ templ settingsPreferencesView(page settingsPreferencesPage) {
 			</form>
 		}
 	}
+}
+
+// settingsSection is one section of the settings page with title as its heading. The children are the content of the
+// section.
+templ settingsSection(title string) {
+	<section class="card card--large settings__section">
+		<h2>{ title }</h2>
+		{ children... }
+	</section>
 }

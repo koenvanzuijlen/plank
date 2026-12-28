@@ -6,6 +6,32 @@ import (
 	"strconv"
 )
 
+// libraryCard is the game card of a library entry, with its status and rating.
+templ libraryCard(entry database.LibraryEntry) {
+	@gameCard(
+		entry.Game,
+		entry.Status,
+		entry.Rating,
+	)
+}
+
+// gameCard is a link to the game page with the content of gameCardContent. The status and the rating show over the
+// cover on hover and keyboard focus, and are part of the link text.
+templ gameCard(game dbgen.Game, status database.GameStatus, rating int64) {
+	<a href={ gameURL(game.IgdbID) } class="game-card">
+		@gameCardContent(game, status, rating)
+	</a>
+}
+
+// gameSelectCard is the card of a game in select mode: a label with a checkbox named igdb_id and the card content with
+// the status of the game. It shows no rating, and is not a link.
+templ gameSelectCard(game dbgen.Game, status database.GameStatus) {
+	<label class="game-card game-card--selectable">
+		<input class="game-card__checkbox" type="checkbox" name="igdb_id" value={ strconv.FormatInt(game.IgdbID, 10) }/>
+		@gameCardContent(game, status, 0)
+	</label>
+}
+
 // gameCardContent is the inside of a game card: the cover, the title, the release year in the line below the title, and
 // the status and the rating over the cover. A game without a cover shows a placeholder icon. A non-empty status shows
 // as a compact badge and a rating above zero shows as stars.
@@ -47,30 +73,4 @@ templ coverImage(url *string, lazy bool) {
 	} else {
 		@icon("image-off")
 	}
-}
-
-// gameCard is a link to the game page with the content of gameCardContent. The status and the rating show over the
-// cover on hover and keyboard focus, and are part of the link text.
-templ gameCard(game dbgen.Game, status database.GameStatus, rating int64) {
-	<a href={ gameURL(game.IgdbID) } class="game-card">
-		@gameCardContent(game, status, rating)
-	</a>
-}
-
-// libraryCard is the game card of a library entry, with its status and rating.
-templ libraryCard(entry database.LibraryEntry) {
-	@gameCard(
-		entry.Game,
-		entry.Status,
-		entry.Rating,
-	)
-}
-
-// gameSelectCard is the card of a game in select mode: a label with a checkbox named igdb_id and the card content with
-// the status of the game. It shows no rating, and is not a link.
-templ gameSelectCard(game dbgen.Game, status database.GameStatus) {
-	<label class="game-card game-card--selectable">
-		<input class="game-card__checkbox" type="checkbox" name="igdb_id" value={ strconv.FormatInt(game.IgdbID, 10) }/>
-		@gameCardContent(game, status, 0)
-	</label>
 }

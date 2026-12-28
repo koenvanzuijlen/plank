@@ -5,14 +5,6 @@ import (
 	"strconv"
 )
 
-// userRoleLabel returns the UI text of role: "Admin" or "User".
-func userRoleLabel(role database.UserRole) string {
-	if role == database.UserRoleAdmin {
-		return "Admin"
-	}
-	return "User"
-}
-
 // adminUsersView is the admin page of the users: all users with their role and actions, and the form that creates a
 // user. page.Error shows above the list after a failed action.
 templ adminUsersView(page adminUsersPage) {
@@ -91,6 +83,14 @@ templ adminUser(user database.User, self bool) {
 			}
 		</div>
 	</li>
+}
+
+// userRoleLabel returns the UI text of role: "Admin" or "User".
+func userRoleLabel(role database.UserRole) string {
+	if role == database.UserRoleAdmin {
+		return "Admin"
+	}
+	return "User"
 }
 
 // adminUserCreateForm is the form that creates a user with a username, a password and a role. It is prefilled with
