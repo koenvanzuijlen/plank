@@ -1,15 +1,463 @@
 package server
 
 import (
-	"maps"
+	"bytes"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
+	"regexp"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/koenvanzuijlen/plank/internal/database"
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 )
+
+// newYearReviewTestServer returns a signed-in test server whose clock is fixed at 14 December 2026, 12:00 UTC. The
+// date is in 2026 in every time zone.
+func newYearReviewTestServer(t *testing.T) *Server {
+	t.Helper()
+	server := newTestServer(t)
+	server.now = func() time.Time { return time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC) }
+	return server
+}
+
+// TestHandleYearReviewStatus checks the status of the year in review for valid, future and invalid years.
+func TestHandleYearReviewStatus(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		path string
+		want int
+	}{
+		{"/stats/2026", http.StatusOK},
+		{"/stats/2025", http.StatusOK},
+		{"/stats/2027", http.StatusNotFound},
+		{"/stats/abcd", http.StatusNotFound},
+		{"/stats/0999", http.StatusNotFound},
+		{"/stats/20266", http.StatusNotFound},
+	}
+	for _, tt := range tests {
+		t.Run(tt.path, func(t *testing.T) {
+			server := newYearReviewTestServer(t)
+			w := httptest.NewRecorder()
+			server.ServeHTTP(w, httptest.NewRequest(http.MethodGet, tt.path, nil))
+			if w.Code != tt.want {
+				t.Errorf("GET %s status = %d, want %d", tt.path, w.Code, tt.want)
+			}
+		})
+	}
+}
+
+// TestHandleYearReviewNumbers checks the stat tiles after one game is added and one playthrough is completed, that a
+// playthrough in progress does not count as completed, and the message of a year without data.
+func TestHandleYearReviewNumbers(t *testing.T) {
+	t.Parallel()
+	server := newYearReviewTestServer(t)
+	playthroughID := startTestPlaythrough(t, server, "", "")
+
+	w := getPage(t, server, "/stats/2026")
+	assertBodyContains(t, w,
+		`<span class="stat__value">0</span> <span class="stat__label text-muted">Playthroughs completed</span>`)
+
+	path := fmt.Sprintf("/games/1942/playthroughs/%d/outcome", playthroughID)
+	if w := postForm(t, server, path, "outcome=completed"); w.Code != http.StatusSeeOther {
+		t.Fatalf("POST %s status = %d, want %d", path, w.Code, http.StatusSeeOther)
+	}
+
+	w = getPage(t, server, "/stats/2026")
+	for _, label := range []string{
+		"Playthrough completed",
+		"Total playthrough",
+		"Game added to your library or wishlist",
+	} {
+		assertBodyContains(t, w,
+			`<span class="stat__value">1</span> <span class="stat__label text-muted">`+label+`</span>`)
+	}
+
+	w = getPage(t, server, "/stats/2025")
+	assertBodyContains(t, w, "No data for 2025.")
+	assertBodyNotContains(t, w, `class="stat-list"`)
+}
+
+// TestHandleYearReviewCompletionsChart checks the chart and the tile comparison after one completion in each of 2024,
+// 2025 and 2026. The tile of 2026 compares with 2025, not with the first year. The first bar, 2024, has no comparison,
+// and 2023 has no data and no chart.
+func TestHandleYearReviewCompletionsChart(t *testing.T) {
+	t.Parallel()
+	server := newYearReviewTestServer(t)
+	for i, year := range []int{2024, 2025, 2026} {
+		server.now = func() time.Time { return time.Date(year, 6, 1, 12, 0, 0, 0, time.UTC) }
+		if i == 0 {
+			startTestPlaythrough(t, server, "", "")
+		} else if w := postForm(t, server, "/games/1942/playthroughs", "name=&platform="); w.Code != http.StatusSeeOther {
+			t.Fatalf("start playthrough status = %d, want %d", w.Code, http.StatusSeeOther)
+		}
+		completeTestPlaythrough(t, server, playingTestPlaythrough(t, server))
+	}
+	server.now = func() time.Time { return time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC) }
+
+	tests := []struct {
+		path       string
+		contains   []string
+		notContain []string
+	}{
+		{"/stats/2026", []string{`aria-label="2026, 1 playthrough completed, Same as 2025"`}, nil},
+		{"/stats/2024", []string{`aria-label="2024, 1 playthrough completed"`}, []string{"from 2023", "Same as 2023"}},
+		{"/stats/2023", []string{"No data for 2023."}, []string{`class="chart"`}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.path, func(t *testing.T) {
+			w := getPage(t, server, tt.path)
+			for _, want := range tt.contains {
+				assertBodyContains(t, w, want)
+			}
+			for _, unwanted := range tt.notContain {
+				assertBodyNotContains(t, w, unwanted)
+			}
+		})
+	}
+
+	tile := `<span class="stat__label text-muted">Same as 2025</span>`
+	if got := strings.Count(getPage(t, server, "/stats/2026").Body.String(), tile); got != 1 {
+		t.Errorf("GET /stats/2026 has %d tiles with %s, want 1", got, tile)
+	}
+}
+
+// TestHandleYearReviewTopRated checks that the section "Highest rated" shows a rated game with a playthrough in the
+// year, and does not show without a rating.
+func TestHandleYearReviewTopRated(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name       string
+		rating     string
+		contains   []string
+		notContain []string
+	}{
+		{"rated", "8", []string{`class="top-rated"`, `href="/games/1942"`, `aria-label="4 out of 5"`}, nil},
+		{"not rated", "", nil, []string{`class="top-rated"`}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := newYearReviewTestServer(t)
+			startTestPlaythrough(t, server, "", "")
+			if w := postForm(t, server, "/games/1942/details", "status=playing&rating="+tt.rating); w.Code != http.StatusSeeOther {
+				t.Fatalf("POST /games/1942/details status = %d, want %d", w.Code, http.StatusSeeOther)
+			}
+
+			w := getPage(t, server, "/stats/2026")
+			for _, want := range tt.contains {
+				assertBodyContains(t, w, want)
+			}
+			for _, unwanted := range tt.notContain {
+				assertBodyNotContains(t, w, unwanted)
+			}
+		})
+	}
+}
+
+// playingTestPlaythrough returns the ID of the playthrough of The Witcher 3 (1942) with the outcome playing. It fails
+// the test if there is none.
+func playingTestPlaythrough(t *testing.T, server *Server) int64 {
+	t.Helper()
+	for _, row := range getTestGame(t, server).Playthroughs {
+		if row.Playthrough.Outcome == "playing" {
+			return row.Playthrough.ID
+		}
+	}
+	t.Fatal("no playthrough with the outcome playing")
+	return 0
+}
+
+// completeTestPlaythrough sets the outcome of the playthrough with playthroughID of The Witcher 3 (1942) to completed.
+// It fails the test if the response is not a redirect.
+func completeTestPlaythrough(t *testing.T, server *Server, playthroughID int64) {
+	t.Helper()
+	path := fmt.Sprintf("/games/1942/playthroughs/%d/outcome", playthroughID)
+	if w := postForm(t, server, path, "outcome=completed"); w.Code != http.StatusSeeOther {
+		t.Fatalf("POST %s status = %d, want %d", path, w.Code, http.StatusSeeOther)
+	}
+}
+
+// TestNewYearReviewPage checks which links and sections the page has on 14 December 2026: for a year without data, for
+// the first year, for a playthrough in progress, for a completed playthrough, and for an added game.
+func TestNewYearReviewPage(t *testing.T) {
+	t.Parallel()
+	inProgress := yearReviewData{
+		Playthroughs: []database.YearPlaythrough{timelineTestRow(t, "Hades II", nil, "playing", "2026-12-01", "", "")},
+	}
+	completed := yearReviewData{
+		Playthroughs: []database.YearPlaythrough{
+			timelineTestRow(t, "Celeste", nil, "completed", "2026-03-01", "2026-03-05", ""),
+		},
+		CompletionDates: []time.Time{timelineDate(t, "2026-03-05")},
+	}
+	type summary struct {
+		PreviousURL, NextURL                                string
+		Empty, HasPlaythroughs, HasMonthsChart, HasFinishes bool
+	}
+	tests := []struct {
+		name string
+		data yearReviewData
+		year int
+		want summary
+	}{
+		{
+			"past year without data", yearReviewData{}, 2025,
+			summary{PreviousURL: "/stats/2024", NextURL: "/stats/2026", Empty: true},
+		},
+		{"current year without data", yearReviewData{}, 2026, summary{PreviousURL: "/stats/2025", Empty: true}},
+		{"first year", yearReviewData{}, 1000, summary{NextURL: "/stats/1001", Empty: true}},
+		{"in progress", inProgress, 2026, summary{PreviousURL: "/stats/2025", HasPlaythroughs: true}},
+		{
+			"completed", completed, 2026,
+			summary{PreviousURL: "/stats/2025", HasPlaythroughs: true, HasMonthsChart: true, HasFinishes: true},
+		},
+		{"only an added game", yearReviewData{GamesAdded: 1}, 2026, summary{PreviousURL: "/stats/2025"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			page := newYearReviewPage(tt.data, tt.year, timelineDate(t, "2026-12-14"))
+			got := summary{
+				PreviousURL:     page.PreviousURL,
+				NextURL:         page.NextURL,
+				Empty:           page.Empty,
+				HasPlaythroughs: page.HasPlaythroughs,
+				HasMonthsChart:  page.MonthsChart != nil,
+				HasFinishes:     page.FinishTimes != nil,
+			}
+			if got != tt.want {
+				t.Errorf("newYearReviewPage() = %+v, want %+v", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestHandleYearReviewPager checks that the pager links to the previous and the next year. The attribute rel separates
+// the links of the pager from the link "Stats" in the menu.
+func TestHandleYearReviewPager(t *testing.T) {
+	t.Parallel()
+	w := getPage(t, newYearReviewTestServer(t), "/stats/2025")
+	assertBodyContains(t, w, `href="/stats/2024" rel="prev"`)
+	assertBodyContains(t, w, `href="/stats/2026" rel="next"`)
+}
+
+// TestCurrentYearFollowsUserTimeZone checks that the current year is the year in the time zone of the user: at
+// 23:30 UTC on 31 December 2026, it is already 2027 in Amsterdam. A game added and a playthrough started at that time
+// count in 2027, and today is 1 January 2027.
+func TestCurrentYearFollowsUserTimeZone(t *testing.T) {
+	t.Parallel()
+	server := newTestServer(t)
+	server.now = func() time.Time { return time.Date(2026, 12, 31, 23, 30, 0, 0, time.UTC) }
+	timeZone := "Europe/Amsterdam"
+	if err := server.store.SetUserTimeZone(t.Context(), testUserID, &timeZone); err != nil {
+		t.Fatalf("SetUserTimeZone() failed: %v", err)
+	}
+	startTestPlaythrough(t, server, "", "")
+
+	w := getPage(t, server, "/stats/2027")
+	assertBodyContains(t, w, `href="/stats/2027"`)
+	assertBodyContains(t, w, `Since 1 Jan 2027`)
+	assertBodyContains(t, w,
+		`<span class="stat__value">1</span> <span class="stat__label text-muted">Game added to your library or wishlist</span>`)
+}
+
+// TestHandleYearReviewTimeline checks that the year in review shows a playthrough in progress in the timeline, with its
+// legend and the line for today, and that a year without data has no timeline.
+func TestHandleYearReviewTimeline(t *testing.T) {
+	t.Parallel()
+	server := newYearReviewTestServer(t)
+	startTestPlaythrough(t, server, "", "")
+
+	w := getPage(t, server, "/stats/2026")
+	for _, want := range []string{
+		`Since 14 Dec 2026`,
+		`In progress · 1 day so far`,
+		`outcome-color--playing`,
+		`class="chart__today"`,
+		`aria-hidden="true"></span> In progress</li>`,
+	} {
+		assertBodyContains(t, w, want)
+	}
+
+	w = getPage(t, server, "/stats/2025")
+	assertBodyNotContains(t, w, `class="chart-legend`)
+}
+
+// TestHandleYearReviewFinishTimes checks that the year in review shows the section "Time to finish in days" with links
+// to the game after a completed playthrough, and does not show the section for a playthrough in progress.
+func TestHandleYearReviewFinishTimes(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name       string
+		complete   bool
+		contains   []string
+		notContain []string
+	}{
+		{
+			name:     "completed",
+			complete: true,
+			contains: []string{
+				`<h2>Time to finish in days</h2>`,
+				`Longest: <a href="/games/1942">`,
+				`Shortest: <a href="/games/1942">`,
+			},
+		},
+		{name: "in progress", complete: false, notContain: []string{`Time to finish`}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := newYearReviewTestServer(t)
+			startTestPlaythrough(t, server, "", "")
+			if tt.complete {
+				completeTestPlaythrough(t, server, playingTestPlaythrough(t, server))
+			}
+
+			w := getPage(t, server, "/stats/2026")
+			for _, want := range tt.contains {
+				assertBodyContains(t, w, want)
+			}
+			for _, unwanted := range tt.notContain {
+				assertBodyNotContains(t, w, unwanted)
+			}
+		})
+	}
+}
+
+// TestHandleYearReviewMonthsAndOutcomes checks that the year in review shows the completions per month and the outcomes
+// after a completed playthrough, only the outcomes for a playthrough in progress, and neither in a year without data.
+func TestHandleYearReviewMonthsAndOutcomes(t *testing.T) {
+	t.Parallel()
+	server := newYearReviewTestServer(t)
+	startTestPlaythrough(t, server, "", "")
+
+	w := getPage(t, server, "/stats/2026")
+	assertBodyContains(t, w, `<h2>Outcomes</h2>`)
+	assertBodyContains(t, w, `aria-label="In progress, 1 playthrough"`)
+	assertBodyNotContains(t, w, `Completions per month`)
+
+	completeTestPlaythrough(t, server, playingTestPlaythrough(t, server))
+	w = getPage(t, server, "/stats/2026")
+	for _, want := range []string{
+		`<h2>Completions per month</h2>`,
+		`aria-label="December 2026, 1 playthrough completed"`,
+		`<h2>Outcomes</h2>`,
+		`aria-label="Completed, 1 playthrough"`,
+		`aria-label="Abandoned, 0 playthroughs"`,
+	} {
+		assertBodyContains(t, w, want)
+	}
+
+	w = getPage(t, server, "/stats/2025")
+	assertBodyNotContains(t, w, `class="column-pair"`)
+}
+
+// TestHandleYearReviewPlatformsAndGenres checks that the year in review shows the platform of a playthrough and each
+// genre of its game.
+func TestHandleYearReviewPlatformsAndGenres(t *testing.T) {
+	t.Parallel()
+	server := newYearReviewTestServer(t)
+	startTestPlaythrough(t, server, "", "6")
+
+	w := getPage(t, server, "/stats/2026")
+	for _, want := range []string{
+		`<h2>Platforms</h2>`,
+		`aria-label="PC (Microsoft Windows), 1 playthrough"`,
+		`<h2>Genres</h2>`,
+		`aria-label="Adventure, 1 playthrough"`,
+		`aria-label="Role-playing (RPG), 1 playthrough"`,
+	} {
+		assertBodyContains(t, w, want)
+	}
+}
+
+// TestHandleYearReviewUnknownPlatformAndGenre checks the rows for a playthrough without a platform and a game without a
+// genre.
+func TestHandleYearReviewUnknownPlatformAndGenre(t *testing.T) {
+	t.Parallel()
+	server := newYearReviewTestServer(t)
+	game := loadIGDBGames(t, "game_by_id.json")[0]
+	game.Genres = nil
+	server.igdbClient = &fakeIGDB{game: game}
+	for _, path := range []string{"/games/1942/library", "/games/1942/playthroughs"} {
+		if w := postForm(t, server, path, ""); w.Code != http.StatusSeeOther {
+			t.Fatalf("POST %s status = %d, want %d", path, w.Code, http.StatusSeeOther)
+		}
+	}
+
+	w := getPage(t, server, "/stats/2026")
+	assertBodyContains(t, w, `aria-label="Unknown platform, 1 playthrough"`)
+	assertBodyContains(t, w, `aria-label="No genre, 1 playthrough"`)
+}
+
+// TestHandleYearReviewSections checks the order of the sections and the number of chart cards in 2026: with a completion
+// in the year, without any completion, and with a completion only in the year before.
+func TestHandleYearReviewSections(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name         string
+		completedIn  int // 0 means no completed playthrough
+		startNew     bool
+		wantHeadings []string
+		wantCards    int
+	}{
+		{
+			name:        "completed in the year",
+			completedIn: 2026,
+			wantHeadings: []string{
+				"Playthroughs completed per year", "Completions per month", "Timeline", "Time to finish in days", "Outcomes",
+				"Platforms", "Genres",
+			},
+			wantCards: 6,
+		},
+		{
+			name:         "in progress",
+			wantHeadings: []string{"Timeline", "Outcomes", "Platforms", "Genres"},
+			wantCards:    4,
+		},
+		{
+			name:         "completed in the year before, a new one in progress",
+			completedIn:  2025,
+			startNew:     true,
+			wantHeadings: []string{"Playthroughs completed per year", "Timeline", "Outcomes", "Platforms", "Genres"},
+			wantCards:    5,
+		},
+	}
+	heading := regexp.MustCompile(`<h2>([^<]*)</h2>`)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := newYearReviewTestServer(t)
+			now := server.now
+			if tt.completedIn != 0 {
+				server.now = func() time.Time { return time.Date(tt.completedIn, 6, 1, 12, 0, 0, 0, time.UTC) }
+			}
+			startTestPlaythrough(t, server, "", "")
+			if tt.completedIn != 0 {
+				completeTestPlaythrough(t, server, playingTestPlaythrough(t, server))
+			}
+			server.now = now
+			if tt.startNew {
+				if w := postForm(t, server, "/games/1942/playthroughs", "name=&platform="); w.Code != http.StatusSeeOther {
+					t.Fatalf("start playthrough status = %d, want %d", w.Code, http.StatusSeeOther)
+				}
+			}
+
+			body := getPage(t, server, "/stats/2026").Body.String()
+			var headings []string
+			for _, match := range heading.FindAllStringSubmatch(body, -1) {
+				headings = append(headings, match[1])
+			}
+			if !slices.Equal(headings, tt.wantHeadings) {
+				t.Errorf("GET /stats/2026 headings = %q, want %q", headings, tt.wantHeadings)
+			}
+			if got := strings.Count(body, `class="card chart-card page-section"`); got != tt.wantCards {
+				t.Errorf("GET /stats/2026 has %d chart cards, want %d", got, tt.wantCards)
+			}
+		})
+	}
+}
 
 // TestParseYear checks which path values parseYear accepts as a year.
 func TestParseYear(t *testing.T) {
@@ -68,49 +516,76 @@ func TestCompletedIn(t *testing.T) {
 	}
 }
 
-// TestCompletionsPerYear checks that completionsPerYear fills the years without completions with 0, leaves out the
-// years after the page year, shows at most completionChartYears years, and returns nil without a completion up to the
-// page year.
-func TestCompletionsPerYear(t *testing.T) {
+// TestStatChange checks the direction, the amount and the label of an increase, a decrease and no change.
+func TestStatChange(t *testing.T) {
 	t.Parallel()
-	day := func(y int, m time.Month, d int) time.Time {
-		return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
-	}
 	tests := []struct {
-		name  string
-		dates []time.Time
-		year  int
-		want  []yearCount
+		diff          int
+		wantDirection string
+		wantAmount    int
+		wantLabel     string
+	}{
+		{5, "up", 5, "Up 5 from 2024"},
+		{-3, "down", 3, "Down 3 from 2024"},
+		{0, "", 0, "Same as 2024"},
+	}
+	for _, tt := range tests {
+		change := statChange{Diff: tt.diff, Previous: "2024"}
+		if got := change.Direction(); got != tt.wantDirection {
+			t.Errorf("statChange{%d}.Direction() = %q, want %q", tt.diff, got, tt.wantDirection)
+		}
+		if got := change.Amount(); got != tt.wantAmount {
+			t.Errorf("statChange{%d}.Amount() = %d, want %d", tt.diff, got, tt.wantAmount)
+		}
+		if got := change.Label(); got != tt.wantLabel {
+			t.Errorf("statChange{%d}.Label() = %q, want %q", tt.diff, got, tt.wantLabel)
+		}
+	}
+}
+
+// TestStatChangeTextRenders checks that an increase and a decrease render a colored trend arrow, the amount without a
+// sign and the label for screen readers, and that no change renders as plain text.
+func TestStatChangeTextRenders(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name       string
+		diff       int
+		contains   []string
+		notContain []string
 	}{
 		{
-			"gaps filled",
-			[]time.Time{day(2023, 5, 1), day(2023, 6, 1), day(2025, 1, 1)},
-			2026,
-			[]yearCount{{2023, 2}, {2024, 0}, {2025, 1}, {2026, 0}},
-		},
-		{
-			"later years left out",
-			[]time.Time{day(2024, 1, 1), day(2027, 1, 1)},
-			2025,
-			[]yearCount{{2024, 1}, {2025, 0}},
-		},
-		{
-			"at most 10 years",
-			[]time.Time{day(2010, 1, 1), day(2026, 1, 1)},
-			2026,
-			[]yearCount{
-				{2017, 0}, {2018, 0}, {2019, 0}, {2020, 0}, {2021, 0},
-				{2022, 0}, {2023, 0}, {2024, 0}, {2025, 0}, {2026, 1},
+			"increase", 5,
+			[]string{
+				`class="stat-change stat-change--up"`,
+				`lucide-trending-up`,
+				`<span class="visually-hidden">Up 5 from 2024</span>`,
+				` from 2024`,
 			},
+			nil,
 		},
-		{"no completions", nil, 2026, nil},
-		{"first completion after the year", []time.Time{day(2027, 1, 1)}, 2026, nil},
+		{
+			"decrease", -3,
+			[]string{`class="stat-change stat-change--down"`, `lucide-trending-down`, `Down 3 from 2024`},
+			[]string{"−", "-3"},
+		},
+		{"no change", 0, []string{"Same as 2024"}, []string{"stat-change", "lucide"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := completionsPerYear(tt.dates, tt.year)
-			if !slices.Equal(got, tt.want) || (got == nil) != (tt.want == nil) {
-				t.Errorf("completionsPerYear() = %v, want %v", got, tt.want)
+			var buf bytes.Buffer
+			if err := statChangeText(statChange{Diff: tt.diff, Previous: "2024"}).Render(t.Context(), &buf); err != nil {
+				t.Fatalf("statChangeText() Render failed: %v", err)
+			}
+			html := buf.String()
+			for _, want := range tt.contains {
+				if !strings.Contains(html, want) {
+					t.Errorf("statChangeText() output does not contain %s", want)
+				}
+			}
+			for _, unwanted := range tt.notContain {
+				if strings.Contains(html, unwanted) {
+					t.Errorf("statChangeText() output contains %s", unwanted)
+				}
 			}
 		})
 	}
@@ -139,28 +614,6 @@ func TestCompletionChange(t *testing.T) {
 				t.Errorf("completionChange(%v, %d) = %+v, want %+v", tt.years, tt.index, got, tt.want)
 			}
 		})
-	}
-}
-
-// TestCompletionChartItems checks the label, value, highlight, tooltip and change of each item. Only the bars after the
-// first have a change from the year before.
-func TestCompletionChartItems(t *testing.T) {
-	t.Parallel()
-	got := completionChartItems([]yearCount{{2024, 9}, {2025, 14}}, 2025)
-	want := []columnChartItem{
-		{Label: "2024", Value: 9, Highlight: false, Tooltip: []string{"2024", "9 playthroughs completed"}},
-		{
-			Label: "2025", Value: 14, Highlight: true, Tooltip: []string{"2025", "14 playthroughs completed"},
-			Change: &statChange{Diff: 5, Previous: "2024"},
-		},
-	}
-	equal := func(a, b columnChartItem) bool {
-		sameChange := (a.Change == nil) == (b.Change == nil) && (a.Change == nil || *a.Change == *b.Change)
-		return a.Label == b.Label && a.Value == b.Value && a.Highlight == b.Highlight &&
-			slices.Equal(a.Tooltip, b.Tooltip) && sameChange
-	}
-	if !slices.EqualFunc(got, want, equal) {
-		t.Errorf("completionChartItems() = %v, want %v", got, want)
 	}
 }
 
@@ -353,24 +806,6 @@ func TestYearFinishTimes(t *testing.T) {
 	}
 }
 
-// TestPlaythroughLabel checks the label of a playthrough with and without a name.
-func TestPlaythroughLabel(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		title string
-		name  *string
-		want  string
-	}{
-		{"Hades", nil, "Hades"},
-		{"The Witcher 3", new("Replay"), "The Witcher 3 (Replay)"},
-	}
-	for _, tt := range tests {
-		if got := playthroughLabel(tt.title, tt.name); got != tt.want {
-			t.Errorf("playthroughLabel(%q) = %q, want %q", tt.title, got, tt.want)
-		}
-	}
-}
-
 // TestDaysInclusive checks that the first and the last day both count, also across a leap day.
 func TestDaysInclusive(t *testing.T) {
 	t.Parallel()
@@ -391,302 +826,20 @@ func TestDaysInclusive(t *testing.T) {
 	}
 }
 
-// timelineTestRow returns a playthrough of the year for the timeline tests. An empty date or platform means none.
-func timelineTestRow(
-	t *testing.T, title string, name *string, outcome, started, finished, platform string,
-) database.YearPlaythrough {
-	t.Helper()
-	row := database.YearPlaythrough{
-		Playthrough: dbgen.Playthrough{Name: name, Outcome: outcome},
-		Game:        dbgen.Game{Title: title},
-	}
-	if started != "" {
-		row.Playthrough.StartedAt = new(timelineDate(t, started))
-	}
-	if finished != "" {
-		row.Playthrough.FinishedAt = new(timelineDate(t, finished))
-	}
-	if platform != "" {
-		row.PlatformName = new(platform)
-	}
-	return row
-}
-
-// TestTimelineItems checks the dates, the diamonds and the tooltips of each kind of playthrough, and their order.
-func TestTimelineItems(t *testing.T) {
-	t.Parallel()
-	rows := []database.YearPlaythrough{
-		timelineTestRow(t, "Hades II", nil, "playing", "2026-10-20", "", ""),
-		timelineTestRow(t, "Balatro", nil, "retired", "2026-05-01", "", ""),
-		timelineTestRow(t, "Witcher", new("Replay"), "completed", "2025-11-10", "2026-05-12", "PC"),
-		timelineTestRow(t, "Celeste", nil, "completed", "", "2026-02-02", ""),
-		timelineTestRow(t, "Outer Wilds", nil, "playing", "2026-12-20", "", ""),
-	}
-	want := []struct {
-		label   string
-		start   string
-		end     string
-		marker  bool
-		tooltip []string
-	}{
-		{"Witcher (Replay)", "2025-11-10", "2026-05-12", false,
-			[]string{"Witcher (Replay)", "10 Nov 2025 to 12 May 2026", "Completed · 184 days", "PC"}},
-		{"Celeste", "2026-02-02", "", true, []string{"Celeste", "Finished 2 Feb 2026", "Completed"}},
-		{"Balatro", "2026-05-01", "", true, []string{"Balatro", "Started 1 May 2026", "Retired"}},
-		{"Hades II", "2026-10-20", "2026-12-14", false,
-			[]string{"Hades II", "Since 20 Oct 2026", "In progress · 56 days so far"}},
-		{"Outer Wilds", "2026-12-20", "", true, []string{"Outer Wilds", "Started 20 Dec 2026", "In progress"}},
-	}
-
-	items := timelineItems(rows, timelineDate(t, "2026-12-14"))
-	if len(items) != len(want) {
-		t.Fatalf("timelineItems() has %d items, want %d", len(items), len(want))
-	}
-	for i, w := range want {
-		item := items[i]
-		wantEnd := time.Time{}
-		if w.end != "" {
-			wantEnd = timelineDate(t, w.end)
-		}
-		if item.Label != w.label || !item.Start.Equal(timelineDate(t, w.start)) || !item.End.Equal(wantEnd) ||
-			item.Marker != w.marker {
-			t.Errorf("timelineItems() item %d = %q %s %s %v, want %q %s %s %v", i,
-				item.Label, item.Start.Format(time.DateOnly), item.End.Format(time.DateOnly), item.Marker,
-				w.label, w.start, w.end, w.marker)
-		}
-		if !slices.Equal(item.Tooltip, w.tooltip) {
-			t.Errorf("timelineItems() item %d tooltip = %q, want %q", i, item.Tooltip, w.tooltip)
-		}
-	}
-}
-
-// TestTimelineItemsOrder checks that playthroughs with the same start date are ordered by label.
-func TestTimelineItemsOrder(t *testing.T) {
-	t.Parallel()
-	rows := []database.YearPlaythrough{
-		timelineTestRow(t, "Zelda", nil, "completed", "2026-03-01", "2026-03-05", ""),
-		timelineTestRow(t, "Astro", nil, "completed", "2026-03-01", "2026-03-02", ""),
-	}
-	items := timelineItems(rows, timelineDate(t, "2026-12-14"))
-	got := []string{items[0].Label, items[1].Label}
-	if want := []string{"Astro", "Zelda"}; !slices.Equal(got, want) {
-		t.Errorf("timelineItems() labels = %q, want %q", got, want)
-	}
-}
-
-// TestTimelineOutcomes checks that the legend lists each outcome once, in display order.
-func TestTimelineOutcomes(t *testing.T) {
-	t.Parallel()
-	items := []timelineItem{
-		{Outcome: database.PlaythroughOutcomeCompleted},
-		{Outcome: database.PlaythroughOutcomePlaying},
-		{Outcome: database.PlaythroughOutcomeCompleted},
-	}
-	want := []database.PlaythroughOutcome{database.PlaythroughOutcomePlaying, database.PlaythroughOutcomeCompleted}
-	if got := timelineOutcomes(items); !slices.Equal(got, want) {
-		t.Errorf("timelineOutcomes() = %v, want %v", got, want)
-	}
-}
-
-// TestMonthCounts checks that monthCounts counts each playthrough at the month of its finish date.
-func TestMonthCounts(t *testing.T) {
-	t.Parallel()
-	completed := []database.YearPlaythrough{
-		timelineTestRow(t, "A", nil, "completed", "", "2026-03-05", ""),
-		timelineTestRow(t, "B", nil, "completed", "", "2026-03-20", ""),
-		timelineTestRow(t, "C", nil, "completed", "", "2026-12-31", ""),
-	}
-	want := [12]int{0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 1}
-	if got := monthCounts(completed); got != want {
-		t.Errorf("monthCounts() = %v, want %v", got, want)
-	}
-}
-
-// TestMonthChartItems checks that every month has an item, and that only the months with the most completions are
-// highlighted, or none when no month has a completion.
-func TestMonthChartItems(t *testing.T) {
+// TestPlaythroughLabel checks the label of a playthrough with and without a name.
+func TestPlaythroughLabel(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name            string
-		counts          [12]int
-		wantHighlighted []string
+		title string
+		name  *string
+		want  string
 	}{
-		{"one busiest", [12]int{2: 2, 6: 1}, []string{"Mar"}},
-		{"tie", [12]int{2: 2, 6: 2}, []string{"Mar", "Jul"}},
-		{"all zero", [12]int{}, nil},
+		{"Hades", nil, "Hades"},
+		{"The Witcher 3", new("Replay"), "The Witcher 3 (Replay)"},
 	}
 	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			var highlighted []string
-			for _, item := range monthChartItems(tt.counts, 2026) {
-				if item.Highlight {
-					highlighted = append(highlighted, item.Label)
-				}
-			}
-			if !slices.Equal(highlighted, tt.wantHighlighted) {
-				t.Errorf("monthChartItems() highlighted = %q, want %q", highlighted, tt.wantHighlighted)
-			}
-		})
-	}
-
-	items := monthChartItems([12]int{2: 2, 6: 1}, 2026)
-	if len(items) != 12 {
-		t.Fatalf("monthChartItems() has %d items, want 12", len(items))
-	}
-	march, july := items[2], items[6]
-	if march.Label != "Mar" || march.Value != 2 {
-		t.Errorf("monthChartItems() item 2 = %q, %d, want \"Mar\", 2", march.Label, march.Value)
-	}
-	if want := []string{"March 2026", "2 playthroughs completed"}; !slices.Equal(march.Tooltip, want) {
-		t.Errorf("monthChartItems() item 2 tooltip = %q, want %q", march.Tooltip, want)
-	}
-	if want := []string{"July 2026", "1 playthrough completed"}; !slices.Equal(july.Tooltip, want) {
-		t.Errorf("monthChartItems() item 6 tooltip = %q, want %q", july.Tooltip, want)
-	}
-}
-
-// TestOutcomeCounts checks that outcomeCounts counts each playthrough once by its outcome, and counts a playthrough
-// that finished after the year as in progress.
-func TestOutcomeCounts(t *testing.T) {
-	t.Parallel()
-	rows := []database.YearPlaythrough{
-		timelineTestRow(t, "A", nil, "playing", "2026-10-01", "", ""),
-		timelineTestRow(t, "B", nil, "completed", "2026-01-01", "2026-02-01", ""),
-		timelineTestRow(t, "C", nil, "completed", "2026-12-20", "2027-01-05", ""),
-		timelineTestRow(t, "D", nil, "retired", "2026-05-01", "", ""),
-		timelineTestRow(t, "E", nil, "abandoned", "2026-06-01", "2026-07-01", ""),
-		timelineTestRow(t, "F", nil, "completed", "", "2026-04-01", ""),
-	}
-	want := map[database.PlaythroughOutcome]int{
-		database.PlaythroughOutcomePlaying:   2,
-		database.PlaythroughOutcomeCompleted: 2,
-		database.PlaythroughOutcomeRetired:   1,
-		database.PlaythroughOutcomeAbandoned: 1,
-	}
-	if got := outcomeCounts(rows, 2026); !maps.Equal(got, want) {
-		t.Errorf("outcomeCounts() = %v, want %v", got, want)
-	}
-}
-
-// TestOutcomeChartItems checks that every outcome has a row in display order, also with the count 0.
-func TestOutcomeChartItems(t *testing.T) {
-	t.Parallel()
-	want := []barChartItem{
-		{Label: "In progress", Value: 0, Outcome: "playing", Tooltip: []string{"In progress", "0 playthroughs"}},
-		{Label: "Completed", Value: 3, Outcome: "completed", Tooltip: []string{"Completed", "3 playthroughs"}},
-		{Label: "Retired", Value: 1, Outcome: "retired", Tooltip: []string{"Retired", "1 playthrough"}},
-		{Label: "Abandoned", Value: 0, Outcome: "abandoned", Tooltip: []string{"Abandoned", "0 playthroughs"}},
-	}
-	got := outcomeChartItems(map[database.PlaythroughOutcome]int{
-		database.PlaythroughOutcomeCompleted: 3,
-		database.PlaythroughOutcomeRetired:   1,
-	})
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("outcomeChartItems() = %+v, want %+v", got, want)
-	}
-}
-
-// TestSortCategoryCounts checks that the largest count comes first and that equal counts are sorted by name. It repeats
-// the call, because the order of a map differs per loop.
-func TestSortCategoryCounts(t *testing.T) {
-	t.Parallel()
-	counts := map[string]int{"PC": 3, "Switch": 5, "Xbox": 3}
-	want := []categoryCount{{"Switch", 5}, {"PC", 3}, {"Xbox", 3}}
-	for range 50 {
-		if got := sortCategoryCounts(counts); !slices.Equal(got, want) {
-			t.Fatalf("sortCategoryCounts() = %v, want %v", got, want)
+		if got := playthroughLabel(tt.title, tt.name); got != tt.want {
+			t.Errorf("playthroughLabel(%q) = %q, want %q", tt.title, got, tt.want)
 		}
-	}
-}
-
-// TestPlatformCounts checks that platformCounts counts the playthroughs per platform, and apart from them the
-// playthroughs without a platform.
-func TestPlatformCounts(t *testing.T) {
-	t.Parallel()
-	rows := []database.YearPlaythrough{
-		{PlatformName: new("PC")},
-		{PlatformName: new("PC")},
-		{PlatformName: new("Switch")},
-		{},
-	}
-	want := []categoryCount{{"PC", 2}, {"Switch", 1}}
-	got, unknown := platformCounts(rows)
-	if !slices.Equal(got, want) || unknown != 1 {
-		t.Errorf("platformCounts() = %v, %d, want %v, 1", got, unknown, want)
-	}
-}
-
-// TestGenreCounts checks that a playthrough counts once for each genre of its game, and that a game without a genre
-// counts apart from them.
-func TestGenreCounts(t *testing.T) {
-	t.Parallel()
-	genres := map[int64][]string{1: {"Adventure", "RPG"}, 2: {"Adventure"}}
-	rows := []database.YearPlaythrough{
-		{Game: dbgen.Game{ID: 1}},
-		{Game: dbgen.Game{ID: 1}},
-		{Game: dbgen.Game{ID: 2}},
-		{Game: dbgen.Game{ID: 3}},
-	}
-	want := []categoryCount{{"Adventure", 3}, {"RPG", 2}}
-	got, unknown := genreCounts(rows, genres)
-	if !slices.Equal(got, want) || unknown != 1 {
-		t.Errorf("genreCounts() = %v, %d, want %v, 1", got, unknown, want)
-	}
-}
-
-// TestSplitChartItems checks the rows of a platform or genre chart: the known names, then "Other" for the names after
-// the first 8, then the unknown row.
-func TestSplitChartItems(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name    string
-		counts  []categoryCount
-		unknown int
-		want    []barChartItem
-	}{
-		{
-			name:   "short",
-			counts: []categoryCount{{"A", 3}, {"B", 1}},
-			want: []barChartItem{
-				{Label: "A", Value: 3, Tooltip: []string{"A", "3 playthroughs"}},
-				{Label: "B", Value: 1, Tooltip: []string{"B", "1 playthrough"}},
-			},
-		},
-		{
-			name:    "with unknown",
-			counts:  []categoryCount{{"A", 3}},
-			unknown: 2,
-			want: []barChartItem{
-				{Label: "A", Value: 3, Tooltip: []string{"A", "3 playthroughs"}},
-				{Label: "Unknown platform", Value: 2, Muted: true, Tooltip: []string{"Unknown platform", "2 playthroughs"}},
-			},
-		},
-		{
-			name: "more than 8",
-			counts: []categoryCount{
-				{"a", 10}, {"b", 9}, {"c", 8}, {"d", 7}, {"e", 6}, {"f", 5}, {"g", 4}, {"h", 3}, {"i", 2}, {"j", 1},
-			},
-			unknown: 1,
-			want: []barChartItem{
-				{Label: "a", Value: 10, Tooltip: []string{"a", "10 playthroughs"}},
-				{Label: "b", Value: 9, Tooltip: []string{"b", "9 playthroughs"}},
-				{Label: "c", Value: 8, Tooltip: []string{"c", "8 playthroughs"}},
-				{Label: "d", Value: 7, Tooltip: []string{"d", "7 playthroughs"}},
-				{Label: "e", Value: 6, Tooltip: []string{"e", "6 playthroughs"}},
-				{Label: "f", Value: 5, Tooltip: []string{"f", "5 playthroughs"}},
-				{Label: "g", Value: 4, Tooltip: []string{"g", "4 playthroughs"}},
-				{Label: "h", Value: 3, Tooltip: []string{"h", "3 playthroughs"}},
-				{Label: "Other", Value: 3, Muted: true, Tooltip: []string{"Other", "3 playthroughs", "2 more platforms"}},
-				{Label: "Unknown platform", Value: 1, Muted: true, Tooltip: []string{"Unknown platform", "1 playthrough"}},
-			},
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := splitChartItems(tt.counts, tt.unknown, "Unknown platform", "more platform", "more platforms")
-			if !reflect.DeepEqual(got, tt.want) {
-				t.Errorf("splitChartItems() = %+v, want %+v", got, tt.want)
-			}
-		})
 	}
 }
