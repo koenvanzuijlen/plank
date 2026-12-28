@@ -57,7 +57,7 @@ func TestHandleStartPlaythroughUserDate(t *testing.T) {
 			server := newTestServer(t)
 			server.now = func() time.Time { return time.Date(2026, 11, 15, 11, 30, 0, 0, time.UTC) }
 			if err := server.store.SetUserTimeZone(t.Context(), testUserID, &tt.timeZone); err != nil {
-				t.Fatalf("SetUserTimeZone() error = %v", err)
+				t.Fatalf("SetUserTimeZone() failed: %v", err)
 			}
 			addTestGame(t, server)
 

@@ -378,7 +378,7 @@ func TestParseLibraryQuery(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			values, err := url.ParseQuery(tt.query)
 			if err != nil {
-				t.Fatalf("url.ParseQuery(%q) error = %v", tt.query, err)
+				t.Fatalf("url.ParseQuery(%q) failed: %v", tt.query, err)
 			}
 
 			got, ok := parseLibraryQuery(values)

@@ -14,10 +14,10 @@ func newSessionStore(t *testing.T) *Store {
 	store := newTestStore(t)
 	ctx := t.Context()
 	if _, err := store.CompleteSetup(ctx, "koen", "hash"); err != nil {
-		t.Fatalf("CompleteSetup() error = %v", err)
+		t.Fatalf("CompleteSetup() failed: %v", err)
 	}
 	if _, err := store.CreateSession(ctx, 1, "token-a", sessionT0); err != nil {
-		t.Fatalf("CreateSession() error = %v", err)
+		t.Fatalf("CreateSession() failed: %v", err)
 	}
 	return store
 }
@@ -66,7 +66,7 @@ func TestGetSession(t *testing.T) {
 			}
 			again, err := store.GetSession(ctx, tt.token, t0.Add(26*time.Hour))
 			if err != nil {
-				t.Fatalf("second GetSession() error = %v", err)
+				t.Fatalf("second GetSession() failed: %v", err)
 			}
 			if !again.ExpiresAt.Equal(tt.wantExpires) {
 				t.Errorf("second GetSession() expires at = %v, want %v", again.ExpiresAt, tt.wantExpires)
@@ -108,13 +108,13 @@ func TestCreateSessionDeletesExpired(t *testing.T) {
 	store := newTestStore(t)
 	ctx := t.Context()
 	if _, err := store.CompleteSetup(ctx, "koen", "hash"); err != nil {
-		t.Fatalf("CompleteSetup() error = %v", err)
+		t.Fatalf("CompleteSetup() failed: %v", err)
 	}
 	if _, err := store.CreateSession(ctx, 1, "old", sessionT0); err != nil {
-		t.Fatalf("CreateSession(old) error = %v", err)
+		t.Fatalf("CreateSession(old) failed: %v", err)
 	}
 	if _, err := store.CreateSession(ctx, 1, "new", sessionT0.Add(31*24*time.Hour)); err != nil {
-		t.Fatalf("CreateSession(new) error = %v", err)
+		t.Fatalf("CreateSession(new) failed: %v", err)
 	}
 
 	var count int
@@ -133,7 +133,7 @@ func TestDeleteSession(t *testing.T) {
 	ctx := t.Context()
 
 	if err := store.DeleteSession(ctx, "token-a"); err != nil {
-		t.Fatalf("DeleteSession() error = %v", err)
+		t.Fatalf("DeleteSession() failed: %v", err)
 	}
 	_, err := store.GetSession(ctx, "token-a", sessionT0.Add(time.Hour))
 	if !errors.Is(err, ErrSessionNotFound) {
@@ -151,12 +151,12 @@ func TestSessionNonUTC(t *testing.T) {
 	store := newTestStore(t)
 	ctx := t.Context()
 	if _, err := store.CompleteSetup(ctx, "koen", "hash"); err != nil {
-		t.Fatalf("CompleteSetup() error = %v", err)
+		t.Fatalf("CompleteSetup() failed: %v", err)
 	}
 
 	expiresAt, err := store.CreateSession(ctx, 1, "old", sessionT0.In(zone))
 	if err != nil {
-		t.Fatalf("CreateSession(old) error = %v", err)
+		t.Fatalf("CreateSession(old) failed: %v", err)
 	}
 	if want := time.Date(2026, 1, 31, 12, 0, 0, 0, time.UTC); !expiresAt.Equal(want) {
 		t.Errorf("CreateSession() expires at = %v, want %v", expiresAt, want)
@@ -170,7 +170,7 @@ func TestSessionNonUTC(t *testing.T) {
 	}
 
 	if _, err := store.CreateSession(ctx, 1, "new", later); err != nil {
-		t.Fatalf("CreateSession(new) error = %v", err)
+		t.Fatalf("CreateSession(new) failed: %v", err)
 	}
 	var count int
 	if err := store.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM sessions").Scan(&count); err != nil {

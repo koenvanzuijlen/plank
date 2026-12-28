@@ -13,7 +13,7 @@ func TestNewPasswordInput(t *testing.T) {
 
 	var buf bytes.Buffer
 	if err := newPasswordInput("password").Render(t.Context(), &buf); err != nil {
-		t.Fatalf("Render() error = %v", err)
+		t.Fatalf("Render() failed: %v", err)
 	}
 
 	body := buf.String()

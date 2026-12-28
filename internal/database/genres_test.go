@@ -39,7 +39,7 @@ func TestListGameIDsWithGenre(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := store.ListGameIDsWithGenre(ctx, tt.genreIGDBID)
 			if err != nil {
-				t.Fatalf("ListGameIDsWithGenre(%d) error = %v", tt.genreIGDBID, err)
+				t.Fatalf("ListGameIDsWithGenre(%d) failed: %v", tt.genreIGDBID, err)
 			}
 			if !maps.Equal(got, tt.want) {
 				t.Errorf("ListGameIDsWithGenre(%d) = %v, want %v", tt.genreIGDBID, got, tt.want)
@@ -89,7 +89,7 @@ func TestListGenresOfGames(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := store.ListGenresOfGames(ctx, tt.gameIDs)
 			if err != nil {
-				t.Fatalf("ListGenresOfGames(%v) error = %v", tt.gameIDs, err)
+				t.Fatalf("ListGenresOfGames(%v) failed: %v", tt.gameIDs, err)
 			}
 			if !maps.EqualFunc(got, tt.want, slices.Equal) {
 				t.Errorf("ListGenresOfGames(%v) = %v, want %v", tt.gameIDs, got, tt.want)

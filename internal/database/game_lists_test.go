@@ -18,7 +18,7 @@ func TestCreateGameList(t *testing.T) {
 
 	list, err := store.CreateGameList(ctx, 1, GameListDetails{Name: "RPGs", Description: new("Long games")})
 	if err != nil {
-		t.Fatalf("CreateGameList() error = %v", err)
+		t.Fatalf("CreateGameList() failed: %v", err)
 	}
 	if list.ID <= 0 {
 		t.Errorf("CreateGameList() ID = %d, want > 0", list.ID)
@@ -35,7 +35,7 @@ func TestCreateGameList(t *testing.T) {
 
 	got, err := store.GetGameList(ctx, 1, list.ID)
 	if err != nil {
-		t.Fatalf("GetGameList() error = %v", err)
+		t.Fatalf("GetGameList() failed: %v", err)
 	}
 	if got.Name != "RPGs" {
 		t.Errorf("GetGameList() Name = %q, want %q", got.Name, "RPGs")
@@ -180,7 +180,7 @@ func TestUpdateGameList(t *testing.T) {
 
 			got, err := store.GetGameList(ctx, 1, 1)
 			if err != nil {
-				t.Fatalf("GetGameList() error = %v", err)
+				t.Fatalf("GetGameList() failed: %v", err)
 			}
 			if got.Name != tt.wantName {
 				t.Errorf("GetGameList() Name = %q, want %q", got.Name, tt.wantName)
@@ -202,7 +202,7 @@ func TestDeleteGameList(t *testing.T) {
 	mine := createGameList(t, store, 2, "Mine")
 
 	if err := store.DeleteGameList(ctx, 1, rpgs.ID); err != nil {
-		t.Fatalf("DeleteGameList(rpgs) error = %v", err)
+		t.Fatalf("DeleteGameList(rpgs) failed: %v", err)
 	}
 	if _, err := store.GetGameList(ctx, 1, rpgs.ID); !errors.Is(err, ErrGameListNotFound) {
 		t.Errorf("GetGameList(rpgs) error = %v, want %v", err, ErrGameListNotFound)
@@ -240,7 +240,7 @@ func addToGameList(
 ) {
 	t.Helper()
 	if err := store.AddToGameList(t.Context(), userID, listID, game, addedAt); err != nil {
-		t.Fatalf("AddToGameList(%d, %d) error = %v", listID, game.IGDBID, err)
+		t.Fatalf("AddToGameList(%d, %d) failed: %v", listID, game.IGDBID, err)
 	}
 }
 
@@ -250,7 +250,7 @@ func gameListIGDBIDs(t *testing.T, store *Store, userID, listID int64) []int64 {
 	t.Helper()
 	entries, err := store.ListGameListEntries(t.Context(), userID, listID)
 	if err != nil {
-		t.Fatalf("ListGameListEntries() error = %v", err)
+		t.Fatalf("ListGameListEntries() failed: %v", err)
 	}
 	ids := []int64{}
 	for _, e := range entries {
@@ -271,7 +271,7 @@ func TestAddToGameList(t *testing.T) {
 
 	entries, err := store.ListGameListEntries(ctx, 1, list.ID)
 	if err != nil {
-		t.Fatalf("ListGameListEntries() error = %v", err)
+		t.Fatalf("ListGameListEntries() failed: %v", err)
 	}
 	if len(entries) != 1 {
 		t.Fatalf("len(ListGameListEntries()) = %d, want 1", len(entries))
@@ -331,17 +331,17 @@ func TestListGameListEntriesStatus(t *testing.T) {
 
 	owned := newCatalogGame(100, "A", newCatalogPlatform(11, "Xbox"))
 	if err := store.AddToLibrary(ctx, 1, owned, new(int64(11)), gameListT1); err != nil {
-		t.Fatalf("AddToLibrary(100) error = %v", err)
+		t.Fatalf("AddToLibrary(100) failed: %v", err)
 	}
 	details := GameDetails{Status: GameStatusCompleted, Rating: new(int64(8))}
 	if err := store.UpdateGameDetails(ctx, 1, 100, details); err != nil {
-		t.Fatalf("UpdateGameDetails(100) error = %v", err)
+		t.Fatalf("UpdateGameDetails(100) failed: %v", err)
 	}
 	if err := store.AddToWishlist(ctx, 1, newCatalogGame(200, "B"), gameListT1); err != nil {
-		t.Fatalf("AddToWishlist(200) error = %v", err)
+		t.Fatalf("AddToWishlist(200) failed: %v", err)
 	}
 	if err := store.AddToLibrary(ctx, 2, newCatalogGame(400, "D"), nil, gameListT1); err != nil {
-		t.Fatalf("AddToLibrary(400) error = %v", err)
+		t.Fatalf("AddToLibrary(400) failed: %v", err)
 	}
 	for _, game := range []CatalogGame{
 		newCatalogGame(100, "A"),
@@ -354,7 +354,7 @@ func TestListGameListEntriesStatus(t *testing.T) {
 
 	entries, err := store.ListGameListEntries(ctx, 1, list.ID)
 	if err != nil {
-		t.Fatalf("ListGameListEntries() error = %v", err)
+		t.Fatalf("ListGameListEntries() failed: %v", err)
 	}
 	if len(entries) != 4 {
 		t.Fatalf("len(ListGameListEntries()) = %d, want 4", len(entries))
@@ -394,7 +394,7 @@ func TestListGameListEntriesOtherUser(t *testing.T) {
 
 	entries, err := store.ListGameListEntries(t.Context(), 2, list.ID)
 	if err != nil {
-		t.Fatalf("ListGameListEntries() error = %v", err)
+		t.Fatalf("ListGameListEntries() failed: %v", err)
 	}
 	if len(entries) != 0 {
 		t.Errorf("len(ListGameListEntries()) = %d, want 0", len(entries))
@@ -446,12 +446,12 @@ func TestRemoveFromLibraryKeepsGameListItem(t *testing.T) {
 	addToGameList(t, store, 1, list.ID, newCatalogGame(100, "Test Game"), gameListT1)
 
 	if err := store.RemoveFromLibrary(ctx, 1, 100); err != nil {
-		t.Fatalf("RemoveFromLibrary() error = %v", err)
+		t.Fatalf("RemoveFromLibrary() failed: %v", err)
 	}
 
 	entries, err := store.ListGameListEntries(ctx, 1, list.ID)
 	if err != nil {
-		t.Fatalf("ListGameListEntries() error = %v", err)
+		t.Fatalf("ListGameListEntries() failed: %v", err)
 	}
 	if len(entries) != 1 || entries[0].Game.IgdbID != 100 {
 		t.Fatalf("ListGameListEntries() = %v, want game 100", entries)
@@ -484,7 +484,7 @@ func TestListGameLists(t *testing.T) {
 
 	got, err := store.ListGameLists(t.Context(), 1)
 	if err != nil {
-		t.Fatalf("ListGameLists() error = %v", err)
+		t.Fatalf("ListGameLists() failed: %v", err)
 	}
 	if len(got) != 3 {
 		t.Fatalf("len(ListGameLists()) = %d, want 3", len(got))
@@ -534,7 +534,7 @@ func TestListGameListsWithoutGames(t *testing.T) {
 
 	lists, err := store.ListGameListsWithoutGames(t.Context(), 1)
 	if err != nil {
-		t.Fatalf("ListGameListsWithoutGames() error = %v", err)
+		t.Fatalf("ListGameListsWithoutGames() failed: %v", err)
 	}
 	got := make([]string, len(lists))
 	for i, list := range lists {
@@ -562,7 +562,7 @@ func TestListGameListsForGame(t *testing.T) {
 
 	withGame, withoutGame, err := store.ListGameListsForGame(t.Context(), 1, gameID)
 	if err != nil {
-		t.Fatalf("ListGameListsForGame() error = %v", err)
+		t.Fatalf("ListGameListsForGame() failed: %v", err)
 	}
 
 	tests := []struct {
@@ -595,7 +595,7 @@ func TestListGameListsForGameWithoutLists(t *testing.T) {
 
 	withGame, withoutGame, err := store.ListGameListsForGame(t.Context(), 2, gameID)
 	if err != nil {
-		t.Fatalf("ListGameListsForGame() error = %v", err)
+		t.Fatalf("ListGameListsForGame() failed: %v", err)
 	}
 	if len(withGame) != 0 || len(withoutGame) != 0 {
 		t.Errorf("ListGameListsForGame() = %v, %v, want no lists", withGame, withoutGame)

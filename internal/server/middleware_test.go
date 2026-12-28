@@ -143,7 +143,7 @@ func TestContentSecurityPolicyAllowsFaviconStyle(t *testing.T) {
 	t.Parallel()
 	svg, err := staticFiles.ReadFile("static/images/favicon.svg")
 	if err != nil {
-		t.Fatalf("ReadFile() error = %v", err)
+		t.Fatalf("ReadFile() failed: %v", err)
 	}
 	_, rest, found := strings.Cut(string(svg), "<style>")
 	style, _, closed := strings.Cut(rest, "</style>")

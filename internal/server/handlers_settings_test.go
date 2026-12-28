@@ -101,7 +101,7 @@ func TestHandleSetTimeZone(t *testing.T) {
 
 			user, _, err := server.store.GetUserByUsername(t.Context(), "admin")
 			if err != nil {
-				t.Fatalf("GetUserByUsername() error = %v", err)
+				t.Fatalf("GetUserByUsername() failed: %v", err)
 			}
 			got := user.TimeZone
 			if (got == nil) != (tt.wantStored == nil) || (got != nil && *got != *tt.wantStored) {
@@ -129,7 +129,7 @@ func TestHandleSettingsPreferencesTimeZone(t *testing.T) {
 			if tt.stored != nil {
 				err := server.store.SetUserTimeZone(t.Context(), testUserID, tt.stored)
 				if err != nil {
-					t.Fatalf("SetUserTimeZone() error = %v", err)
+					t.Fatalf("SetUserTimeZone() failed: %v", err)
 				}
 			}
 
@@ -174,7 +174,7 @@ func TestHandleSetTheme(t *testing.T) {
 
 			user, _, err := server.store.GetUserByUsername(t.Context(), "admin")
 			if err != nil {
-				t.Fatalf("GetUserByUsername() error = %v", err)
+				t.Fatalf("GetUserByUsername() failed: %v", err)
 			}
 			if user.Theme != tt.wantStored {
 				t.Errorf("GetUserByUsername() theme = %q, want %q", user.Theme, tt.wantStored)
@@ -201,7 +201,7 @@ func TestHandleSettingsPreferencesTheme(t *testing.T) {
 			server := newTestServer(t)
 			if tt.stored != "" {
 				if err := server.store.SetUserTheme(t.Context(), testUserID, tt.stored); err != nil {
-					t.Fatalf("SetUserTheme() error = %v", err)
+					t.Fatalf("SetUserTheme() failed: %v", err)
 				}
 			}
 
@@ -224,7 +224,7 @@ func TestHandleChangeUsernameStoresNormalized(t *testing.T) {
 
 	user, _, err := server.store.GetUserByUsername(t.Context(), "admin2")
 	if err != nil {
-		t.Fatalf("GetUserByUsername() error = %v", err)
+		t.Fatalf("GetUserByUsername() failed: %v", err)
 	}
 	if user.ID != testUserID {
 		t.Errorf("GetUserByUsername() ID = %d, want %d", user.ID, testUserID)
@@ -288,7 +288,7 @@ func TestHandleChangePasswordKeepsSession(t *testing.T) {
 
 	hash, err := server.store.GetPasswordHash(t.Context(), testUserID)
 	if err != nil {
-		t.Fatalf("GetPasswordHash() error = %v", err)
+		t.Fatalf("GetPasswordHash() failed: %v", err)
 	}
 	ok, err := auth.VerifyPassword(hash, "new password 123")
 	if err != nil || !ok {
