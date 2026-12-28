@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.1.1](https://github.com/koenvanzuijlen/plank/compare/v2.1.0...v2.1.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **account:** read the sign-in and setup fields only from the form ([#111](https://github.com/koenvanzuijlen/plank/issues/111)) ([84ebd58](https://github.com/koenvanzuijlen/plank/commit/84ebd5833d7824b7929982ca0ea761606b9b411d))
+* **admin:** refuse a refresh schedule that never occurs ([#122](https://github.com/koenvanzuijlen/plank/issues/122)) ([2b6bd5f](https://github.com/koenvanzuijlen/plank/commit/2b6bd5ff782fd4755ebafa3920b1fcd02c26545d))
+* **dlc:** show the page of a DLC without its base game ([#112](https://github.com/koenvanzuijlen/plank/issues/112)) ([8002943](https://github.com/koenvanzuijlen/plank/commit/80029435a1decf802f521f4d273f62fa4d118006))
+* **search:** escape a backslash in the search text ([#109](https://github.com/koenvanzuijlen/plank/issues/109)) ([ca5f4dc](https://github.com/koenvanzuijlen/plank/commit/ca5f4dc76dfb3ec78889bb24463eb3a2eeec2ea2))
+* **stats:** connect the timeline arrows to their bars ([#129](https://github.com/koenvanzuijlen/plank/issues/129)) ([a568aeb](https://github.com/koenvanzuijlen/plank/commit/a568aeb2f2daac10bb0e2ed8d0f270e389df3780))
+
 ## [2.1.0](https://github.com/koenvanzuijlen/plank/compare/v2.0.1...v2.1.0) (2026-12-22)
 
 
