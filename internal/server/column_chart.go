@@ -28,36 +28,30 @@ type columnChartItem struct {
 }
 
 // columnChartBar is one bar of a column chart, placed in viewBox units: the bar rectangle, the center line of its value
-// and label, the y of its value, the slot that is its hit area, its tooltip, and its description for screen readers:
-// the tooltip lines and the label of the change, joined by ", ".
+// and label, and the y of its value.
 type columnChartBar struct {
 	Item                columnChartItem
 	X, Y, Width, Height float64
 	CenterX, ValueY     float64
-	SlotX, SlotWidth    float64
-	Tooltip             chartTooltipLayout
-	Description         string
 }
 
-// columnChartLayout is a column chart ready to render: the accessible name of the chart, its viewBox size, the base
-// line of the bars and of the labels, and the placed bars.
+// columnChartLayout is a column chart ready to render: the shared chart layout, the base line of the bars and of the
+// labels, and the placed bars.
 type columnChartLayout struct {
-	Label            string
-	Width, Height    float64
+	chartLayout
 	Baseline, LabelY float64
 	Bars             []columnChartBar
 }
 
 // newColumnChart returns the layout of a column chart with one bar per item, in the order of items. The bars share the
-// width equally, and the highest value fills the plot. A chart where every value is 0 has bars without height.
+// width equally, and the highest value fills the plot. A chart where every value is 0 has bars without height. The hit
+// area of a bar is its slot. Its description is the tooltip lines and the label of the change, joined by ", ".
 func newColumnChart(label string, items []columnChartItem) columnChartLayout {
 	layout := columnChartLayout{
-		Label:    label,
-		Width:    columnChartWidth,
-		Height:   columnChartHeight,
-		Baseline: columnChartBaseline,
-		LabelY:   columnChartLabelY,
-		Bars:     []columnChartBar{},
+		chartLayout: chartLayout{Label: label, Width: columnChartWidth, Height: columnChartHeight},
+		Baseline:    columnChartBaseline,
+		LabelY:      columnChartLabelY,
+		Bars:        []columnChartBar{},
 	}
 
 	n := len(items)
@@ -86,20 +80,23 @@ func newColumnChart(label string, items []columnChartItem) columnChartLayout {
 			parts = append(parts, item.Change.Label())
 		}
 
-		bar := columnChartBar{
-			Item:        item,
-			X:           x,
-			Y:           y,
-			Width:       barWidth,
-			Height:      height,
-			CenterX:     x + barWidth/2,
-			ValueY:      y - 6,
-			SlotX:       float64(i) * slot,
-			SlotWidth:   slot,
+		layout.Bars = append(layout.Bars, columnChartBar{
+			Item:    item,
+			X:       x,
+			Y:       y,
+			Width:   barWidth,
+			Height:  height,
+			CenterX: x + barWidth/2,
+			ValueY:  y - 6,
+		})
+
+		layout.Hits = append(layout.Hits, chartHit{
+			X:           float64(i) * slot,
+			Width:       slot,
+			Height:      columnChartBaseline,
 			Tooltip:     tooltip,
 			Description: strings.Join(parts, ", "),
-		}
-		layout.Bars = append(layout.Bars, bar)
+		})
 	}
 
 	return layout

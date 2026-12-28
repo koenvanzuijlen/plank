@@ -45,8 +45,7 @@ type timelineItem struct {
 }
 
 // timelineRow is one placed row of the timeline: the cut label and its base line, the bar, or the points of the
-// diamond, the points of the arrows at clipped ends (empty when not clipped), the top of the row, which is also the top
-// of its hit area, the tooltip, and the description for screen readers.
+// diamond, the points of the arrows at clipped ends (empty when not clipped), and the top of the row.
 type timelineRow struct {
 	Item                 timelineItem
 	Label                string
@@ -55,8 +54,6 @@ type timelineRow struct {
 	MarkerPoints         string
 	StartArrow, EndArrow string
 	RowY                 float64
-	Tooltip              chartTooltipLayout
-	Description          string
 }
 
 // timelineMonth is one month on the axis of the timeline: the x of its first day, the center of its label, and its
@@ -67,11 +64,10 @@ type timelineMonth struct {
 	Name   string
 }
 
-// timelineLayout is a timeline ready to render: the accessible name, the viewBox size, the plot edges, the axis and the
-// month labels, the rows, and the x of the line for today when ShowToday is true.
+// timelineLayout is a timeline ready to render: the shared chart layout, the plot edges, the axis and the month labels,
+// the rows, and the x of the line for today when ShowToday is true.
 type timelineLayout struct {
-	Label                                string
-	Width, Height                        float64
+	chartLayout
 	PlotX, PlotRight, AxisY, MonthLabelY float64
 	Months                               []timelineMonth
 	Rows                                 []timelineRow
@@ -105,11 +101,14 @@ func newTimelineChart(label string, year int, items []timelineItem, today *time.
 
 	axisY := timelineTop + float64(len(items))*timelineRowHeight
 	layout := timelineLayout{
+		chartLayout: chartLayout{
+			Label:  label,
+			Width:  timelineWidth,
+			Height: max(axisY+24, timelineTooltipHeight),
+			Wide:   true,
+		},
 		AxisY:       axisY,
 		MonthLabelY: axisY + 16,
-		Height:      max(axisY+24, timelineTooltipHeight),
-		Label:       label,
-		Width:       timelineWidth,
 		PlotX:       timelinePlotX,
 		PlotRight:   timelinePlotX + timelinePlotWidth,
 		Months:      []timelineMonth{},
@@ -140,11 +139,10 @@ func newTimelineChart(label string, year int, items []timelineItem, today *time.
 		barY := rowY + (timelineRowHeight-timelineBarHeight)/2
 
 		row := timelineRow{
-			RowY:        rowY,
-			LabelY:      rowY + 19,
-			Label:       truncateLabel(item.Label, timelineLabelMaxRunes),
-			Description: strings.Join(item.Tooltip, ", "),
-			Item:        item,
+			RowY:   rowY,
+			LabelY: rowY + 19,
+			Label:  truncateLabel(item.Label, timelineLabelMaxRunes),
+			Item:   item,
 		}
 
 		if item.Marker {
@@ -192,8 +190,15 @@ func newTimelineChart(label string, year int, items []timelineItem, today *time.
 			right = row.X + row.Width
 		}
 
-		row.Tooltip = placeRowTooltip(space, left, right, rowY, item.Tooltip)
 		layout.Rows = append(layout.Rows, row)
+
+		layout.Hits = append(layout.Hits, chartHit{
+			Y:           rowY,
+			Width:       timelineWidth,
+			Height:      timelineRowHeight,
+			Tooltip:     placeRowTooltip(space, left, right, rowY, item.Tooltip),
+			Description: strings.Join(item.Tooltip, ", "),
+		})
 	}
 
 	if today != nil && !today.Before(yearStart) && today.Before(yearEnd) {

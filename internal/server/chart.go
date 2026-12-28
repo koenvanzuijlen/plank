@@ -42,6 +42,24 @@ type chartTooltipLayout struct {
 	Change        *statChange
 }
 
+// chartHit is an area of a chart that shows its tooltip on hover and keyboard focus. Description holds the same facts
+// for screen readers.
+type chartHit struct {
+	X, Y          float64
+	Width, Height float64
+	Tooltip       chartTooltipLayout
+	Description   string
+}
+
+// chartLayout is what every chart has: the accessible name, the size in viewBox units, and one hit area per bar or row.
+// Wide is true for a chart that fills the width of its section.
+type chartLayout struct {
+	Label         string
+	Width, Height float64
+	Wide          bool
+	Hits          []chartHit
+}
+
 // placeChartTooltip returns the layout of a tooltip above the bar at barX with barWidth and its top at barTop, in a
 // chart chartWidth wide. The tooltip is centered on the bar, or lines up with the left or the right edge of the bar
 // when a centered box would cross the edge of the chart. When the bar is too high for the box, the box starts at the
