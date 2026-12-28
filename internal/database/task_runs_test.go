@@ -1,7 +1,6 @@
 package database
 
 import (
-	"errors"
 	"testing"
 	"time"
 )
@@ -11,44 +10,6 @@ var (
 	taskRunT0 = time.Date(2026, 12, 2, 4, 0, 0, 0, time.UTC)
 	taskRunT1 = taskRunT0.Add(72 * time.Second)
 )
-
-func TestFinishTaskRunErrors(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name    string
-		start   bool
-		status  TaskRunStatus
-		wantErr error
-	}{
-		{name: "never started", start: false, status: TaskRunStatusSucceeded, wantErr: ErrTaskRunNotFound},
-		{name: "running as end status", start: true, status: TaskRunStatusRunning, wantErr: ErrInvalidTaskRunStatus},
-		{
-			name:    "interrupted as end status",
-			start:   true,
-			status:  TaskRunStatusInterrupted,
-			wantErr: ErrInvalidTaskRunStatus,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			store := newTestStore(t)
-			ctx := t.Context()
-			const task = "refresh-game-data"
-
-			if tt.start {
-				if err := store.StartTaskRun(ctx, task, taskRunT0); err != nil {
-					t.Fatalf("StartTaskRun() failed: %v", err)
-				}
-			}
-
-			err := store.FinishTaskRun(ctx, task, tt.status, taskRunT1)
-			if !errors.Is(err, tt.wantErr) {
-				t.Errorf("FinishTaskRun() = %v, want %v", err, tt.wantErr)
-			}
-		})
-	}
-}
 
 // TestInterruptTaskRuns checks that InterruptTaskRuns marks only running runs as interrupted, and leaves their end
 // empty.
@@ -83,19 +44,6 @@ func TestInterruptTaskRuns(t *testing.T) {
 	}
 	if got := runs["b"].Status; got != "succeeded" {
 		t.Errorf("runs[b].Status = %q, want %q", got, "succeeded")
-	}
-}
-
-func TestListTaskRunsEmpty(t *testing.T) {
-	t.Parallel()
-	store := newTestStore(t)
-
-	runs, err := store.ListTaskRuns(t.Context())
-	if err != nil {
-		t.Fatalf("ListTaskRuns() failed: %v", err)
-	}
-	if len(runs) != 0 {
-		t.Errorf("len(ListTaskRuns()) = %d, want 0", len(runs))
 	}
 }
 

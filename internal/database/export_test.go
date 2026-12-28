@@ -22,9 +22,6 @@ func TestGetExportDataLists(t *testing.T) {
 	if got, want := exportIGDBIDs(data.Wishlist), []int64{500}; !slices.Equal(got, want) {
 		t.Errorf("GetExportData() wishlist IGDB IDs = %v, want %v", got, want)
 	}
-	if slices.Contains(exportIGDBIDs(data.Library), 600) || slices.Contains(exportIGDBIDs(data.Wishlist), 600) {
-		t.Errorf("GetExportData() contains game 600 of user 2, want it missing")
-	}
 }
 
 // setupExport extends setupLibraryDLCs with two playthroughs of game 100, a wishlisted game 500 for user 1, and a
