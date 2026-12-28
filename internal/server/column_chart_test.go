@@ -22,7 +22,7 @@ func TestNewColumnChart(t *testing.T) {
 		y        string
 		height   string
 		centerX  string
-		slotX    string
+		hitX     string
 		tooltipX string
 		tooltipY string
 		align    chartTooltipAlign
@@ -34,23 +34,26 @@ func TestNewColumnChart(t *testing.T) {
 	}
 
 	chart := newColumnChart("Test chart", items)
-	if len(chart.Bars) != len(want) {
-		t.Fatalf("newColumnChart() has %d bars, want %d", len(chart.Bars), len(want))
+	if len(chart.Bars) != len(want) || len(chart.Hits) != len(want) {
+		t.Fatalf("newColumnChart() has %d bars and %d hits, want %d of each", len(chart.Bars), len(chart.Hits), len(want))
 	}
 	for i, w := range want {
-		bar := chart.Bars[i]
+		bar, hit := chart.Bars[i], chart.Hits[i]
 		got := []string{
 			bar.Item.Label, svgNumber(bar.X), svgNumber(bar.Y), svgNumber(bar.Height), svgNumber(bar.CenterX),
-			svgNumber(bar.SlotX), svgNumber(bar.Tooltip.X), svgNumber(bar.Tooltip.Y), string(bar.Tooltip.Align),
+			svgNumber(hit.X), svgNumber(hit.Tooltip.X), svgNumber(hit.Tooltip.Y), string(hit.Tooltip.Align),
 		}
-		wantRow := []string{w.label, w.x, w.y, w.height, w.centerX, w.slotX, w.tooltipX, w.tooltipY, string(w.align)}
+		wantRow := []string{w.label, w.x, w.y, w.height, w.centerX, w.hitX, w.tooltipX, w.tooltipY, string(w.align)}
 		if strings.Join(got, " ") != strings.Join(wantRow, " ") {
-			t.Errorf("newColumnChart() bar %d = %v, want %v (label x y height centerX slotX tooltipX tooltipY align)",
+			t.Errorf("newColumnChart() bar %d = %v, want %v (label x y height centerX hitX tooltipX tooltipY align)",
 				i, got, wantRow)
 		}
-		if svgNumber(bar.Width) != "56" || svgNumber(bar.SlotWidth) != "150" {
-			t.Errorf("newColumnChart() bar %d width = %s, slot width = %s, want 56, 150",
-				i, svgNumber(bar.Width), svgNumber(bar.SlotWidth))
+		if svgNumber(bar.Width) != "56" {
+			t.Errorf("newColumnChart() bar %d width = %s, want 56", i, svgNumber(bar.Width))
+		}
+		if svgNumber(hit.Y) != "0" || svgNumber(hit.Width) != "150" || svgNumber(hit.Height) != "190" {
+			t.Errorf("newColumnChart() hit %d = y %s, %s x %s, want y 0, 150 x 190",
+				i, svgNumber(hit.Y), svgNumber(hit.Width), svgNumber(hit.Height))
 		}
 	}
 }
@@ -101,21 +104,21 @@ func TestNewColumnChartDescription(t *testing.T) {
 	change := &statChange{Diff: 5, Previous: "2024"}
 	chart := newColumnChart("Test chart", []columnChartItem{{Label: "2025", Value: 14, Tooltip: lines, Change: change}})
 
-	bar := chart.Bars[0]
+	hit := chart.Hits[0]
 	want := "2025, 14 playthroughs completed, Up 5 from 2024"
-	if bar.Description != want {
-		t.Errorf("newColumnChart() description = %q, want %q", bar.Description, want)
+	if hit.Description != want {
+		t.Errorf("newColumnChart() description = %q, want %q", hit.Description, want)
 	}
-	if bar.Tooltip.Change != change || len(bar.Tooltip.Lines) != 2 {
+	if hit.Tooltip.Change != change || len(hit.Tooltip.Lines) != 2 {
 		t.Errorf("newColumnChart() tooltip = %d lines, change %v, want 2 lines, change %v",
-			len(bar.Tooltip.Lines), bar.Tooltip.Change, change)
+			len(hit.Tooltip.Lines), hit.Tooltip.Change, change)
 	}
 	if spare := lines[:3][2]; spare != "" {
 		t.Errorf("newColumnChart() wrote %q into the tooltip lines of the caller, want them unchanged", spare)
 	}
 
 	plain := newColumnChart("Test chart", []columnChartItem{{Label: "2024", Tooltip: []string{"2024", "9 completed"}}})
-	if got := plain.Bars[0].Description; got != "2024, 9 completed" {
+	if got := plain.Hits[0].Description; got != "2024, 9 completed" {
 		t.Errorf("newColumnChart() description without change = %q, want %q", got, "2024, 9 completed")
 	}
 }

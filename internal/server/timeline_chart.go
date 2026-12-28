@@ -1,7 +1,6 @@
 package server
 
 import (
-	"fmt"
 	"strings"
 	"time"
 
@@ -45,8 +44,7 @@ type timelineItem struct {
 }
 
 // timelineRow is one placed row of the timeline: the cut label and its base line, the bar, or the points of the
-// diamond, the points of the arrows at clipped ends (empty when not clipped), the top of the row, which is also the top
-// of its hit area, the tooltip, and the description for screen readers.
+// diamond, the points of the arrows at clipped ends (empty when not clipped), and the top of the row.
 type timelineRow struct {
 	Item                 timelineItem
 	Label                string
@@ -55,8 +53,51 @@ type timelineRow struct {
 	MarkerPoints         string
 	StartArrow, EndArrow string
 	RowY                 float64
-	Tooltip              chartTooltipLayout
-	Description          string
+}
+
+// placeMarker places the diamond of a row at the middle of the day of its item. It returns the left and the right edge
+// of the diamond.
+func (row *timelineRow) placeMarker(axis timelineAxis) (left, right float64) {
+	day := row.Item.Start
+	cx := (axis.X(day) + axis.X(day.AddDate(0, 0, 1))) / 2
+	cy := row.RowY + timelineRowHeight/2
+	row.MarkerPoints = svgPoints(
+		svgPoint{cx, cy - timelineMarkerSize},
+		svgPoint{cx + timelineMarkerSize, cy},
+		svgPoint{cx, cy + timelineMarkerSize},
+		svgPoint{cx - timelineMarkerSize, cy},
+	)
+	return cx - timelineMarkerSize, cx + timelineMarkerSize
+}
+
+// placeBar places the bar of a row from the start of its first day to the end of its last day, clipped to the axis, and
+// adds an arrow at each clipped end. It returns the left and the right edge of the bar.
+func (row *timelineRow) placeBar(axis timelineAxis) (left, right float64) {
+	start := row.Item.Start
+	end := row.Item.End.AddDate(0, 0, 1)
+	clippedStart := start.Before(axis.Start)
+	if clippedStart {
+		start = axis.Start
+	}
+	clippedEnd := end.After(axis.End)
+	if clippedEnd {
+		end = axis.End
+	}
+
+	row.X = axis.X(start)
+	row.Y = row.RowY + (timelineRowHeight-timelineBarHeight)/2
+	row.Width = max(axis.X(end)-row.X, timelineMinBarWidth)
+
+	left = row.X
+	right = row.X + row.Width
+	if clippedStart {
+		row.StartArrow = timelineArrow(left, left-timelineArrowSize, row.Y)
+	}
+	if clippedEnd {
+		row.EndArrow = timelineArrow(right, right+timelineArrowSize, row.Y)
+	}
+
+	return left, right
 }
 
 // timelineMonth is one month on the axis of the timeline: the x of its first day, the center of its label, and its
@@ -67,11 +108,10 @@ type timelineMonth struct {
 	Name   string
 }
 
-// timelineLayout is a timeline ready to render: the accessible name, the viewBox size, the plot edges, the axis and the
-// month labels, the rows, and the x of the line for today when ShowToday is true.
+// timelineLayout is a timeline ready to render: the shared chart layout, the plot edges, the axis and the month labels,
+// the rows, and the x of the line for today when ShowToday is true.
 type timelineLayout struct {
-	Label                                string
-	Width, Height                        float64
+	chartLayout
 	PlotX, PlotRight, AxisY, MonthLabelY float64
 	Months                               []timelineMonth
 	Rows                                 []timelineRow
@@ -95,35 +135,22 @@ func truncateLabel(s string, maxRunes int) string {
 // middle of its day. today, when not nil and in the year, gets a line at its end. The chart is at least
 // timelineTooltipHeight high, so a tooltip always fits inside it.
 func newTimelineChart(label string, year int, items []timelineItem, today *time.Time) timelineLayout {
-	yearStart := time.Date(year, time.January, 1, 0, 0, 0, 0, time.UTC)
-	yearEnd := yearStart.AddDate(1, 0, 0)
-	days := yearEnd.Sub(yearStart).Hours() / 24
-
-	xOf := func(t time.Time) float64 {
-		return timelinePlotX + t.Sub(yearStart).Hours()/24/days*timelinePlotWidth
-	}
+	axis := newTimelineAxis(year)
 
 	axisY := timelineTop + float64(len(items))*timelineRowHeight
 	layout := timelineLayout{
+		chartLayout: chartLayout{
+			Label:  label,
+			Width:  timelineWidth,
+			Height: max(axisY+24, timelineTooltipHeight),
+			Wide:   true,
+		},
 		AxisY:       axisY,
 		MonthLabelY: axisY + 16,
-		Height:      max(axisY+24, timelineTooltipHeight),
-		Label:       label,
-		Width:       timelineWidth,
 		PlotX:       timelinePlotX,
 		PlotRight:   timelinePlotX + timelinePlotWidth,
-		Months:      []timelineMonth{},
+		Months:      timelineMonths(axis),
 		Rows:        []timelineRow{},
-	}
-
-	for m := time.January; m <= time.December; m++ {
-		first := time.Date(year, m, 1, 0, 0, 0, 0, time.UTC)
-		x := xOf(first)
-		layout.Months = append(layout.Months, timelineMonth{
-			X:      x,
-			LabelX: (x + xOf(first.AddDate(0, 1, 0))) / 2,
-			Name:   first.Format("Jan"),
-		})
 	}
 
 	space := rowTooltipSpace{
@@ -137,69 +164,86 @@ func newTimelineChart(label string, year int, items []timelineItem, today *time.
 	for i, item := range items {
 		var left, right float64
 		rowY := timelineTop + float64(i)*timelineRowHeight
-		barY := rowY + (timelineRowHeight-timelineBarHeight)/2
 
 		row := timelineRow{
-			RowY:        rowY,
-			LabelY:      rowY + 19,
-			Label:       truncateLabel(item.Label, timelineLabelMaxRunes),
-			Description: strings.Join(item.Tooltip, ", "),
-			Item:        item,
+			RowY:   rowY,
+			LabelY: rowY + 19,
+			Label:  truncateLabel(item.Label, timelineLabelMaxRunes),
+			Item:   item,
 		}
 
 		if item.Marker {
-			cx := xOf(item.Start) + (timelinePlotWidth/days)/2
-			cy := rowY + timelineRowHeight/2
-			points := make([]string, 4)
-			points[0] = fmt.Sprintf("%s,%s", svgNumber(cx), svgNumber(cy-timelineMarkerSize))
-			points[1] = fmt.Sprintf("%s,%s", svgNumber(cx+timelineMarkerSize), svgNumber(cy))
-			points[2] = fmt.Sprintf("%s,%s", svgNumber(cx), svgNumber(cy+timelineMarkerSize))
-			points[3] = fmt.Sprintf("%s,%s", svgNumber(cx-timelineMarkerSize), svgNumber(cy))
-			row.MarkerPoints = strings.Join(points, " ")
-
-			left = cx - timelineMarkerSize
-			right = cx + timelineMarkerSize
+			left, right = row.placeMarker(axis)
 		} else {
-			start := item.Start
-			if item.Start.Before(yearStart) {
-				start = yearStart
-			}
-			itemEnd := item.End.AddDate(0, 0, 1)
-			end := itemEnd
-			if itemEnd.After(yearEnd) {
-				end = yearEnd
-			}
-			row.X = xOf(start)
-			row.Y = barY
-			row.Width = max(xOf(end)-row.X, timelineMinBarWidth)
-
-			if item.Start.Before(yearStart) {
-				points := make([]string, 3)
-				points[0] = fmt.Sprintf("%s,%s", svgNumber(row.X), svgNumber(barY))
-				points[1] = fmt.Sprintf("%s,%s", svgNumber(row.X-timelineArrowSize), svgNumber(barY+timelineBarHeight/2))
-				points[2] = fmt.Sprintf("%s,%s", svgNumber(row.X), svgNumber(barY+timelineBarHeight))
-				row.StartArrow = strings.Join(points, " ")
-			}
-			if itemEnd.After(yearEnd) {
-				points := make([]string, 3)
-				points[0] = fmt.Sprintf("%s,%s", svgNumber(row.X+row.Width), svgNumber(barY))
-				points[1] = fmt.Sprintf("%s,%s", svgNumber(row.X+row.Width+timelineArrowSize), svgNumber(barY+timelineBarHeight/2))
-				points[2] = fmt.Sprintf("%s,%s", svgNumber(row.X+row.Width), svgNumber(barY+timelineBarHeight))
-				row.EndArrow = strings.Join(points, " ")
-			}
-
-			left = row.X
-			right = row.X + row.Width
+			left, right = row.placeBar(axis)
 		}
 
-		row.Tooltip = placeRowTooltip(space, left, right, rowY, item.Tooltip)
 		layout.Rows = append(layout.Rows, row)
+
+		layout.Hits = append(layout.Hits, chartHit{
+			Y:           rowY,
+			Width:       timelineWidth,
+			Height:      timelineRowHeight,
+			Tooltip:     placeRowTooltip(space, left, right, rowY, item.Tooltip),
+			Description: strings.Join(item.Tooltip, ", "),
+		})
 	}
 
-	if today != nil && !today.Before(yearStart) && today.Before(yearEnd) {
+	if today != nil && axis.Contains(*today) {
 		layout.ShowToday = true
-		layout.TodayX = xOf(today.AddDate(0, 0, 1))
+		layout.TodayX = axis.X(today.AddDate(0, 0, 1))
 	}
 
 	return layout
+}
+
+// timelineAxis is the x axis of a timeline: the days from Start up to, and without, End, at midnight UTC.
+type timelineAxis struct {
+	Start, End time.Time
+}
+
+// newTimelineAxis returns the axis from 1 January to 31 December of year.
+func newTimelineAxis(year int) timelineAxis {
+	start := time.Date(year, time.January, 1, 0, 0, 0, 0, time.UTC)
+	return timelineAxis{
+		Start: start,
+		End:   start.AddDate(1, 0, 0),
+	}
+}
+
+// X returns the position of the start of the day t, in viewBox units. A date outside the axis gives a position outside
+// the plot.
+func (a timelineAxis) X(t time.Time) float64 {
+	days := a.End.Sub(a.Start).Hours() / 24
+	return timelinePlotX + t.Sub(a.Start).Hours()/24/days*timelinePlotWidth
+}
+
+// Contains reports whether the day t is on the axis.
+func (a timelineAxis) Contains(t time.Time) bool {
+	return !t.Before(a.Start) && t.Before(a.End)
+}
+
+// timelineMonths returns the 12 months of the axis with the positions of their lines and labels.
+func timelineMonths(axis timelineAxis) []timelineMonth {
+	months := make([]timelineMonth, 0, 12)
+	for i := range 12 {
+		first := axis.Start.AddDate(0, i, 0)
+		x := axis.X(first)
+		months = append(months, timelineMonth{
+			X:      x,
+			LabelX: (x + axis.X(first.AddDate(0, 1, 0))) / 2,
+			Name:   first.Format("Jan"),
+		})
+	}
+	return months
+}
+
+// timelineArrow returns the points of the arrow at a clipped end of a bar with its top at barY. x is the end of the bar,
+// and tipX is the point of the arrow.
+func timelineArrow(x, tipX, barY float64) string {
+	return svgPoints(
+		svgPoint{x, barY},
+		svgPoint{tipX, barY + timelineBarHeight/2},
+		svgPoint{x, barY + timelineBarHeight},
+	)
 }

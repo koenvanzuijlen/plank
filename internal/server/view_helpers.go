@@ -39,14 +39,6 @@ func yearReviewURL(year int) string {
 	return fmt.Sprintf("/stats/%d", year)
 }
 
-// gameCountLabel returns the number of games in a list as text: "1 game" or "<n> games".
-func gameCountLabel(count int) string {
-	if count == 1 {
-		return "1 game"
-	}
-	return fmt.Sprintf("%d games", count)
-}
-
 // ratingScore returns the rating as a number of stars from 0.5 to 5, without trailing zeros ("4.5", "5").
 func ratingScore(rating int64) string {
 	starCount := float64(rating) / 2
@@ -124,13 +116,7 @@ func dateInputValue(t *time.Time) string {
 	if t == nil {
 		return ""
 	}
-	return t.Format("2006-01-02")
-}
-
-// dateTimeLabel returns t as a date and a time of day, such as "2 December 2026, 04:00". The caller converts t to the
-// time zone of the reader first.
-func dateTimeLabel(t time.Time) string {
-	return t.Format("2 January 2006, 15:04")
+	return t.Format(time.DateOnly)
 }
 
 // playthroughAnchor returns the HTML id of the card of a playthrough, for example "playthrough-7". The redirects of the

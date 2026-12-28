@@ -20,7 +20,7 @@ func TestNewBarChart(t *testing.T) {
 	}
 	want := []struct {
 		label       string
-		rowY        string
+		hitY        string
 		y           string
 		labelY      string
 		width       string
@@ -44,32 +44,32 @@ func TestNewBarChart(t *testing.T) {
 		t.Errorf("newBarChart() LabelRight = %s, PlotX = %s, want 150, 160",
 			svgNumber(chart.LabelRight), svgNumber(chart.PlotX))
 	}
-	if len(chart.Rows) != len(want) {
-		t.Fatalf("newBarChart() has %d rows, want %d", len(chart.Rows), len(want))
+	if len(chart.Rows) != len(want) || len(chart.Hits) != len(want) {
+		t.Fatalf("newBarChart() has %d rows and %d hits, want %d of each", len(chart.Rows), len(chart.Hits), len(want))
 	}
 	for i, w := range want {
-		row := chart.Rows[i]
+		row, hit := chart.Rows[i], chart.Hits[i]
 		got := []string{
-			row.Label, svgNumber(row.RowY), svgNumber(row.Y), svgNumber(row.LabelY), svgNumber(row.Width),
-			svgNumber(row.ValueX), svgNumber(row.Tooltip.Y),
+			row.Label, svgNumber(hit.Y), svgNumber(row.Y), svgNumber(row.LabelY), svgNumber(row.Width),
+			svgNumber(row.ValueX), svgNumber(hit.Tooltip.Y),
 		}
-		wantRow := []string{w.label, w.rowY, w.y, w.labelY, w.width, w.valueX, w.tooltipY}
+		wantRow := []string{w.label, w.hitY, w.y, w.labelY, w.width, w.valueX, w.tooltipY}
 		if strings.Join(got, " ") != strings.Join(wantRow, " ") {
-			t.Errorf("newBarChart() row %d = %v, want %v (label rowY y labelY width valueX tooltipY)", i, got, wantRow)
+			t.Errorf("newBarChart() row %d = %v, want %v (label hitY y labelY width valueX tooltipY)", i, got, wantRow)
 		}
-		if row.Tooltip.Above != w.above {
-			t.Errorf("newBarChart() row %d tooltip Above = %v, want %v", i, row.Tooltip.Above, w.above)
+		if hit.Tooltip.Above != w.above {
+			t.Errorf("newBarChart() hit %d tooltip Above = %v, want %v", i, hit.Tooltip.Above, w.above)
 		}
-		if svgNumber(row.Tooltip.X) != "160" || row.Tooltip.Align != chartTooltipStart {
-			t.Errorf("newBarChart() row %d tooltip = x %s, %s, want x 160, start",
-				i, svgNumber(row.Tooltip.X), row.Tooltip.Align)
+		if svgNumber(hit.Tooltip.X) != "160" || hit.Tooltip.Align != chartTooltipStart {
+			t.Errorf("newBarChart() hit %d tooltip = x %s, %s, want x 160, start",
+				i, svgNumber(hit.Tooltip.X), hit.Tooltip.Align)
 		}
-		if svgNumber(row.Tooltip.Width) != "200" || svgNumber(row.Tooltip.Height) != "72" {
-			t.Errorf("newBarChart() row %d tooltip size = %s x %s, want 200 x 72",
-				i, svgNumber(row.Tooltip.Width), svgNumber(row.Tooltip.Height))
+		if svgNumber(hit.Tooltip.Width) != "200" || svgNumber(hit.Tooltip.Height) != "72" {
+			t.Errorf("newBarChart() hit %d tooltip size = %s x %s, want 200 x 72",
+				i, svgNumber(hit.Tooltip.Width), svgNumber(hit.Tooltip.Height))
 		}
-		if row.Description != w.description {
-			t.Errorf("newBarChart() row %d description = %q, want %q", i, row.Description, w.description)
+		if hit.Description != w.description {
+			t.Errorf("newBarChart() hit %d description = %q, want %q", i, hit.Description, w.description)
 		}
 	}
 }
@@ -87,10 +87,10 @@ func TestNewBarChartEdgeCases(t *testing.T) {
 
 	t.Run("one item", func(t *testing.T) {
 		chart := newBarChart("One", []barChartItem{{Value: 3}})
-		if len(chart.Rows) != 1 {
-			t.Fatalf("newBarChart() has %d rows, want 1", len(chart.Rows))
+		if len(chart.Hits) != 1 {
+			t.Fatalf("newBarChart() has %d hits, want 1", len(chart.Hits))
 		}
-		tooltip := chart.Rows[0].Tooltip
+		tooltip := chart.Hits[0].Tooltip
 		if svgNumber(chart.Height) != "72" || svgNumber(tooltip.Y) != "0" || tooltip.Above {
 			t.Errorf("newBarChart() height = %s, tooltip y = %s, Above = %v, want 72, 0, false",
 				svgNumber(chart.Height), svgNumber(tooltip.Y), tooltip.Above)
@@ -144,8 +144,8 @@ func TestBarChartBarClass(t *testing.T) {
 	}
 }
 
-// TestBarChartRenders checks that barChart renders the accessible name, the cut label, the value of an empty bar, the
-// tooltips, and one focusable hit area over the full width of each row.
+// TestBarChartRenders checks that barChart renders the accessible name, the shapes hidden from screen readers, the cut
+// label, the value of an empty bar, the tooltips, and one focusable hit area over the full width of each row.
 func TestBarChartRenders(t *testing.T) {
 	t.Parallel()
 	items := []barChartItem{
@@ -159,6 +159,7 @@ func TestBarChartRenders(t *testing.T) {
 	html := strings.Join(strings.Fields(buf.String()), " ")
 	for _, want := range []string{
 		`viewBox="0 0 600 80" role="group" aria-label="Test chart"`,
+		`<g aria-hidden="true">`,
 		`<text class="chart__row-label" text-anchor="end" x="150" y="27">` + strings.Repeat("a", 21) + `…</text>`,
 		`<rect class="chart__bar chart__bar--highlight" x="160" y="11" width="380" height="22" rx="3">`,
 		`<rect class="chart__bar" x="160" y="47" width="0" height="22" rx="3">`,

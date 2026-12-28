@@ -30,29 +30,24 @@ type barChartItem struct {
 	Tooltip []string
 }
 
-// barChartRow is one placed row of a bar chart: the cut label and the base line of the label and the value, the top of
-// the row, the top and the width of the bar, the x of the value after the bar, the tooltip, and the description for
-// screen readers.
+// barChartRow is one placed row of a bar chart: the cut label and the base line of the label and the value, the top and
+// the width of the bar, and the x of the value after the bar.
 type barChartRow struct {
-	Item        barChartItem
-	Label       string
-	LabelY      float64
-	RowY        float64
-	Y           float64
-	Width       float64
-	ValueX      float64
-	Tooltip     chartTooltipLayout
-	Description string
+	Item   barChartItem
+	Label  string
+	LabelY float64
+	Y      float64
+	Width  float64
+	ValueX float64
 }
 
-// barChartLayout is a bar chart ready to render: the accessible name, the viewBox size, the right edge of the labels, the
-// start of the bars, and the rows.
+// barChartLayout is a bar chart ready to render: the shared chart layout, the right edge of the labels, the start of
+// the bars, and the rows.
 type barChartLayout struct {
-	Label         string
-	Width, Height float64
-	LabelRight    float64
-	PlotX         float64
-	Rows          []barChartRow
+	chartLayout
+	LabelRight float64
+	PlotX      float64
+	Rows       []barChartRow
 }
 
 // newBarChart returns the layout of a bar chart with one row per item, in the order of items. The highest value fills the
@@ -60,9 +55,11 @@ type barChartLayout struct {
 // tooltip always fits inside it.
 func newBarChart(label string, items []barChartItem) barChartLayout {
 	layout := barChartLayout{
-		Label:      label,
-		Width:      barChartWidth,
-		Height:     max(2*barChartMargin+float64(len(items))*barChartRowHeight, chartTooltipHeight),
+		chartLayout: chartLayout{
+			Label:  label,
+			Width:  barChartWidth,
+			Height: max(2*barChartMargin+float64(len(items))*barChartRowHeight, chartTooltipHeight),
+		},
 		LabelRight: barChartLabelRight,
 		PlotX:      barChartPlotX,
 		Rows:       []barChartRow{},
@@ -84,14 +81,20 @@ func newBarChart(label string, items []barChartItem) barChartLayout {
 	for i, item := range items {
 		rowY := barChartMargin + float64(i)*barChartRowHeight
 		width := float64(item.Value) / float64(maxValue) * barChartPlotWidth
+
 		layout.Rows = append(layout.Rows, barChartRow{
-			Item:        item,
-			Label:       truncateLabel(item.Label, barChartLabelMaxRunes),
-			LabelY:      rowY + 23,
-			RowY:        rowY,
-			Y:           rowY + (barChartRowHeight-barChartBarHeight)/2,
-			Width:       width,
-			ValueX:      barChartPlotX + width + 6,
+			Item:   item,
+			Label:  truncateLabel(item.Label, barChartLabelMaxRunes),
+			LabelY: rowY + 23,
+			Y:      rowY + (barChartRowHeight-barChartBarHeight)/2,
+			Width:  width,
+			ValueX: barChartPlotX + width + 6,
+		})
+
+		layout.Hits = append(layout.Hits, chartHit{
+			Y:           rowY,
+			Width:       barChartWidth,
+			Height:      barChartRowHeight,
 			Tooltip:     placeRowTooltip(space, barChartPlotX, barChartPlotX+width, rowY, item.Tooltip),
 			Description: strings.Join(item.Tooltip, ", "),
 		})
