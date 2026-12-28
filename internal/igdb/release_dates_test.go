@@ -48,7 +48,6 @@ func TestPlatformReleases(t *testing.T) {
 		entries []ReleaseDate
 		want    map[int64]PlatformRelease
 	}{
-		{"none", nil, map[int64]PlatformRelease{}},
 		{
 			"earliest region",
 			[]ReleaseDate{releaseDate(6, 1432080000, day, "Full Release"), releaseDate(6, 1431993600, day, "Full Release")},

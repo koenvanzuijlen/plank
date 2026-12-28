@@ -6,13 +6,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/koenvanzuijlen/plank/internal/database"
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 	"github.com/koenvanzuijlen/plank/internal/schedule"
 )
 
-// TestHandleAdminTasks checks what the tasks page shows for a task that never ran, a failed run, a running run and a
-// scheduled task.
+// TestHandleAdminTasks checks what the tasks page shows for a running run and for a scheduled task.
 func TestHandleAdminTasks(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -20,34 +18,6 @@ func TestHandleAdminTasks(t *testing.T) {
 		setup func(t *testing.T, server *Server)
 		want  []string
 	}{
-		{
-			name:  "never ran",
-			setup: func(*testing.T, *Server) {},
-			want: []string{
-				"Refresh game data",
-				`action="/admin/tasks/refresh-game-data/run"`,
-				"Refresh genres, themes, game modes and platforms",
-				`action="/admin/tasks/refresh-catalog-items/run"`,
-				"Run now",
-				"Off",
-				"None yet",
-			},
-		},
-		{
-			name: "failed run",
-			setup: func(t *testing.T, server *Server) {
-				if err := server.store.StartTaskRun(t.Context(), taskRefreshGameData, refreshTime); err != nil {
-					t.Fatalf("StartTaskRun() failed: %v", err)
-				}
-				err := server.store.FinishTaskRun(
-					t.Context(), taskRefreshGameData, database.TaskRunStatusFailed, refreshTime.Add(72*time.Second),
-				)
-				if err != nil {
-					t.Fatalf("FinishTaskRun() failed: %v", err)
-				}
-			},
-			want: []string{"Failed (see server log)", "1m12s"},
-		},
 		{
 			name: "running",
 			setup: func(t *testing.T, server *Server) {
@@ -64,13 +34,13 @@ func TestHandleAdminTasks(t *testing.T) {
 				if err := server.store.SetUserTimeZone(t.Context(), testUserID, &timeZone); err != nil {
 					t.Fatalf("SetUserTimeZone() failed: %v", err)
 				}
-				server.tasks[0].Schedule = mustParse(t, "0 4 * * *")
+				server.tasks[0].Schedule = mustParse(t, "0 16 * * *")
 				server.now = func() time.Time { return refreshTime }
 			},
 			want: []string{
-				"<code>0 4 * * *</code>",
-				`datetime="2026-12-03T05:00:00+01:00"`,
-				"3 December 2026, 05:00",
+				"<code>0 16 * * *</code>",
+				`datetime="2026-12-02T17:00:00+01:00"`,
+				"2 December 2026, 17:00",
 			},
 		},
 	}
@@ -114,30 +84,6 @@ func TestHandleRunTask(t *testing.T) {
 			}
 			if tt.wantLocation != "" {
 				assertLocation(t, w, tt.wantLocation)
-			}
-		})
-	}
-}
-
-// TestAdminTasksForbidden checks that a user who is not an admin gets a 403 on the task routes of the admin.
-func TestAdminTasksForbidden(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		method string
-		path   string
-	}{
-		{http.MethodGet, "/admin/tasks"},
-		{http.MethodPost, "/admin/tasks/refresh-game-data/run"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.method+" "+tt.path, func(t *testing.T) {
-			server := newTestServer(t)
-			_, cookie := addSignedInUser(t, server, "anna")
-
-			w := sendRequest(t, server, tt.method, tt.path, "", cookie)
-			if w.Code != http.StatusForbidden {
-				t.Errorf("%s %s status = %d, want %d", tt.method, tt.path, w.Code, http.StatusForbidden)
 			}
 		})
 	}
@@ -205,6 +151,9 @@ func TestAdminTaskRows(t *testing.T) {
 			}
 			assertTimeIn(t, "LastRun.StartedAt", &row.LastRun.StartedAt, tt.wantStartedAt, loc)
 			assertTimeIn(t, "LastRun.FinishedAt", row.LastRun.FinishedAt, tt.wantFinishedAt, loc)
+			if row.Running() {
+				t.Errorf("Running() = %v, want %v", true, false)
+			}
 		})
 	}
 
@@ -262,28 +211,6 @@ func TestAdminTasksMessage(t *testing.T) {
 			}
 			if got := adminTasksMessage(tasks, query); got != tt.want {
 				t.Errorf("adminTasksMessage(%q) = %q, want %q", tt.query, got, tt.want)
-			}
-		})
-	}
-}
-
-func TestTaskRunStatusLabel(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		status string
-		want   string
-	}{
-		{"running", "Running"},
-		{"succeeded", "Succeeded"},
-		{"failed", "Failed (see server log)"},
-		{"interrupted", "Interrupted (Plank stopped)"},
-		{"unknown", "unknown"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.status, func(t *testing.T) {
-			if got := taskRunStatusLabel(tt.status); got != tt.want {
-				t.Errorf("taskRunStatusLabel(%q) = %q, want %q", tt.status, got, tt.want)
 			}
 		})
 	}

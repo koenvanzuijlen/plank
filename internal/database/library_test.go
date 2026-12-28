@@ -143,14 +143,7 @@ func TestListLibraryEntry(t *testing.T) {
 			wantPlatforms: []string{"PC", "Xbox"},
 		},
 		{
-			name: "no playthroughs",
-			setup: func(t *testing.T, store *Store) {
-				addOwnedGame(t, store, 100)
-			},
-			wantPlatforms: []string{"Xbox"},
-		},
-		{
-			name: "latest dates of two playthroughs",
+			name: "latest dates of several playthroughs",
 			setup: func(t *testing.T, store *Store) {
 				ctx := t.Context()
 				addOwnedGame(t, store, 100)
@@ -168,6 +161,10 @@ func TestListLibraryEntry(t *testing.T) {
 				}
 				if err := store.SetPlaythroughOutcome(ctx, 1, 100, first.ID, PlaythroughOutcomeCompleted, date(4, 1)); err != nil {
 					t.Fatalf("SetPlaythroughOutcome(first) failed: %v", err)
+				}
+				// A playthrough without a finish date does not clear the latest finish date.
+				if _, err := store.StartPlaythrough(ctx, 1, 100, nil, nil, date(2, 1)); err != nil {
+					t.Fatalf("StartPlaythrough(third) failed: %v", err)
 				}
 			},
 			wantPlatforms: []string{"Xbox"},
@@ -229,173 +226,86 @@ func equalTimePtr(a, b *time.Time) bool {
 	return a.Equal(*b)
 }
 
-func TestAddToLibraryClearsWishlist(t *testing.T) {
+// TestAddToLibrary checks the status, the owned platforms and the added date after an add, for each state that the game
+// can have before the add. The game is in the library and not on the wishlist after each add. A game that was already in
+// the library or on the wishlist keeps its first date.
+func TestAddToLibrary(t *testing.T) {
 	t.Parallel()
-	ctx := t.Context()
-	store := newTestStore(t)
+	first := *date(2026, 1, 1)
+	second := *date(2026, 2, 1)
 	game := newCatalogGame(100, "Test Game", newCatalogPlatform(6, "PC"), newCatalogPlatform(11, "Xbox"))
-
-	if err := store.AddToWishlist(ctx, 1, game, time.Now().UTC()); err != nil {
-		t.Fatalf("AddToWishlist() failed: %v", err)
+	nothing := func(*testing.T, *Store) {}
+	wishlisted := func(t *testing.T, store *Store) {
+		if err := store.AddToWishlist(t.Context(), 1, game, first); err != nil {
+			t.Fatalf("AddToWishlist() failed: %v", err)
+		}
 	}
-	if err := store.AddToLibrary(ctx, 1, game, new(int64(6)), time.Now().UTC()); err != nil {
-		t.Fatalf("AddToLibrary() failed: %v", err)
+	ownedOn := func(platformIGDBID int64) func(t *testing.T, store *Store) {
+		return func(t *testing.T, store *Store) {
+			if err := store.AddToLibrary(t.Context(), 1, game, &platformIGDBID, first); err != nil {
+				t.Fatalf("AddToLibrary(%d) before failed: %v", platformIGDBID, err)
+			}
+		}
 	}
-
-	wishlisted, err := store.queries.ListWishlistedUserGames(ctx, 1)
-	if err != nil {
-		t.Fatalf("ListWishlistedUserGames() failed: %v", err)
-	}
-	if len(wishlisted) != 0 {
-		t.Errorf("len(wishlisted) = %d, want 0", len(wishlisted))
-	}
-
-	assertPlatformIDs(t, getGame(t, store, 100).OwnedPlatforms, 6)
-}
-
-// TestAddToLibraryNotOwned checks that an add without a platform puts the game in the library without an owned copy,
-// and that a repeated add changes nothing.
-func TestAddToLibraryNotOwned(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	store := newTestStore(t)
-	game := newCatalogGame(100, "Test Game", newCatalogPlatform(6, "PC"), newCatalogPlatform(11, "Xbox"))
-
-	if err := store.AddToLibrary(ctx, 1, game, nil, time.Now().UTC()); err != nil {
-		t.Fatalf("AddToLibrary() failed: %v", err)
-	}
-	// Adding it again without a platform is a no-op.
-	if err := store.AddToLibrary(ctx, 1, game, nil, time.Now().UTC()); err != nil {
-		t.Fatalf("AddToLibrary() second failed: %v", err)
+	completed := func(t *testing.T, store *Store) {
+		if err := store.AddToLibrary(t.Context(), 1, game, nil, first); err != nil {
+			t.Fatalf("AddToLibrary(nil) before failed: %v", err)
+		}
+		if err := store.UpdateGameDetails(t.Context(), 1, 100, GameDetails{Status: GameStatusCompleted}); err != nil {
+			t.Fatalf("UpdateGameDetails() failed: %v", err)
+		}
 	}
 
-	details := getGame(t, store, 100)
-	if !details.InLibrary {
-		t.Fatal("InLibrary = false, want true")
+	tests := []struct {
+		name          string
+		before        func(t *testing.T, store *Store)
+		platform      *int64 // IGDB ID; nil for an add without a copy
+		wantStatus    GameStatus
+		wantPlatforms []int64
+		wantAddedAt   time.Time
+	}{
+		{"new, not owned", nothing, nil, GameStatusBacklog, nil, second},
+		{"new, owned", nothing, new(int64(6)), GameStatusBacklog, []int64{6}, second},
+		{"wishlisted, not owned", wishlisted, nil, GameStatusBacklog, nil, first},
+		{"wishlisted, owned", wishlisted, new(int64(6)), GameStatusBacklog, []int64{6}, first},
+		{"completed without a copy", completed, new(int64(6)), GameStatusCompleted, []int64{6}, first},
+		{"owned on another platform", ownedOn(11), new(int64(6)), GameStatusBacklog, []int64{6, 11}, first},
+		{"owned on the same platform", ownedOn(6), new(int64(6)), GameStatusBacklog, []int64{6}, first},
 	}
-	assertPlatformIDs(t, details.OwnedPlatforms)
-	if details.Status != GameStatusBacklog {
-		t.Errorf("Status = %q, want %q", details.Status, GameStatusBacklog)
-	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store := newTestStore(t)
+			tt.before(t, store)
 
-	games, err := store.ListLibrary(ctx, 1)
-	if err != nil {
-		t.Fatalf("ListLibrary() failed: %v", err)
-	}
-	if len(games) != 1 || games[0].Game.IgdbID != 100 || len(games[0].Platforms) != 0 {
-		t.Errorf("ListLibrary() = %v, want one entry for 100 without platform", games)
-	}
-}
+			if err := store.AddToLibrary(t.Context(), 1, game, tt.platform, second); err != nil {
+				t.Fatalf("AddToLibrary() error = %v, want nil", err)
+			}
 
-func TestAddToLibraryNotOwnedThenOwned(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	store := newTestStore(t)
-	game := newCatalogGame(100, "Test Game", newCatalogPlatform(6, "PC"), newCatalogPlatform(11, "Xbox"))
+			details := getGame(t, store, 100)
+			if !details.InLibrary || details.Wishlisted {
+				t.Errorf("InLibrary = %v, Wishlisted = %v, want true, false", details.InLibrary, details.Wishlisted)
+			}
+			if details.Status != tt.wantStatus {
+				t.Errorf("Status = %q, want %q", details.Status, tt.wantStatus)
+			}
+			assertPlatformIDs(t, details.OwnedPlatforms, tt.wantPlatforms...)
 
-	if err := store.AddToLibrary(ctx, 1, game, nil, time.Now().UTC()); err != nil {
-		t.Fatalf("AddToLibrary(nil) failed: %v", err)
-	}
-	if err := store.UpdateGameDetails(ctx, 1, 100, GameDetails{Status: GameStatusCompleted}); err != nil {
-		t.Fatalf("UpdateGameDetails() failed: %v", err)
-	}
-	if err := store.AddToLibrary(ctx, 1, game, new(int64(6)), time.Now().UTC()); err != nil {
-		t.Fatalf("AddToLibrary(PC) failed: %v", err)
-	}
-
-	details := getGame(t, store, 100)
-	if !details.InLibrary {
-		t.Fatal("InLibrary = false, want true")
-	}
-	assertPlatformIDs(t, details.OwnedPlatforms, 6)
-	if details.Status != GameStatusCompleted {
-		t.Errorf("Status = %q, want %q", details.Status, GameStatusCompleted)
+			library, err := store.ListLibrary(t.Context(), 1)
+			if err != nil {
+				t.Fatalf("ListLibrary() failed: %v", err)
+			}
+			if len(library) != 1 {
+				t.Fatalf("len(ListLibrary()) = %d, want 1", len(library))
+			}
+			if got := library[0].AddedAt; !got.Equal(tt.wantAddedAt) {
+				t.Errorf("AddedAt = %v, want %v", got, tt.wantAddedAt)
+			}
+		})
 	}
 }
 
-func TestAddToLibraryNotOwnedClearsWishlist(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	store := newTestStore(t)
-	game := newCatalogGame(100, "Test Game", newCatalogPlatform(6, "PC"), newCatalogPlatform(11, "Xbox"))
-
-	if err := store.AddToWishlist(ctx, 1, game, time.Now().UTC()); err != nil {
-		t.Fatalf("AddToWishlist() failed: %v", err)
-	}
-	if err := store.AddToLibrary(ctx, 1, game, nil, time.Now().UTC()); err != nil {
-		t.Fatalf("AddToLibrary() failed: %v", err)
-	}
-
-	details := getUserGame(t, store, 100)
-	if details.Wishlisted {
-		t.Errorf("Wishlisted = true, want false")
-	}
-	if details.Status != GameStatusBacklog {
-		t.Errorf("Status = %q, want %q", details.Status, GameStatusBacklog)
-	}
-}
-
-func TestAddToLibrarySameGameDifferentPlatforms(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	store := newTestStore(t)
-	game := newCatalogGame(100, "Test Game", newCatalogPlatform(6, "PC"), newCatalogPlatform(11, "Xbox"))
-	if err := store.AddToLibrary(ctx, 1, game, new(int64(11)), time.Now().UTC()); err != nil {
-		t.Fatalf("AddToLibrary() first failed: %v", err)
-	}
-	if err := store.AddToLibrary(ctx, 1, game, new(int64(6)), time.Now().UTC()); err != nil {
-		t.Fatalf("AddToLibrary() second failed: %v", err)
-	}
-
-	// One library entry with two owned copies.
-	assertPlatformIDs(t, getGame(t, store, 100).OwnedPlatforms, 6, 11)
-}
-
-func TestAddToLibraryDifferentGamesSamePlatform(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	store := newTestStore(t)
-	pc := newCatalogPlatform(6, "PC")
-
-	if err := store.AddToLibrary(ctx, 1, newCatalogGame(100, "Test Game", pc), &pc.IGDBID, time.Now().UTC()); err != nil {
-		t.Fatalf("AddToLibrary() first failed: %v", err)
-	}
-	if err := store.AddToLibrary(ctx, 1, newCatalogGame(101, "Test Game 2", pc), &pc.IGDBID, time.Now().UTC()); err != nil {
-		t.Fatalf("AddToLibrary() second failed: %v", err)
-	}
-
-	// Two library entries, each with its own copy on the same platform.
-	assertPlatformIDs(t, getGame(t, store, 100).OwnedPlatforms, 6)
-	assertPlatformIDs(t, getGame(t, store, 101).OwnedPlatforms, 6)
-}
-
-func TestAddToLibrarySameGameSamePlatform(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	store := newTestStore(t)
-	game := newCatalogGame(100, "Test Game", newCatalogPlatform(6, "PC"), newCatalogPlatform(11, "Xbox"))
-
-	if err := store.AddToLibrary(ctx, 1, game, new(int64(6)), time.Now().UTC()); err != nil {
-		t.Fatalf("AddToLibrary() first failed: %v", err)
-	}
-	if err := store.AddToLibrary(ctx, 1, game, new(int64(6)), time.Now().UTC()); err != nil {
-		t.Fatalf("AddToLibrary() second error = %v, want nil", err)
-	}
-
-	library, err := store.ListLibrary(ctx, 1)
-	if err != nil {
-		t.Fatalf("ListLibrary() failed: %v", err)
-	}
-	if len(library) != 1 {
-		t.Fatalf("len(ListLibrary()) = %d, want 1", len(library))
-	}
-	if got, want := library[0].Platforms, []string{"PC"}; !slices.Equal(got, want) {
-		t.Errorf("Platforms = %v, want %v", got, want)
-	}
-}
-
-// TestAddToLibrarySavesGameForExistingCopy checks that an add of a copy that exists commits the new game data: the
-// transaction stays usable after the unique violation.
+// TestAddToLibrarySavesGameForExistingCopy checks that an add of a copy that exists commits the new title and the new
+// cover: the transaction stays usable after the unique violation.
 func TestAddToLibrarySavesGameForExistingCopy(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -403,41 +313,18 @@ func TestAddToLibrarySavesGameForExistingCopy(t *testing.T) {
 
 	for _, title := range []string{"Old", "New"} {
 		game := newCatalogGame(100, title, newCatalogPlatform(6, "PC"))
+		game.CoverURL = new("https://example.com/" + title + ".jpg")
 		if err := store.AddToLibrary(ctx, 1, game, new(int64(6)), time.Now().UTC()); err != nil {
 			t.Fatalf("AddToLibrary(%q) failed: %v", title, err)
 		}
 	}
 
-	if got := getGame(t, store, 100).Game.Title; got != "New" {
-		t.Errorf("Title = %q, want %q", got, "New")
+	game := getGame(t, store, 100).Game
+	if game.Title != "New" {
+		t.Errorf("Title = %q, want %q", game.Title, "New")
 	}
-}
-
-func TestAddToLibraryPreservesStatus(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	store := newTestStore(t)
-	game := newCatalogGame(100, "Test Game", newCatalogPlatform(6, "PC"), newCatalogPlatform(11, "Xbox"))
-
-	if err := store.AddToLibrary(ctx, 1, game, new(int64(6)), time.Now().UTC()); err != nil {
-		t.Fatalf("AddToLibrary() first failed: %v", err)
-	}
-
-	if _, err := store.db.ExecContext(ctx, "UPDATE user_games SET status = ?", "completed"); err != nil {
-		t.Fatalf("ExecContext() failed: %v", err)
-	}
-
-	if err := store.AddToLibrary(ctx, 1, game, new(int64(11)), time.Now().UTC()); err != nil {
-		t.Fatalf("AddToLibrary() second failed: %v", err)
-	}
-
-	details := getGame(t, store, 100)
-	if !details.InLibrary {
-		t.Fatal("InLibrary = false, want true")
-	}
-	assertPlatformIDs(t, details.OwnedPlatforms, 6, 11)
-	if details.Status != GameStatusCompleted {
-		t.Errorf("Status = %q, want %q", details.Status, GameStatusCompleted)
+	if got := derefOrNil(game.CoverUrl); got != "https://example.com/New.jpg" {
+		t.Errorf("CoverUrl = %v, want %q", got, "https://example.com/New.jpg")
 	}
 }
 
@@ -458,194 +345,71 @@ func TestAddToLibraryPlatformNotForGame(t *testing.T) {
 	}
 }
 
-func TestAddToLibraryUpdatesGameInfo(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	store := newTestStore(t)
-
-	first := newCatalogGame(100, "Old Title", newCatalogPlatform(6, "PC"))
-	if err := store.AddToLibrary(ctx, 1, first, new(int64(6)), time.Now().UTC()); err != nil {
-		t.Fatalf("AddToLibrary() first failed: %v", err)
-	}
-
-	cover := "https://example.com/cover.jpg"
-	updated := newCatalogGame(100, "New Title", newCatalogPlatform(6, "PC"), newCatalogPlatform(11, "Xbox"))
-	updated.CoverURL = &cover
-	if err := store.AddToLibrary(ctx, 1, updated, new(int64(11)), time.Now().UTC()); err != nil {
-		t.Fatalf("AddToLibrary() second failed: %v", err)
-	}
-	assertPlatformIDs(t, getGame(t, store, 100).OwnedPlatforms, 6, 11)
-
-	game, err := store.queries.GetGameByIGDBID(ctx, 100)
-	if err != nil {
-		t.Fatalf("GetGameByIGDBID() failed: %v", err)
-	}
-	if game.Title != "New Title" {
-		t.Errorf("Title = %q, want %q", game.Title, "New Title")
-	}
-	if game.CoverUrl == nil || *game.CoverUrl != cover {
-		t.Errorf("CoverUrl = %v, want %q", game.CoverUrl, cover)
-	}
-}
-
+// TestUpdateGameDetails checks that an update stores all fields, and that an update without a rating and notes clears
+// them.
 func TestUpdateGameDetails(t *testing.T) {
 	t.Parallel()
-	ctx := t.Context()
 	store := newTestStore(t)
-
 	addOwnedGame(t, store, 100)
 
-	// Update the status and rating of the game in the user's library
-	rating := int64(5)
-	err := store.UpdateGameDetails(ctx, 1, 100, GameDetails{Status: GameStatusPlaying, Rating: &rating})
-	if err != nil {
-		t.Fatalf("UpdateGameDetails() failed: %v", err)
+	steps := []struct {
+		name       string
+		details    GameDetails
+		wantStatus GameStatus
+		wantRating int64
+		wantNotes  string
+	}{
+		{
+			"set",
+			GameDetails{Status: GameStatusCompleted, Rating: new(int64(7)), Notes: new("Buy the GOTY edition")},
+			GameStatusCompleted, 7, "Buy the GOTY edition",
+		},
+		{"clear", GameDetails{Status: GameStatusPlaying}, GameStatusPlaying, 0, ""},
 	}
+	for _, step := range steps {
+		if err := store.UpdateGameDetails(t.Context(), 1, 100, step.details); err != nil {
+			t.Fatalf("%s: UpdateGameDetails() failed: %v", step.name, err)
+		}
 
-	details := getGame(t, store, 100)
-	if !details.InLibrary {
-		t.Fatal("InLibrary = false, want true")
-	}
-	if details.Game.Title != "Test Game" {
-		t.Errorf("Title = %v, want %v", details.Game.Title, "Test Game")
-	}
-	if details.Status != GameStatusPlaying {
-		t.Errorf("Status = %q, want %q", details.Status, GameStatusPlaying)
-	}
-	if details.Rating != 5 {
-		t.Errorf("Rating = %d, want %d", details.Rating, 5)
-	}
-}
-
-func TestUpdateGameDetailsInvalidStatus(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	store := newTestStore(t)
-
-	addOwnedGame(t, store, 100)
-
-	// Attempt to update the game with an invalid status, which should be rejected
-	rating := int64(5)
-	err := store.UpdateGameDetails(ctx, 1, 100, GameDetails{Status: "invalid_status", Rating: &rating})
-	if !errors.Is(err, ErrInvalidGameStatus) {
-		t.Fatalf("UpdateGameDetails() error = %v, want %v", err, ErrInvalidGameStatus)
-	}
-
-	// Verify the status and rating were left unchanged
-	details := getGame(t, store, 100)
-	if !details.InLibrary {
-		t.Fatal("InLibrary = false, want true")
-	}
-	if details.Game.Title != "Test Game" {
-		t.Errorf("Title = %v, want %v", details.Game.Title, "Test Game")
-	}
-	if details.Status != GameStatusBacklog {
-		t.Errorf("Status = %q, want %q", details.Status, GameStatusBacklog)
-	}
-	if details.Rating != 0 {
-		t.Errorf("Rating = %d, want %d", details.Rating, 0)
+		got := getUserGame(t, store, 100)
+		if got.Status != step.wantStatus {
+			t.Errorf("%s: Status = %q, want %q", step.name, got.Status, step.wantStatus)
+		}
+		if got.Rating != step.wantRating {
+			t.Errorf("%s: Rating = %d, want %d", step.name, got.Rating, step.wantRating)
+		}
+		if got.Notes != step.wantNotes {
+			t.Errorf("%s: Notes = %q, want %q", step.name, got.Notes, step.wantNotes)
+		}
 	}
 }
 
-func TestUpdateGameDetailsClearRating(t *testing.T) {
+func TestUpdateGameDetailsErrors(t *testing.T) {
 	t.Parallel()
-	ctx := t.Context()
-	store := newTestStore(t)
-
-	addOwnedGame(t, store, 100)
-
-	// Update the status and rating of the game in the user's library
-	rating := int64(5)
-	err := store.UpdateGameDetails(ctx, 1, 100, GameDetails{Status: GameStatusPlaying, Rating: &rating})
-	if err != nil {
-		t.Fatalf("UpdateGameDetails() failed: %v", err)
+	tests := []struct {
+		name    string
+		igdbID  int64
+		status  GameStatus
+		wantErr error
+	}{
+		{"invalid status", 100, GameStatus("bogus"), ErrInvalidGameStatus},
+		{"wishlisted", 500, GameStatusPlaying, ErrUserGameNotFound},
+		{"not in library", 999, GameStatusPlaying, ErrUserGameNotFound},
 	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := t.Context()
+			store := newTestStore(t)
+			addOwnedGame(t, store, 100)
+			if err := store.AddToWishlist(ctx, 1, newCatalogGame(500, "Wishlisted Game"), time.Now().UTC()); err != nil {
+				t.Fatalf("AddToWishlist() failed: %v", err)
+			}
 
-	// Verify the rating was set
-	if got := getUserGame(t, store, 100).Rating; got != 5 {
-		t.Errorf("Rating = %d, want %d", got, 5)
-	}
-
-	// Clear the rating by passing nil
-	err = store.UpdateGameDetails(ctx, 1, 100, GameDetails{Status: GameStatusPlaying})
-	if err != nil {
-		t.Fatalf("UpdateGameDetails() failed: %v", err)
-	}
-
-	// Verify the rating was cleared
-	if got := getUserGame(t, store, 100).Rating; got != 0 {
-		t.Errorf("Rating = %d, want %d", got, 0)
-	}
-}
-
-func TestUpdateGameDetailsNotes(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	store := newTestStore(t)
-
-	addOwnedGame(t, store, 100)
-
-	rating := int64(7)
-	notes := "Buy the GOTY edition"
-	err := store.UpdateGameDetails(ctx, 1, 100, GameDetails{Status: GameStatusPlaying, Rating: &rating, Notes: &notes})
-	if err != nil {
-		t.Fatalf("UpdateGameDetails() failed: %v", err)
-	}
-
-	details := getUserGame(t, store, 100)
-	if details.Status != GameStatusPlaying {
-		t.Errorf("Status = %q, want %q", details.Status, GameStatusPlaying)
-	}
-	if details.Rating != 7 {
-		t.Errorf("Rating = %d, want %d", details.Rating, 7)
-	}
-	if details.Notes != "Buy the GOTY edition" {
-		t.Errorf("Notes = %q, want %q", details.Notes, "Buy the GOTY edition")
-	}
-
-	// Updating without notes clears them
-	err = store.UpdateGameDetails(ctx, 1, 100, GameDetails{Status: GameStatusPlaying, Rating: &rating})
-	if err != nil {
-		t.Fatalf("UpdateGameDetails() failed: %v", err)
-	}
-
-	if got := getUserGame(t, store, 100).Notes; got != "" {
-		t.Errorf("Notes = %q, want %q", got, "")
-	}
-}
-
-func TestUpdateGameDetailsWishlistedGame(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	store := newTestStore(t)
-
-	// Add a game to the user's wishlist only
-	err := store.AddToWishlist(ctx, 1, newCatalogGame(100, "Test Game"), time.Now().UTC())
-	if err != nil {
-		t.Fatalf("AddToWishlist() failed: %v", err)
-	}
-
-	// Attempt to update a wishlisted game, which should fail since it isn't owned
-	err = store.UpdateGameDetails(ctx, 1, 100, GameDetails{Status: GameStatusPlaying})
-	if !errors.Is(err, ErrUserGameNotFound) {
-		t.Fatalf("UpdateGameDetails() error = %v, want %v", err, ErrUserGameNotFound)
-	}
-
-	// Verify the wishlisted game was left without a status
-	if got := getUserGame(t, store, 100).Status; got != "" {
-		t.Errorf("Status = %q, want %q", got, "")
-	}
-}
-
-func TestUpdateGameDetailsNotInLibrary(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	store := newTestStore(t)
-
-	// Attempt to update a game that doesn't exist in the library
-	err := store.UpdateGameDetails(ctx, 1, 100, GameDetails{Status: GameStatusPlaying})
-	if !errors.Is(err, ErrUserGameNotFound) {
-		t.Fatalf("UpdateGameDetails() error = %v, want %v", err, ErrUserGameNotFound)
+			err := store.UpdateGameDetails(ctx, 1, tt.igdbID, GameDetails{Status: tt.status})
+			if !errors.Is(err, tt.wantErr) {
+				t.Errorf("UpdateGameDetails() error = %v, want %v", err, tt.wantErr)
+			}
+		})
 	}
 }
 
@@ -707,32 +471,40 @@ func TestEditLibraryGames(t *testing.T) {
 	}
 }
 
-func TestEditLibraryGamesNoChange(t *testing.T) {
+// TestEditLibraryGamesErrors checks that an invalid status, a list of another user and an unknown list change nothing:
+// the game keeps its status, and the list stays empty.
+func TestEditLibraryGamesErrors(t *testing.T) {
 	t.Parallel()
+	completed := GameStatusCompleted
 	tests := []struct {
 		name    string
-		igdbIDs []int64
 		edit    LibraryEdit
 		wantErr error
 	}{
-		{"invalid status", []int64{100}, LibraryEdit{Status: new(GameStatus("bogus"))}, ErrInvalidGameStatus},
-		{"no change", []int64{100}, LibraryEdit{}, nil},
-		{"no games", []int64{}, LibraryEdit{Status: new(GameStatus("completed"))}, nil},
-		{"list without games", []int64{}, LibraryEdit{GameListID: new(int64(99))}, nil},
+		{"invalid status", LibraryEdit{Status: new(GameStatus("bogus"))}, ErrInvalidGameStatus},
+		{"list of another user", LibraryEdit{Status: &completed, GameListID: new(int64(1))}, ErrGameListNotFound},
+		{"unknown list", LibraryEdit{Status: &completed, GameListID: new(int64(99))}, ErrGameListNotFound},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			store := newTestStore(t)
+			ctx := t.Context()
+			store := newTwoUserStore(t)
 			addOwnedGame(t, store, 100)
+			if list := createGameList(t, store, 2, "Mine"); list.ID != 1 {
+				t.Fatalf("createGameList() ID = %d, want %d", list.ID, 1)
+			}
 
-			err := store.EditLibraryGames(t.Context(), 1, tt.igdbIDs, tt.edit, time.Now().UTC())
+			err := store.EditLibraryGames(ctx, 1, []int64{100}, tt.edit, gameListT1)
 			if !errors.Is(err, tt.wantErr) {
 				t.Errorf("EditLibraryGames() error = %v, want %v", err, tt.wantErr)
 			}
 
 			if got := getUserGame(t, store, 100).Status; got != "backlog" {
 				t.Errorf("Status = %v, want %v", got, "backlog")
+			}
+			if got := gameListIGDBIDs(t, store, 2, 1); len(got) != 0 {
+				t.Errorf("games in list = %v, want none", got)
 			}
 		})
 	}
@@ -798,80 +570,21 @@ func TestEditLibraryGamesGameList(t *testing.T) {
 	}
 }
 
-// TestEditLibraryGamesStatusAndGameList checks that one mass edit changes the status and adds the game to the list.
-func TestEditLibraryGamesStatusAndGameList(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	store := newTestStore(t)
-	addOwnedGame(t, store, 100)
-	list := createGameList(t, store, 1, "RPGs")
-
-	edit := LibraryEdit{Status: new(GameStatus("completed")), GameListID: &list.ID}
-	if err := store.EditLibraryGames(ctx, 1, []int64{100}, edit, gameListT1); err != nil {
-		t.Fatalf("EditLibraryGames() failed: %v", err)
-	}
-
-	if got := getUserGame(t, store, 100).Status; got != "completed" {
-		t.Errorf("Status = %v, want %v", got, "completed")
-	}
-	entries, err := store.ListGameListEntries(ctx, 1, list.ID)
-	if err != nil {
-		t.Fatalf("ListGameListEntries() failed: %v", err)
-	}
-	if len(entries) != 1 || entries[0].Game.IgdbID != 100 {
-		t.Errorf("ListGameListEntries() = %v, want game 100", entries)
-	}
-}
-
-// TestEditLibraryGamesGameListNotFound checks that a list of another user or an unknown list changes nothing, also not
-// the status.
-func TestEditLibraryGamesGameListNotFound(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name    string
-		listID  int64
-		wantErr error
-	}{
-		{"other user", 1, ErrGameListNotFound},
-		{"unknown list", 99, ErrGameListNotFound},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			ctx := t.Context()
-			store := newTestStore(t)
-			addOwnedGame(t, store, 100)
-			anna, err := store.CreateUser(ctx, "anna", "hash", UserRoleUser)
-			if err != nil {
-				t.Fatalf("CreateUser(anna) failed: %v", err)
-			}
-			createGameList(t, store, anna.ID, "Mine")
-
-			edit := LibraryEdit{Status: new(GameStatus("completed")), GameListID: new(tt.listID)}
-			err = store.EditLibraryGames(ctx, 1, []int64{100}, edit, gameListT1)
-			if !errors.Is(err, tt.wantErr) {
-				t.Errorf("EditLibraryGames() error = %v, want %v", err, tt.wantErr)
-			}
-
-			if got := getUserGame(t, store, 100).Status; got != "backlog" {
-				t.Errorf("Status = %v, want %v", got, "backlog")
-			}
-			entries, err := store.ListGameListEntries(ctx, anna.ID, 1)
-			if err != nil {
-				t.Fatalf("ListGameListEntries() failed: %v", err)
-			}
-			if len(entries) != 0 {
-				t.Errorf("len(ListGameListEntries()) = %d, want 0", len(entries))
-			}
-		})
-	}
-}
-
+// TestRemoveFromLibrary checks that a removal of a base game also removes its DLC, and keeps the DLC of another game,
+// the DLC of another user and the catalog. The game then starts without its old playthroughs and DLC data when the user
+// adds it again.
 func TestRemoveFromLibrary(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	store := newTestStore(t)
+	store := newTwoUserStore(t)
 	setupRemoveFromLibrary(t, store)
+	annaGame := newCatalogGame(100, "Test Game", newCatalogPlatform(6, "PC"), newCatalogPlatform(48, "PS4"))
+	if err := store.AddToLibrary(ctx, 2, annaGame, nil, time.Now().UTC()); err != nil {
+		t.Fatalf("AddToLibrary() for anna failed: %v", err)
+	}
+	if err := store.AddDLCToLibrary(ctx, 2, 100, 201, time.Now().UTC()); err != nil {
+		t.Fatalf("AddDLCToLibrary(201) for anna failed: %v", err)
+	}
 
 	if err := store.RemoveFromLibrary(ctx, 1, 100); err != nil {
 		t.Fatalf("RemoveFromLibrary() failed: %v", err)
@@ -883,42 +596,15 @@ func TestRemoveFromLibrary(t *testing.T) {
 		}
 	}
 
-	details := getGame(t, store, 300)
-	assertDLCStatus(t, findDLC(t, details, 401), GameStatusBacklog)
-	getGame(t, store, 401)
-
-	if _, err := store.queries.GetGameByIGDBID(ctx, 201); err != nil {
-		t.Errorf("GetGameByIGDBID(201) failed: %v", err)
+	assertDLCStatus(t, findDLC(t, getGame(t, store, 300), 401), GameStatusBacklog)
+	annaDLC, err := store.GetGame(ctx, 2, 201)
+	if err != nil {
+		t.Fatalf("GetGame(201) for anna failed: %v", err)
 	}
-}
-
-// setupRemoveFromLibrary extends setupLibraryDLCs with playthroughs on 100 and 201 and adds game 300's DLC 401 to the
-// library.
-func setupRemoveFromLibrary(t *testing.T, store *Store) {
-	t.Helper()
-	ctx := t.Context()
-	setupLibraryDLCs(t, store)
-	for _, igdbID := range []int64{100, 201} {
-		if _, err := store.StartPlaythrough(ctx, 1, igdbID, nil, nil, time.Now().UTC()); err != nil {
-			t.Fatalf("StartPlaythrough(%d) failed: %v", igdbID, err)
-		}
+	if !annaDLC.InLibrary {
+		t.Error("DLC 201 of anna InLibrary = false, want true")
 	}
-	if err := store.AddDLCToLibrary(ctx, 1, 300, 401, time.Now().UTC()); err != nil {
-		t.Fatalf("AddDLCToLibrary(401) failed: %v", err)
-	}
-}
 
-// TestRemoveFromLibraryReAdd checks that a game that is removed and added again starts without its old playthroughs and
-// without the data of its DLC.
-func TestRemoveFromLibraryReAdd(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	store := newTestStore(t)
-	setupRemoveFromLibrary(t, store)
-
-	if err := store.RemoveFromLibrary(ctx, 1, 100); err != nil {
-		t.Fatalf("RemoveFromLibrary() failed: %v", err)
-	}
 	game := newCatalogGame(100, "Test Game", newCatalogPlatform(6, "PC"))
 	if err := store.AddToLibrary(ctx, 1, game, new(int64(6)), time.Now().UTC()); err != nil {
 		t.Fatalf("AddToLibrary() failed: %v", err)
@@ -938,6 +624,22 @@ func TestRemoveFromLibraryReAdd(t *testing.T) {
 		t.Errorf("DLC 201 InLibrary = true, want false")
 	}
 	assertCopyDLCs(t, details.CopyDLCs[6], map[int64]bool{201: false, 202: false})
+}
+
+// setupRemoveFromLibrary extends setupLibraryDLCs with playthroughs on 100 and 201 and adds game 300's DLC 401 to the
+// library.
+func setupRemoveFromLibrary(t *testing.T, store *Store) {
+	t.Helper()
+	ctx := t.Context()
+	setupLibraryDLCs(t, store)
+	for _, igdbID := range []int64{100, 201} {
+		if _, err := store.StartPlaythrough(ctx, 1, igdbID, nil, nil, time.Now().UTC()); err != nil {
+			t.Fatalf("StartPlaythrough(%d) failed: %v", igdbID, err)
+		}
+	}
+	if err := store.AddDLCToLibrary(ctx, 1, 300, 401, time.Now().UTC()); err != nil {
+		t.Fatalf("AddDLCToLibrary(401) failed: %v", err)
+	}
 }
 
 // TestRemoveFromLibraryDLC checks that a DLC that is removed from the library stays owned.
@@ -998,22 +700,6 @@ func TestRemoveFromLibraryWishlistedGame(t *testing.T) {
 	}
 }
 
-func TestRemoveFromLibraryNoEntry(t *testing.T) {
-	t.Parallel()
-	store := newTestStore(t)
-	addOwnedGame(t, store, 100)
-
-	if err := store.RemoveFromLibrary(t.Context(), 1, 999); err != nil {
-		t.Errorf("RemoveFromLibrary() error = %v, want nil", err)
-	}
-
-	details := getGame(t, store, 100)
-	if !details.InLibrary {
-		t.Fatal("InLibrary = false, want true")
-	}
-	assertPlatformIDs(t, details.OwnedPlatforms, 11)
-}
-
 // TestListUserGameStates checks the state of a library game and a wishlist game, and that games of another user and
 // unknown games are not in the map.
 func TestListUserGameStates(t *testing.T) {
@@ -1048,19 +734,5 @@ func TestListUserGameStates(t *testing.T) {
 	}
 	if !maps.Equal(got, want) {
 		t.Errorf("ListUserGameStates() = %v, want %v", got, want)
-	}
-}
-
-// TestListUserGameStatesEmpty checks that no IGDB IDs give an empty map and no error.
-func TestListUserGameStatesEmpty(t *testing.T) {
-	t.Parallel()
-	store := newTestStore(t)
-
-	got, err := store.ListUserGameStates(t.Context(), 1, nil)
-	if err != nil {
-		t.Fatalf("ListUserGameStates() failed: %v", err)
-	}
-	if len(got) != 0 {
-		t.Errorf("ListUserGameStates() = %v, want an empty map", got)
 	}
 }

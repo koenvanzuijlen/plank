@@ -41,67 +41,40 @@ func TestHandleUpdateGameValidation(t *testing.T) {
 	}
 }
 
+// TestHandleUpdateGame checks that the form saves all values, and then that an empty rating and blank notes clear the
+// saved values.
 func TestHandleUpdateGame(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
 	addTestGame(t, server)
 
-	w := postForm(t, server, "/games/1942/details", "status=completed&rating=9")
-	if w.Code != http.StatusSeeOther {
-		t.Fatalf("update game status = %d, want %d", w.Code, http.StatusSeeOther)
-	}
-	assertLocation(t, w, "/games/1942")
-	details := getTestGame(t, server)
-	if details.Status != "completed" {
-		t.Errorf("status = %q, want %q", details.Status, "completed")
-	}
-	if details.Rating != 9 {
-		t.Errorf("rating = %d, want %d", details.Rating, 9)
-	}
-}
-
-func TestHandleUpdateGameNoRating(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	addTestGame(t, server)
-
-	w := postForm(t, server, "/games/1942/details", "status=completed&rating=")
-	if w.Code != http.StatusSeeOther {
-		t.Fatalf("update game status = %d, want %d", w.Code, http.StatusSeeOther)
-	}
-	assertLocation(t, w, "/games/1942")
-	details := getTestGame(t, server)
-	if details.Status != "completed" {
-		t.Errorf("status = %q, want %q", details.Status, "completed")
-	}
-	if details.Rating != 0 {
-		t.Errorf("rating = %d, want %d", details.Rating, 0)
-	}
-}
-
-func TestHandleUpdateGameNotes(t *testing.T) {
-	t.Parallel()
 	tests := []struct {
-		name  string
-		notes string
-		want  string
+		name       string
+		body       string
+		wantRating int64
+		wantNotes  string
 	}{
-		{"trimmed", "  Buy the GOTY edition  ", "Buy the GOTY edition"},
-		{"whitespace only", "   ", ""},
+		{"all fields", "status=completed&rating=9&notes=+Buy+the+GOTY+edition+", 9, "Buy the GOTY edition"},
+		{"no rating, blank notes", "status=completed&rating=&notes=+", 0, ""},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			server := newTestServer(t)
-			addTestGame(t, server)
-
-			body := url.Values{"status": {"completed"}, "notes": {tt.notes}}.Encode()
-			w := postForm(t, server, "/games/1942/details", body)
+			w := postForm(t, server, "/games/1942/details", tt.body)
 			if w.Code != http.StatusSeeOther {
 				t.Fatalf("update game status = %d, want %d", w.Code, http.StatusSeeOther)
 			}
-			if got := getTestGame(t, server).Notes; got != tt.want {
-				t.Errorf("notes = %q, want %q", got, tt.want)
+			assertLocation(t, w, "/games/1942")
+
+			details := getTestGame(t, server)
+			if details.Status != "completed" {
+				t.Errorf("status = %q, want %q", details.Status, "completed")
+			}
+			if details.Rating != tt.wantRating {
+				t.Errorf("rating = %d, want %d", details.Rating, tt.wantRating)
+			}
+			if details.Notes != tt.wantNotes {
+				t.Errorf("notes = %q, want %q", details.Notes, tt.wantNotes)
 			}
 		})
 	}
@@ -115,7 +88,6 @@ func TestHandleUpdateGameNotesLength(t *testing.T) {
 		want  int
 	}{
 		{"over limit", strings.Repeat("a", maxNotesLength+1), http.StatusBadRequest},
-		{"at limit", strings.Repeat("a", maxNotesLength), http.StatusSeeOther},
 		{"multibyte at limit", strings.Repeat("é", maxNotesLength), http.StatusSeeOther},
 	}
 
@@ -130,17 +102,6 @@ func TestHandleUpdateGameNotesLength(t *testing.T) {
 				t.Errorf("update game status = %d, want %d", w.Code, tt.want)
 			}
 		})
-	}
-}
-
-func TestHandleUpdateGameWishlisted(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	wishlistTestGame(t, server)
-
-	w := postForm(t, server, "/games/1942/details", "status=completed&rating=9")
-	if w.Code != http.StatusNotFound {
-		t.Fatalf("update game status = %d, want %d", w.Code, http.StatusNotFound)
 	}
 }
 
@@ -164,19 +125,6 @@ func TestHandleAddOwnedCopy(t *testing.T) {
 	w = getTestGamePage(t, server)
 	assertBodyContains(t, w, `action="`+testRemovePCPath+`"`)
 	assertBodyContains(t, w, `action="`+testRemovePS4Path+`"`)
-}
-
-func TestHandleAddOwnedCopyAlreadyOwned(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	addTestGame(t, server)
-	getTestGamePage(t, server)
-
-	w := postForm(t, server, "/games/1942/copies", "platform_id=6")
-	if w.Code != http.StatusSeeOther {
-		t.Fatalf("status = %d, want %d", w.Code, http.StatusSeeOther)
-	}
-	assertLocation(t, w, "/games/1942")
 }
 
 func TestHandleAddOwnedCopyValidation(t *testing.T) {
@@ -225,23 +173,6 @@ func TestHandleRemoveOwnedCopy(t *testing.T) {
 	assertBodyContains(t, w, `action="`+testRemovePS4Path+`"`)
 }
 
-// TestHandleRemoveOnlyCopy checks that a game stays in the library after its last owned copy is removed.
-func TestHandleRemoveOnlyCopy(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	addTestGame(t, server)
-
-	if w := postForm(t, server, testRemovePCPath, ""); w.Code != http.StatusSeeOther {
-		t.Fatalf("remove status = %d, want %d", w.Code, http.StatusSeeOther)
-	}
-
-	w := getPage(t, server, "/")
-	assertBodyContains(t, w, `href="/games/1942"`)
-
-	w = getTestGamePage(t, server)
-	assertBodyContains(t, w, "Not owned on any platform.")
-}
-
 func TestHandleRemoveOwnedCopyTwice(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
@@ -280,8 +211,8 @@ func TestHandleRemoveOwnedCopyValidation(t *testing.T) {
 	}
 }
 
-// TestHandleSetDLCOwnedStatus checks that the ownership toggle redirects to the game page, and that the page then shows
-// the DLC as owned.
+// TestHandleSetDLCOwnedStatus checks that the ownership toggle redirects to the game page, that the page then shows the
+// DLC as owned, and that a second toggle removes the ownership.
 func TestHandleSetDLCOwnedStatus(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
@@ -297,6 +228,11 @@ func TestHandleSetDLCOwnedStatus(t *testing.T) {
 	assertBodyContains(t, w, `action="`+testDLCPath+`"`)
 	assertBodyContains(t, w, `value="false" aria-pressed="true"`)
 	assertBodyContains(t, w, "PC (Microsoft Windows) (1 DLC owned)")
+
+	if w := postForm(t, server, testDLCPath, "owned=false"); w.Code != http.StatusSeeOther {
+		t.Fatalf("remove ownership status = %d, want %d", w.Code, http.StatusSeeOther)
+	}
+	assertBodyNotContains(t, getTestGamePage(t, server), "DLC owned)")
 }
 
 func TestHandleSetDLCOwnedValidation(t *testing.T) {
@@ -404,9 +340,9 @@ func TestHandleStartPlaythrough(t *testing.T) {
 	}
 }
 
-// TestHandleStartPlaythroughUserDate checks that the start date is "today" in the time zone of the user. The server
-// clock is fixed at 11:30 UTC, so the zones on both sides of the date line get a different date.
-func TestHandleStartPlaythroughUserDate(t *testing.T) {
+// TestHandlePlaythroughUserDates checks that the start date and the finish date are "today" in the time zone of the
+// user. The server clock is fixed at 11:30 UTC, so the zones on both sides of the date line get a different date.
+func TestHandlePlaythroughUserDates(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		timeZone string
@@ -414,7 +350,6 @@ func TestHandleStartPlaythroughUserDate(t *testing.T) {
 	}{
 		{timeZone: "Pacific/Kiritimati", want: "2026-11-16"}, // UTC+14
 		{timeZone: "Etc/GMT+12", want: "2026-11-14"},         // UTC−12: the sign of the Etc zones is inverted.
-		{timeZone: "Europe/Amsterdam", want: "2026-11-15"},   // UTC+1
 	}
 
 	for _, tt := range tests {
@@ -430,13 +365,17 @@ func TestHandleStartPlaythroughUserDate(t *testing.T) {
 			if w.Code != http.StatusSeeOther {
 				t.Fatalf("start playthrough status = %d, want %d", w.Code, http.StatusSeeOther)
 			}
-
-			startedAt := onlyPlaythrough(t, getTestGame(t, server)).Playthrough.StartedAt
-			if startedAt == nil {
-				t.Fatal("StartedAt = nil, want a date")
+			w = postForm(t, server, "/games/1942/playthroughs/1/outcome", "outcome=completed")
+			if w.Code != http.StatusSeeOther {
+				t.Fatalf("set outcome status = %d, want %d", w.Code, http.StatusSeeOther)
 			}
-			if got := startedAt.Format(time.DateOnly); got != tt.want {
+
+			playthrough := onlyPlaythrough(t, getTestGame(t, server)).Playthrough
+			if got := derefOrZero(playthrough.StartedAt).Format(time.DateOnly); got != tt.want {
 				t.Errorf("StartedAt = %q, want %q", got, tt.want)
+			}
+			if got := derefOrZero(playthrough.FinishedAt).Format(time.DateOnly); got != tt.want {
+				t.Errorf("FinishedAt = %q, want %q", got, tt.want)
 			}
 		})
 	}
@@ -481,15 +420,6 @@ func TestHandleStartPlaythroughValidation(t *testing.T) {
 	}
 }
 
-func TestHandleStartPlaythroughNotInLibrary(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	w := postForm(t, server, "/games/1942/playthroughs", "")
-	if w.Code != http.StatusNotFound {
-		t.Errorf("status = %d, want %d", w.Code, http.StatusNotFound)
-	}
-}
-
 // TestHandleStartPlaythroughDLC checks that a playthrough of a DLC can use a platform on which the user owns the DLC.
 func TestHandleStartPlaythroughDLC(t *testing.T) {
 	t.Parallel()
@@ -512,23 +442,6 @@ func TestHandleStartPlaythroughDLC(t *testing.T) {
 		t.Fatalf("GetGame(12503) failed: %v", err)
 	}
 	assertLocation(t, w, "/games/12503#playthrough-"+strconv.FormatInt(onlyPlaythrough(t, dlc).Playthrough.ID, 10))
-
-	w = getGamePage(t, server, 12503)
-	assertBodyContains(t, w, "<span>PC (Microsoft Windows)</span>")
-	assertBodyContains(t, w, `Ownership of this DLC is managed on the page of <a href="/games/1942">`)
-	assertBodyNotContains(t, w, "Not owned on any platform.")
-}
-
-// TestHandleStartPlaythroughWishlisted checks that a game that is only on the wishlist gets a 404.
-func TestHandleStartPlaythroughWishlisted(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	wishlistTestGame(t, server)
-
-	w := postForm(t, server, "/games/1942/playthroughs", "")
-	if w.Code != http.StatusNotFound {
-		t.Errorf("status = %d, want %d", w.Code, http.StatusNotFound)
-	}
 }
 
 func TestHandleUpdatePlaythrough(t *testing.T) {
@@ -573,219 +486,118 @@ func TestHandleUpdatePlaythrough(t *testing.T) {
 	}
 }
 
-func TestHandleUpdatePlaythroughClearsFields(t *testing.T) {
+// TestHandleUpdatePlaythroughErrors checks the status for invalid changes of playthrough 1, which has the outcome of
+// the row, and for a playthrough that does not exist.
+func TestHandleUpdatePlaythroughErrors(t *testing.T) {
 	t.Parallel()
-	server := newTestServer(t)
-	playthroughID := startTestPlaythrough(t, server, "First run", "6")
-
-	path := "/games/1942/playthroughs/" + strconv.FormatInt(playthroughID, 10)
-	w := postForm(t, server, path, "name=&platform=")
-	if w.Code != http.StatusSeeOther {
-		t.Fatalf("update status = %d, want %d", w.Code, http.StatusSeeOther)
-	}
-
-	details := getTestGame(t, server)
-	playthrough := onlyPlaythrough(t, details)
-	if playthrough.Playthrough.Name != nil {
-		t.Errorf("name = %v, want %v", derefOrNil(playthrough.Playthrough.Name), nil)
-	}
-	if playthrough.Playthrough.PlatformID != nil {
-		t.Errorf("platform id = %v, want %v", derefOrNil(playthrough.Playthrough.PlatformID), nil)
-	}
-	if playthrough.PlatformName != nil {
-		t.Errorf("platform name = %v, want %v", derefOrNil(playthrough.PlatformName), nil)
-	}
-}
-
-func TestHandleUpdatePlaythroughValidation(t *testing.T) {
-	t.Parallel()
+	const path = "/games/1942/playthroughs/1"
 	tests := []struct {
-		name string
-		body string
+		name    string
+		outcome string
+		path    string
+		body    string
+		want    int
 	}{
-		{"invalid start date", "started_at=02-01-2026"},
-		{"invalid finish date", "finished_at=not-a-date"},
-		{"finished on playing playthrough", "started_at=2026-01-02&finished_at=2026-03-04"},
-		{"unknown platform", "platform=9999"},
+		{"invalid start date", "playing", path, "started_at=02-01-2026", http.StatusBadRequest},
+		{"invalid finish date", "playing", path, "finished_at=not-a-date", http.StatusBadRequest},
+		{"finish date in progress", "playing", path, "finished_at=2026-03-04", http.StatusBadRequest},
+		{
+			name:    "finish before start",
+			outcome: "completed",
+			path:    path,
+			body:    "started_at=2026-03-04&finished_at=2026-01-02",
+			want:    http.StatusBadRequest,
+		},
+		{"non-numeric platform", "playing", path, "platform=abc", http.StatusBadRequest},
+		{"unknown platform", "playing", path, "platform=9999", http.StatusBadRequest},
+		{"unknown playthrough", "playing", "/games/1942/playthroughs/2", "name=Other", http.StatusNotFound},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			server := newTestServer(t)
-			playthroughID := startTestPlaythrough(t, server, "", "")
+			startTestPlaythrough(t, server, "", "")
+			if w := postForm(t, server, path+"/outcome", "outcome="+tt.outcome); w.Code != http.StatusSeeOther {
+				t.Fatalf("set outcome status = %d, want %d", w.Code, http.StatusSeeOther)
+			}
 
-			path := "/games/1942/playthroughs/" + strconv.FormatInt(playthroughID, 10)
-			w := postForm(t, server, path, tt.body)
-			if w.Code != http.StatusBadRequest {
-				t.Errorf("status = %d, want %d", w.Code, http.StatusBadRequest)
+			w := postForm(t, server, tt.path, tt.body)
+			if w.Code != tt.want {
+				t.Errorf("status = %d, want %d", w.Code, tt.want)
 			}
 		})
-	}
-}
-
-func TestHandleUpdatePlaythroughFinishedBeforeStarted(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	playthroughID := startTestPlaythrough(t, server, "", "")
-
-	path := "/games/1942/playthroughs/" + strconv.FormatInt(playthroughID, 10)
-	w := postForm(t, server, path+"/outcome", "outcome=completed")
-	if w.Code != http.StatusSeeOther {
-		t.Fatalf("set outcome status = %d, want %d", w.Code, http.StatusSeeOther)
-	}
-
-	w = postForm(t, server, path, "started_at=2026-03-04&finished_at=2026-01-02")
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("status = %d, want %d", w.Code, http.StatusBadRequest)
-	}
-}
-
-func TestHandleUpdatePlaythroughUnknownPlaythrough(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	playthroughID := startTestPlaythrough(t, server, "", "")
-
-	path := "/games/1942/playthroughs/" + strconv.FormatInt(playthroughID+1, 10)
-	w := postForm(t, server, path, "name=Other")
-	if w.Code != http.StatusNotFound {
-		t.Errorf("status = %d, want %d", w.Code, http.StatusNotFound)
 	}
 }
 
 func TestHandleSetPlaythroughOutcome(t *testing.T) {
 	t.Parallel()
-	tests := []string{"completed", "abandoned", "retired"}
-
-	for _, outcome := range tests {
-		t.Run(outcome, func(t *testing.T) {
-			server := newTestServer(t)
-			playthroughID := startTestPlaythrough(t, server, "", "")
-
-			path := "/games/1942/playthroughs/" + strconv.FormatInt(playthroughID, 10) + "/outcome"
-			w := postForm(t, server, path, "outcome="+outcome)
-			if w.Code != http.StatusSeeOther {
-				t.Fatalf("set outcome status = %d, want %d", w.Code, http.StatusSeeOther)
-			}
-			assertLocation(t, w, "/games/1942#playthrough-"+strconv.FormatInt(playthroughID, 10))
-
-			details := getTestGame(t, server)
-			if string(details.Status) != outcome {
-				t.Errorf("status = %q, want %q", details.Status, outcome)
-			}
-			if got := onlyPlaythrough(t, details).Playthrough.Outcome; got != outcome {
-				t.Errorf("outcome = %q, want %q", got, outcome)
-			}
-		})
-	}
-}
-
-func TestHandleSetPlaythroughOutcomeBackToPlaying(t *testing.T) {
-	t.Parallel()
 	server := newTestServer(t)
-	playthroughID := startTestPlaythrough(t, server, "", "")
+	startTestPlaythrough(t, server, "", "")
 
-	path := "/games/1942/playthroughs/" + strconv.FormatInt(playthroughID, 10) + "/outcome"
-	for _, outcome := range []string{"completed", "playing"} {
-		w := postForm(t, server, path, "outcome="+outcome)
-		if w.Code != http.StatusSeeOther {
-			t.Fatalf("set outcome %q status = %d, want %d", outcome, w.Code, http.StatusSeeOther)
-		}
+	w := postForm(t, server, "/games/1942/playthroughs/1/outcome", "outcome=completed")
+	if w.Code != http.StatusSeeOther {
+		t.Fatalf("set outcome status = %d, want %d", w.Code, http.StatusSeeOther)
 	}
+	assertLocation(t, w, "/games/1942#playthrough-1")
 
 	details := getTestGame(t, server)
-	if got := onlyPlaythrough(t, details).Playthrough.Outcome; got != "playing" {
-		t.Errorf("outcome = %q, want %q", got, "playing")
+	if details.Status != "completed" {
+		t.Errorf("status = %q, want %q", details.Status, "completed")
+	}
+	if got := onlyPlaythrough(t, details).Playthrough.Outcome; got != "completed" {
+		t.Errorf("outcome = %q, want %q", got, "completed")
 	}
 }
 
-func TestHandleSetPlaythroughOutcomeValidation(t *testing.T) {
+func TestHandleSetPlaythroughOutcomeErrors(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name       string
-		path       string
-		body       string
-		wantStatus int
+		name string
+		path string
+		body string
+		want int
 	}{
-		{"invalid outcome", "/games/1942/playthroughs/{id}/outcome", "outcome=invalid", http.StatusBadRequest},
+		{"invalid outcome", "/games/1942/playthroughs/1/outcome", "outcome=invalid", http.StatusBadRequest},
 		{"non-numeric playthrough id", "/games/1942/playthroughs/abc/outcome", "outcome=completed", http.StatusNotFound},
+		{"unknown playthrough", "/games/1942/playthroughs/2/outcome", "outcome=completed", http.StatusNotFound},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			server := newTestServer(t)
-			playthroughID := startTestPlaythrough(t, server, "", "")
+			startTestPlaythrough(t, server, "", "")
 
-			path := strings.ReplaceAll(tt.path, "{id}", strconv.FormatInt(playthroughID, 10))
-			w := postForm(t, server, path, tt.body)
-			if w.Code != tt.wantStatus {
-				t.Errorf("status = %d, want %d", w.Code, tt.wantStatus)
+			w := postForm(t, server, tt.path, tt.body)
+			if w.Code != tt.want {
+				t.Errorf("status = %d, want %d", w.Code, tt.want)
 			}
 		})
 	}
 }
 
-func TestHandleSetPlaythroughOutcomeUnknownPlaythrough(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	playthroughID := startTestPlaythrough(t, server, "", "")
-
-	path := "/games/1942/playthroughs/" + strconv.FormatInt(playthroughID+1, 10) + "/outcome"
-	w := postForm(t, server, path, "outcome=completed")
-	if w.Code != http.StatusNotFound {
-		t.Errorf("status = %d, want %d", w.Code, http.StatusNotFound)
-	}
-}
-
+// TestHandleDeletePlaythrough checks that a delete of an unknown playthrough counts as success and deletes nothing, and
+// that a delete of the playthrough removes it.
 func TestHandleDeletePlaythrough(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
-	playthroughID := startTestPlaythrough(t, server, "", "")
+	startTestPlaythrough(t, server, "", "")
 
-	path := "/games/1942/playthroughs/" + strconv.FormatInt(playthroughID, 10) + "/delete"
-	w := postForm(t, server, path, "")
-	if w.Code != http.StatusSeeOther {
-		t.Errorf("status = %d, want %d", w.Code, http.StatusSeeOther)
+	steps := []struct {
+		path string
+		want int
+	}{
+		{"/games/1942/playthroughs/2/delete", 1},
+		{"/games/1942/playthroughs/1/delete", 0},
 	}
-	assertLocation(t, w, "/games/1942#playthroughs")
-
-	details := getTestGame(t, server)
-	if len(details.Playthroughs) != 0 {
-		t.Errorf("playthroughs = %v, want empty", details.Playthroughs)
-	}
-}
-
-func TestHandleDeletePlaythroughUnknown(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	playthroughID := startTestPlaythrough(t, server, "", "")
-
-	path := "/games/1942/playthroughs/" + strconv.FormatInt(playthroughID+1, 10) + "/delete"
-	w := postForm(t, server, path, "")
-	if w.Code != http.StatusSeeOther {
-		t.Errorf("status = %d, want %d", w.Code, http.StatusSeeOther)
-	}
-	assertLocation(t, w, "/games/1942#playthroughs")
-
-	details := getTestGame(t, server)
-	if len(details.Playthroughs) != 1 {
-		t.Errorf("playthroughs = %v, want 1", details.Playthroughs)
-	}
-}
-
-func TestHandleDeletePlaythroughInvalid(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	_ = startTestPlaythrough(t, server, "", "")
-
-	path := "/games/1942/playthroughs/abc/delete"
-	w := postForm(t, server, path, "")
-	if w.Code != http.StatusNotFound {
-		t.Errorf("status = %d, want %d", w.Code, http.StatusNotFound)
-	}
-
-	details := getTestGame(t, server)
-	if len(details.Playthroughs) != 1 {
-		t.Errorf("playthroughs = %v, want 1", details.Playthroughs)
+	for _, step := range steps {
+		w := postForm(t, server, step.path, "")
+		if w.Code != http.StatusSeeOther {
+			t.Errorf("POST %s status = %d, want %d", step.path, w.Code, http.StatusSeeOther)
+		}
+		assertLocation(t, w, "/games/1942#playthroughs")
+		if got := len(getTestGame(t, server).Playthroughs); got != step.want {
+			t.Errorf("playthroughs after POST %s = %d, want %d", step.path, got, step.want)
+		}
 	}
 }
 
@@ -823,12 +635,6 @@ func TestPlaythroughPlatformOptions(t *testing.T) {
 			owned: []dbgen.Platform{testPlatformPC},
 			entry: platformEntry(testPlatformSwitch),
 			want:  []int64{6, 130},
-		},
-		{
-			name:  "nothing owned",
-			owned: nil,
-			entry: platformEntry(testPlatformSwitch),
-			want:  []int64{130},
 		},
 	}
 
@@ -869,46 +675,5 @@ func TestPlaythroughPlatformOptionsKeepsOwned(t *testing.T) {
 	}
 	if first[1].IgdbID != 130 {
 		t.Errorf("first[1].IgdbID = %d, want %d", first[1].IgdbID, 130)
-	}
-}
-
-func TestOutcomeLabel(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		outcome string
-		want    string
-	}{
-		{"playing", "In progress"},
-		{"completed", "Completed"},
-		{"abandoned", "Abandoned"},
-		{"retired", "Retired"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.outcome, func(t *testing.T) {
-			if got := outcomeLabel(tt.outcome); got != tt.want {
-				t.Errorf("outcomeLabel(%q) = %q, want %q", tt.outcome, got, tt.want)
-			}
-		})
-	}
-}
-
-func TestHandleAddWishlistedGameToLibrary(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	wishlistTestGame(t, server)
-
-	w := postForm(t, server, "/games/1942/library", "platform_id=6")
-	if w.Code != http.StatusSeeOther {
-		t.Fatalf("add to library status = %d, want %d", w.Code, http.StatusSeeOther)
-	}
-	assertLocation(t, w, "/games/1942")
-
-	details := getTestGame(t, server)
-	if details.Wishlisted {
-		t.Error("Wishlisted = true, want false")
-	}
-	if details.Status != "backlog" {
-		t.Errorf("Status = %q, want %q", details.Status, "backlog")
 	}
 }

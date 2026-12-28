@@ -19,24 +19,6 @@ func TestGameFacts(t *testing.T) {
 	}{
 		{"none", database.GameOverview{}, []gameFact{}},
 		{
-			"genres and platforms",
-			database.GameOverview{
-				Genres:    []dbgen.Genre{{IgdbID: 31, Name: "Adventure"}, {IgdbID: 12, Name: "Role-playing (RPG)"}},
-				Platforms: []dbgen.Platform{{Name: "PC (Microsoft Windows)"}},
-			},
-			[]gameFact{
-				{Term: "Genres", Values: []gameFactValue{
-					{Text: "Adventure", Href: "/library?genre=31&order=asc&sort=title"},
-					{Text: "Role-playing (RPG)", Href: "/library?genre=12&order=asc&sort=title"},
-				}},
-			},
-		},
-		{
-			"platforms only",
-			database.GameOverview{Platforms: []dbgen.Platform{{Name: "Nintendo Switch"}}},
-			[]gameFact{},
-		},
-		{
 			"all kinds",
 			database.GameOverview{
 				Platforms:  []dbgen.Platform{{Name: "PC (Microsoft Windows)"}},
@@ -73,7 +55,6 @@ func TestGameFacts(t *testing.T) {
 func TestReleaseGroups(t *testing.T) {
 	t.Parallel()
 	may19 := time.Date(2015, 5, 19, 0, 0, 0, 0, time.UTC)
-	oct15 := time.Date(2019, 10, 15, 0, 0, 0, 0, time.UTC)
 	jan1 := time.Date(2022, 1, 1, 0, 0, 0, 0, time.UTC)
 	day := "YYYYMMDD"
 	release := func(platform string, releasedAt *time.Time, format *string, earlyAccess bool) database.GameRelease {
@@ -86,19 +67,10 @@ func TestReleaseGroups(t *testing.T) {
 		releases []database.GameRelease
 		want     []releaseGroup
 	}{
-		{"none", nil, []releaseGroup{}},
 		{
 			"same day",
 			[]database.GameRelease{release("PC", &may19, &day, false), release("PlayStation 4", &may19, &day, false)},
 			[]releaseGroup{{"19 May 2015", "2015-05-19", false, []string{"PC", "PlayStation 4"}}},
-		},
-		{
-			"two dates",
-			[]database.GameRelease{release("PC", &may19, &day, false), release("Nintendo Switch", &oct15, &day, false)},
-			[]releaseGroup{
-				{"19 May 2015", "2015-05-19", false, []string{"PC"}},
-				{"15 October 2019", "2019-10-15", false, []string{"Nintendo Switch"}},
-			},
 		},
 		{
 			"early access apart",
@@ -126,31 +98,14 @@ func TestReleaseGroups(t *testing.T) {
 	}
 }
 
-func TestReleaseDateLabel(t *testing.T) {
+// TestReleaseDate checks the label and the datetime value of a release date for each date format.
+func TestReleaseDate(t *testing.T) {
 	t.Parallel()
-	for _, tt := range releaseDateCases() {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := releaseDateLabel(tt.releasedAt, tt.format); got != tt.wantLabel {
-				t.Errorf("releaseDateLabel() = %q, want %q", got, tt.wantLabel)
-			}
-		})
-	}
-}
-
-// releaseDateCases are the release dates that TestReleaseDateLabel and TestReleaseDateTime share. Each case has the
-// expected label and the expected datetime value.
-func releaseDateCases() []struct {
-	name         string
-	releasedAt   *time.Time
-	format       *string
-	wantLabel    string
-	wantDateTime string
-} {
 	may19 := time.Date(2015, 5, 19, 0, 0, 0, 0, time.UTC)
 	sep30 := time.Date(2027, 9, 30, 0, 0, 0, 0, time.UTC)
 	// may19Amsterdam is 18 May 2015, 22:30 UTC.
 	may19Amsterdam := time.Date(2015, 5, 19, 0, 30, 0, 0, time.FixedZone("CEST", 2*60*60))
-	return []struct {
+	tests := []struct {
 		name         string
 		releasedAt   *time.Time
 		format       *string
@@ -168,12 +123,12 @@ func releaseDateCases() []struct {
 		{"new IGDB format", &may19, new("YYYYH1"), "19 May 2015", "2015-05-19"},
 		{"not in UTC", &may19Amsterdam, new("YYYYMMDD"), "18 May 2015", "2015-05-18"},
 	}
-}
 
-func TestReleaseDateTime(t *testing.T) {
-	t.Parallel()
-	for _, tt := range releaseDateCases() {
+	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			if got := releaseDateLabel(tt.releasedAt, tt.format); got != tt.wantLabel {
+				t.Errorf("releaseDateLabel() = %q, want %q", got, tt.wantLabel)
+			}
 			if got := releaseDateTime(tt.releasedAt, tt.format); got != tt.wantDateTime {
 				t.Errorf("releaseDateTime() = %q, want %q", got, tt.wantDateTime)
 			}

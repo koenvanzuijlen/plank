@@ -1,45 +1,11 @@
 package database
 
 import (
-	"errors"
 	"testing"
 	"time"
 
 	"github.com/koenvanzuijlen/plank/internal/igdb"
 )
-
-func TestGetGameOwned(t *testing.T) {
-	t.Parallel()
-	store := newTestStore(t)
-
-	addOwnedGame(t, store, 100)
-
-	details := getGame(t, store, 100)
-	if !details.InLibrary {
-		t.Error("InLibrary = false, want true")
-	}
-	if details.Wishlisted {
-		t.Error("Wishlisted = true, want false")
-	}
-	if details.Game.Title != "Test Game" {
-		t.Errorf("Title = %v, want %v", details.Game.Title, "Test Game")
-	}
-	if details.Status != GameStatusBacklog {
-		t.Errorf("Status = %q, want %q", details.Status, GameStatusBacklog)
-	}
-	if details.Rating != 0 {
-		t.Errorf("Rating = %d, want %d", details.Rating, 0)
-	}
-	if len(details.OwnedPlatforms) != 1 {
-		t.Fatalf("len(Platforms) = %d, want 1", len(details.OwnedPlatforms))
-	}
-	if details.OwnedPlatforms[0].Name != "Xbox" {
-		t.Errorf("Platform.Name = %v, want %v", details.OwnedPlatforms[0].Name, "Xbox")
-	}
-	if len(details.Playthroughs) != 0 {
-		t.Errorf("len(Playthroughs) = %d, want 0", len(details.Playthroughs))
-	}
-}
 
 func TestGetGameWithPlaythroughs(t *testing.T) {
 	t.Parallel()
@@ -119,16 +85,6 @@ func TestGetGameWishlist(t *testing.T) {
 	}
 }
 
-func TestGetGameNotInCatalog(t *testing.T) {
-	t.Parallel()
-	store := newTestStore(t)
-
-	_, err := store.GetGame(t.Context(), 1, 999)
-	if !errors.Is(err, ErrGameNotInCatalog) {
-		t.Fatalf("GetGame() error = %v, want %v", err, ErrGameNotInCatalog)
-	}
-}
-
 func TestGetGameCatalogOnly(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -172,37 +128,66 @@ func TestGetGameCatalogOnly(t *testing.T) {
 	}
 }
 
-func TestGetGameOwnedDLCNotInLibrary(t *testing.T) {
+// TestGetGameDLC checks the base game of a DLC, the platforms on which the user owns the DLC, and whether the base game
+// is in the library.
+func TestGetGameDLC(t *testing.T) {
 	t.Parallel()
-	store := newTestStore(t)
-	setupDLCOwnership(t, store)
-	if err := store.SetDLCOwned(t.Context(), 1, 100, 6, 201, true); err != nil {
-		t.Fatalf("SetDLCOwned() failed: %v", err)
-	}
+	dlc := newDLC(201, 100, "Test DLC", time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC))
+	dlcWithoutParent := newCatalogGame(500, "Episode")
+	dlcWithoutParent.GameType = igdb.GameTypeDLCAddon
 
-	details := getGame(t, store, 201)
-	if details.InLibrary || details.Wishlisted {
-		t.Errorf("InLibrary = %v, Wishlisted = %v, want both false", details.InLibrary, details.Wishlisted)
+	tests := []struct {
+		name                string
+		setup               func(t *testing.T, store *Store)
+		dlcIGDBID           int64
+		wantParent          int64 // IGDB ID; 0 for a DLC without a base game
+		wantOwnedPlatforms  []int64
+		wantParentInLibrary bool
+	}{
+		{"owned, in the library", setupLibraryDLCs, 201, 100, []int64{6}, true},
+		{"not owned, in the library", setupLibraryDLCs, 202, 100, nil, true},
+		{"owned, not in the library", func(t *testing.T, store *Store) {
+			setupDLCOwnership(t, store)
+			if err := store.SetDLCOwned(t.Context(), 1, 100, 6, 201, true); err != nil {
+				t.Fatalf("SetDLCOwned() failed: %v", err)
+			}
+		}, 201, 100, []int64{6}, true},
+		{"base game on the wishlist", func(t *testing.T, store *Store) {
+			if err := store.AddToWishlist(t.Context(), 1, newCatalogGame(100, "Test Game"), time.Now().UTC()); err != nil {
+				t.Fatalf("AddToWishlist() failed: %v", err)
+			}
+			if err := store.SaveGame(t.Context(), dlc, time.Now().UTC()); err != nil {
+				t.Fatalf("SaveGame() failed: %v", err)
+			}
+		}, 201, 100, nil, false},
+		{"base game not in the catalog", func(t *testing.T, store *Store) {
+			if err := store.SaveGame(t.Context(), dlc, time.Now().UTC()); err != nil {
+				t.Fatalf("SaveGame() failed: %v", err)
+			}
+		}, 201, 0, nil, false},
+		{"no base game in IGDB", func(t *testing.T, store *Store) {
+			if err := store.SaveGame(t.Context(), dlcWithoutParent, time.Now().UTC()); err != nil {
+				t.Fatalf("SaveGame() failed: %v", err)
+			}
+		}, 500, 0, nil, false},
 	}
-	assertPlatformIDs(t, details.OwnedPlatforms, 6)
-}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store := newTestStore(t)
+			tt.setup(t, store)
 
-// TestGetGameDLCWithoutParent checks that GetGame returns a DLC that has no base game in IGDB.
-func TestGetGameDLCWithoutParent(t *testing.T) {
-	t.Parallel()
-	store := newTestStore(t)
-
-	dlc := newCatalogGame(500, "Episode")
-	dlc.GameType = igdb.GameTypeDLCAddon
-	if err := store.SaveGame(t.Context(), dlc, time.Now().UTC()); err != nil {
-		t.Fatalf("SaveGame() failed: %v", err)
-	}
-
-	details := getGame(t, store, 500)
-	if details.Parent != nil {
-		t.Errorf("Parent = %+v, want nil", *details.Parent)
-	}
-	if details.ParentInLibrary {
-		t.Error("ParentInLibrary = true, want false")
+			details := getGame(t, store, tt.dlcIGDBID)
+			var parent int64
+			if details.Parent != nil {
+				parent = details.Parent.IgdbID
+			}
+			if parent != tt.wantParent {
+				t.Errorf("Parent IGDB ID = %d, want %d", parent, tt.wantParent)
+			}
+			assertPlatformIDs(t, details.OwnedPlatforms, tt.wantOwnedPlatforms...)
+			if details.ParentInLibrary != tt.wantParentInLibrary {
+				t.Errorf("ParentInLibrary = %v, want %v", details.ParentInLibrary, tt.wantParentInLibrary)
+			}
+		})
 	}
 }

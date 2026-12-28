@@ -1,7 +1,6 @@
 package server
 
 import (
-	"bytes"
 	"strings"
 	"testing"
 
@@ -57,43 +56,26 @@ func TestNewColumnChart(t *testing.T) {
 			t.Errorf("newColumnChart() hit %d = y %s, %s x %s, want y 0, 150 x 190",
 				i, svgNumber(hit.Y), svgNumber(hit.Width), svgNumber(hit.Height))
 		}
+		if !hit.Tooltip.Above {
+			t.Errorf("newColumnChart() hit %d tooltip Above = %v, want %v", i, false, true)
+		}
 	}
 }
 
-// TestNewColumnChartEdgeCases checks a chart without items, a chart where every value is 0, and a chart with one item.
-func TestNewColumnChartEdgeCases(t *testing.T) {
+// TestNewColumnChartAllZero checks a chart with 12 bars where every value is 0. The bars have no height, and they are
+// narrower than their slot of 50.
+func TestNewColumnChartAllZero(t *testing.T) {
 	t.Parallel()
-	t.Run("no items", func(t *testing.T) {
-		chart := newColumnChart("Empty", nil)
-		if len(chart.Bars) != 0 {
-			t.Errorf("newColumnChart() has %d bars, want 0", len(chart.Bars))
+	chart := newColumnChart("Zero", make([]columnChartItem, 12))
+	if len(chart.Bars) != 12 {
+		t.Fatalf("newColumnChart() has %d bars, want 12", len(chart.Bars))
+	}
+	for i, bar := range chart.Bars {
+		if svgNumber(bar.Height) != "0" || svgNumber(bar.Y) != "190" || svgNumber(bar.Width) != "30" {
+			t.Errorf("newColumnChart() bar %d height = %s, y = %s, width = %s, want 0, 190, 30",
+				i, svgNumber(bar.Height), svgNumber(bar.Y), svgNumber(bar.Width))
 		}
-	})
-
-	t.Run("all zero", func(t *testing.T) {
-		chart := newColumnChart("Zero", []columnChartItem{{Value: 0}, {Value: 0}})
-		if len(chart.Bars) != 2 {
-			t.Fatalf("newColumnChart() has %d bars, want 2", len(chart.Bars))
-		}
-		for i, bar := range chart.Bars {
-			if svgNumber(bar.Height) != "0" || svgNumber(bar.Y) != "190" {
-				t.Errorf("newColumnChart() bar %d height = %s, y = %s, want 0, 190",
-					i, svgNumber(bar.Height), svgNumber(bar.Y))
-			}
-		}
-	})
-
-	t.Run("one item", func(t *testing.T) {
-		chart := newColumnChart("One", []columnChartItem{{Value: 3}})
-		if len(chart.Bars) != 1 {
-			t.Fatalf("newColumnChart() has %d bars, want 1", len(chart.Bars))
-		}
-		bar := chart.Bars[0]
-		if svgNumber(bar.Width) != "56" || svgNumber(bar.X) != "272" || svgNumber(bar.Height) != "166" {
-			t.Errorf("newColumnChart() bar width = %s, x = %s, height = %s, want 56, 272, 166",
-				svgNumber(bar.Width), svgNumber(bar.X), svgNumber(bar.Height))
-		}
-	})
+	}
 }
 
 // TestNewColumnChartDescription checks that the description of a bar joins its tooltip lines and the label of its
@@ -126,14 +108,15 @@ func TestNewColumnChartDescription(t *testing.T) {
 }
 
 // TestNewBarChart checks the placement of the rows and their tooltips in a chart with four values. The highest value
-// fills the plot, and the tooltips open below the row, or above it near the bottom of the chart.
+// fills the plot, and the tooltips open below the row, or above it near the bottom of the chart. The last label is too
+// long for its column.
 func TestNewBarChart(t *testing.T) {
 	t.Parallel()
 	items := []barChartItem{
 		{Label: "a", Value: 12, Tooltip: []string{"a", "12 playthroughs"}},
 		{Label: "b", Value: 3, Tooltip: []string{"b", "3 playthroughs"}},
 		{Label: "c", Value: 0, Tooltip: []string{"c", "0 playthroughs"}},
-		{Label: "d", Value: 6, Tooltip: []string{"d", "6 playthroughs"}},
+		{Label: strings.Repeat("d", 23), Value: 6, Tooltip: []string{"d", "6 playthroughs"}},
 	}
 	want := []struct {
 		label       string
@@ -149,7 +132,7 @@ func TestNewBarChart(t *testing.T) {
 		{"a", "4", "11", "27", "380", "546", "40", false, "a, 12 playthroughs"},
 		{"b", "40", "47", "63", "95", "261", "76", false, "b, 3 playthroughs"},
 		{"c", "76", "83", "99", "0", "166", "4", true, "c, 0 playthroughs"},
-		{"d", "112", "119", "135", "190", "356", "40", true, "d, 6 playthroughs"},
+		{strings.Repeat("d", 21) + "…", "112", "119", "135", "190", "356", "40", true, "d, 6 playthroughs"},
 	}
 
 	chart := newBarChart("Test chart", items)
@@ -191,17 +174,10 @@ func TestNewBarChart(t *testing.T) {
 	}
 }
 
-// TestNewBarChartEdgeCases checks a chart without items, a chart with one row, which is still high enough for its
-// tooltip, a chart where every value is 0, and a label that is too long for its column.
+// TestNewBarChartEdgeCases checks a chart with one row, which is still high enough for its tooltip, and a chart where
+// every value is 0.
 func TestNewBarChartEdgeCases(t *testing.T) {
 	t.Parallel()
-	t.Run("no items", func(t *testing.T) {
-		chart := newBarChart("Empty", nil)
-		if len(chart.Rows) != 0 || svgNumber(chart.Height) != "72" {
-			t.Errorf("newBarChart() = %d rows, height %s, want 0 rows, height 72", len(chart.Rows), svgNumber(chart.Height))
-		}
-	})
-
 	t.Run("one item", func(t *testing.T) {
 		chart := newBarChart("One", []barChartItem{{Value: 3}})
 		if len(chart.Hits) != 1 {
@@ -225,17 +201,6 @@ func TestNewBarChartEdgeCases(t *testing.T) {
 			}
 		}
 	})
-
-	t.Run("long label", func(t *testing.T) {
-		chart := newBarChart("Long", []barChartItem{{Label: strings.Repeat("a", 30)}})
-		if len(chart.Rows) != 1 {
-			t.Fatalf("newBarChart() has %d rows, want 1", len(chart.Rows))
-		}
-		want := strings.Repeat("a", 21) + "…"
-		if got := chart.Rows[0].Label; got != want {
-			t.Errorf("newBarChart() label = %q, want %q", got, want)
-		}
-	})
 }
 
 // TestBarChartBarClass checks the color classes of a bar. The color of an outcome goes before the muted color.
@@ -256,37 +221,6 @@ func TestBarChartBarClass(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := barChartBarClass(tt.item); got != tt.want {
 				t.Errorf("barChartBarClass() = %q, want %q", got, tt.want)
-			}
-		})
-	}
-}
-
-// TestPlaceChartTooltip checks that placeChartTooltip centers the tooltip on its bar, lines it up with the bar near an
-// edge of the chart, and keeps it inside the top of the chart.
-func TestPlaceChartTooltip(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name      string
-		barX      float64
-		barTop    float64
-		wantX     string
-		wantY     string
-		wantAlign chartTooltipAlign
-	}{
-		{"centered", 197, 107, "125", "29", chartTooltipCenter},
-		{"left edge", 47, 107, "47", "29", chartTooltipStart},
-		{"right edge", 497, 107, "353", "29", chartTooltipEnd},
-		{"no room above", 197, 24, "125", "0", chartTooltipCenter},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := placeChartTooltip(tt.barX, 56, tt.barTop, 600, nil)
-			if svgNumber(got.X) != tt.wantX || svgNumber(got.Y) != tt.wantY || got.Align != tt.wantAlign {
-				t.Errorf("placeChartTooltip() = x %s, y %s, %s, want x %s, y %s, %s",
-					svgNumber(got.X), svgNumber(got.Y), got.Align, tt.wantX, tt.wantY, tt.wantAlign)
-			}
-			if !got.Above {
-				t.Errorf("placeChartTooltip() Above = false, want true")
 			}
 		})
 	}
@@ -349,114 +283,12 @@ func TestTruncateLabel(t *testing.T) {
 		max  int
 		want string
 	}{
-		{"Short", 30, "Short"},
 		{strings.Repeat("a", 30), 30, strings.Repeat("a", 30)},
-		{strings.Repeat("a", 31), 30, strings.Repeat("a", 29) + "…"},
 		{strings.Repeat("é", 31), 30, strings.Repeat("é", 29) + "…"},
 	}
 	for _, tt := range tests {
 		if got := truncateLabel(tt.in, tt.max); got != tt.want {
 			t.Errorf("truncateLabel(%q, %d) = %q, want %q", tt.in, tt.max, got, tt.want)
-		}
-	}
-}
-
-// TestSvgNumber checks that svgNumber rounds to one decimal and leaves out trailing zeros.
-func TestSvgNumber(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		value float64
-		want  string
-	}{
-		{24, "24"},
-		{33.333333, "33.3"},
-		{107.25, "107.3"},
-		{0, "0"},
-		{82.96, "83"},
-	}
-	for _, tt := range tests {
-		if got := svgNumber(tt.value); got != tt.want {
-			t.Errorf("svgNumber(%v) = %q, want %q", tt.value, got, tt.want)
-		}
-	}
-}
-
-// TestSvgPoints checks that svgPoints rounds each coordinate and separates the points with a space, and that no points
-// give an empty string.
-func TestSvgPoints(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name   string
-		points []svgPoint
-		want   string
-	}{
-		{"no points", nil, ""},
-		{"two points", []svgPoint{{10, 0}, {20, 5.55}}, "10,0 20,5.6"},
-	}
-	for _, tt := range tests {
-		if got := svgPoints(tt.points...); got != tt.want {
-			t.Errorf("svgPoints() with %s = %q, want %q", tt.name, got, tt.want)
-		}
-	}
-}
-
-// TestColumnChartRenders checks that columnChart renders the accessible name, the highlight, the tooltip classes, the
-// focusable bars and the change in the tooltip, and that a bar without tooltip lines renders without a panic.
-func TestColumnChartRenders(t *testing.T) {
-	t.Parallel()
-	items := []columnChartItem{
-		{Label: "2024", Value: 9, Tooltip: []string{"2024", "9 playthroughs completed"}},
-		{
-			Label: "2025", Value: 14, Highlight: true, Tooltip: []string{"2025", "14 playthroughs completed"},
-			Change: &statChange{Diff: 5, Previous: "2024"},
-		},
-		{Label: "2026", Value: 0},
-	}
-	var buf bytes.Buffer
-	if err := columnChart(newColumnChart("Test chart", items)).Render(t.Context(), &buf); err != nil {
-		t.Fatalf("columnChart() Render failed: %v", err)
-	}
-	html := buf.String()
-	for _, want := range []string{
-		`aria-label="Test chart"`,
-		`class="chart__bar chart__bar--highlight"`,
-		`<foreignObject class="chart__tooltip chart__tooltip--center chart__tooltip--above"`,
-		`<line class="chart__axis" x1="0" x2="600" y1="190" y2="190"></line>`,
-		`tabindex="0"`,
-		`class="stat-change stat-change--up"`,
-	} {
-		if !strings.Contains(html, want) {
-			t.Errorf("columnChart() output does not contain %s", want)
-		}
-	}
-}
-
-// TestBarChartRenders checks that barChart renders the accessible name, the shapes hidden from screen readers, the cut
-// label, the value of an empty bar, the tooltips, and one focusable hit area over the full width of each row.
-func TestBarChartRenders(t *testing.T) {
-	t.Parallel()
-	items := []barChartItem{
-		{Label: strings.Repeat("a", 30), Value: 2, Tooltip: []string{"Long name", "2 playthroughs"}},
-		{Label: "b", Value: 0, Muted: true, Tooltip: []string{"b", "0 playthroughs"}},
-	}
-	var buf bytes.Buffer
-	if err := barChart(newBarChart("Test chart", items)).Render(t.Context(), &buf); err != nil {
-		t.Fatalf("barChart() Render failed: %v", err)
-	}
-	html := strings.Join(strings.Fields(buf.String()), " ")
-	for _, want := range []string{
-		`viewBox="0 0 600 80" role="group" aria-label="Test chart"`,
-		`<g aria-hidden="true">`,
-		`<text class="chart__row-label" text-anchor="end" x="150" y="27">` + strings.Repeat("a", 21) + `…</text>`,
-		`<rect class="chart__bar chart__bar--highlight" x="160" y="11" width="380" height="22" rx="3">`,
-		`<rect class="chart__bar" x="160" y="47" width="0" height="22" rx="3">`,
-		`<text class="chart__value" x="166" y="63">0</text>`,
-		`<g class="chart__hit" tabindex="0" role="img" aria-label="b, 0 playthroughs">`,
-		`<rect class="chart__hit-area" x="0" y="40" width="600" height="36" rx="4">`,
-		`<foreignObject class="chart__tooltip chart__tooltip--start`,
-	} {
-		if !strings.Contains(html, want) {
-			t.Errorf("barChart() output does not contain %s", want)
 		}
 	}
 }

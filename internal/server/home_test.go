@@ -8,27 +8,6 @@ import (
 	"testing"
 )
 
-func TestHandleHomeRendersLibraryAndWishlist(t *testing.T) {
-	t.Parallel()
-	searchResponse := loadIGDBGames(t, "games_search.json")
-	server := newTestServer(t)
-	server.igdbClient = &fakeIGDB{game: searchResponse[0]}
-	w := postForm(t, server, "/games/194662/wishlist", "")
-	if w.Code != http.StatusSeeOther {
-		t.Fatalf("wishlist status = %d, want %d", w.Code, http.StatusSeeOther)
-	}
-
-	server.igdbClient = &fakeIGDB{game: searchResponse[1]}
-	w = postForm(t, server, "/games/1942/library", "platform_id=6")
-	if w.Code != http.StatusSeeOther {
-		t.Fatalf("add to library status = %d, want %d", w.Code, http.StatusSeeOther)
-	}
-
-	w = getPage(t, server, "/")
-	assertBodyContains(t, w, `href="/games/194662"`)
-	assertBodyContains(t, w, `href="/games/1942"`)
-}
-
 func TestHandleHomeShowsPlayingGames(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
@@ -114,28 +93,6 @@ func TestHandleHomeSampleSize(t *testing.T) {
 	}
 }
 
-func TestHandleHomeLinks(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	w := getPage(t, server, "/")
-
-	assertBodyNotContains(t, w, `href="/library?status=playing&sort=started"`)
-	assertBodyContains(t, w, `href="/library?status=backlog"`)
-	assertBodyContains(t, w, `wishlist games</span>`)
-}
-
-func TestHandleHomeRendersUnownedDLC(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	fake := addTestGameWithDLCs(t, server)
-	if w := postAddTestDLC(t, server, fake); w.Code != http.StatusSeeOther {
-		t.Fatalf("add dlc to library status = %d, want %d", w.Code, http.StatusSeeOther)
-	}
-
-	w := getPage(t, server, "/")
-	assertBodyContains(t, w, `href="/games/12503"`)
-}
-
 func TestRandomSample(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -148,7 +105,6 @@ func TestRandomSample(t *testing.T) {
 		{name: "n equal to input returns all", entries: []int{1, 2, 3}, n: 3, wantLen: 3},
 		{name: "n smaller than input returns n", entries: []int{1, 2, 3, 4, 5}, n: 2, wantLen: 2},
 		{name: "empty input", entries: []int{}, n: 10, wantLen: 0},
-		{name: "nil input", entries: nil, n: 10, wantLen: 0},
 	}
 
 	for _, tt := range tests {

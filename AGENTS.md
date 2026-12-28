@@ -88,7 +88,10 @@ one only when its name does not say what the test checks.
 ## Tests
 
 - Use real SQLite databases in `t.TempDir()` and `httptest.NewServer`. Do not use mocks for the database.
-- Test what can fail silently. Skip plumbing and markup that changes often.
+- Test what can fail silently. Do not test the standard library, a returned error without a rule, a label, or markup.
+- Test each rule once, at the level that owns it: data rules in the store, calculations in a unit test, and form fields, status, redirect and user in the handler.
+- Give each table row its own branch or limit.
+- Start a test that changes or clears a value with a different value, so the test fails when nothing happens.
 - Use one table per question. Write expected values as literals.
 - Name failure messages `X() = %v, want %v`. Use `Fatal` for setup and `Errorf` for assertions.
 - Write `X() failed: %v` for an error during the setup, and `X() error = %v, want %v` for an error that the test checks.

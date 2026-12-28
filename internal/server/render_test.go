@@ -22,7 +22,6 @@ func TestRenderFailure(t *testing.T) {
 		wantMessage string
 		wantLog     []string // the parts of the log line, or empty when nothing is logged
 	}{
-		{"known error", database.ErrUserGameNotFound, http.StatusNotFound, "Game not in library", nil},
 		{
 			"wrapped known error", fmt.Errorf("get library user game: %w", database.ErrUserGameNotFound),
 			http.StatusNotFound, "Game not in library", nil,

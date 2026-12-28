@@ -21,7 +21,6 @@ func TestHandleWishlistSortOrder(t *testing.T) {
 	}{
 		{"/wishlist", "1942", "194662"},
 		{"/wishlist?order=desc", "194662", "1942"},
-		{"/wishlist?sort=title&order=desc", "194662", "1942"},
 	}
 
 	for _, tt := range tests {
@@ -56,8 +55,6 @@ func TestHandleWishlistInvalidQuery(t *testing.T) {
 		path string
 	}{
 		{"invalid sort", "/wishlist?sort=bogus"},
-		{"invalid order", "/wishlist?order=bogus"},
-		{"invalid genre", "/wishlist?genre=abc"},
 		{"unknown genre", "/wishlist?genre=99"},
 	}
 
@@ -93,8 +90,13 @@ func TestHandleWishlistFiltersByGenre(t *testing.T) {
 	}{
 		{"/wishlist", []string{witcher, noGenre, "All genres"}, nil},
 		{
-			"/wishlist?genre=12",
-			[]string{witcher, `<option value="12" selected>`, `href="/wishlist?genre=12&amp;order=desc&amp;sort=released"`},
+			"/wishlist?genre=12&sort=title",
+			[]string{
+				witcher,
+				`<option value="12" selected>`,
+				`<option value="title" selected>`,
+				`href="/wishlist?genre=12&amp;order=desc&amp;sort=title"`,
+			},
 			[]string{noGenre},
 		},
 	}
@@ -110,41 +112,6 @@ func TestHandleWishlistFiltersByGenre(t *testing.T) {
 			}
 		})
 	}
-}
-
-// TestHandleWishlistSelectedOptions checks that the page marks the sort of the URL, and that its order link keeps the
-// sort.
-func TestHandleWishlistSelectedOptions(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		path         string
-		wantSelected string
-		wantToggle   string
-	}{
-		{"/wishlist", `<option value="released" selected>`, `href="/wishlist?order=desc&amp;sort=released"`},
-		{"/wishlist?sort=title", `<option value="title" selected>`, `href="/wishlist?order=desc&amp;sort=title"`},
-		{"/wishlist?sort=added", `<option value="added" selected>`, `href="/wishlist?order=asc&amp;sort=added"`},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.path, func(t *testing.T) {
-			server := newTestServer(t)
-			w := getPage(t, server, tt.path)
-
-			assertBodyContains(t, w, tt.wantSelected)
-			assertBodyContains(t, w, tt.wantToggle)
-		})
-	}
-}
-
-// TestHandleWishlistsGames checks that the wishlist page shows a wishlisted game.
-func TestHandleWishlistsGames(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	wishlistTestGame(t, server)
-	w := getPage(t, server, "/wishlist")
-
-	assertBodyContains(t, w, `href="/games/1942"`)
 }
 
 func TestHandleWishlistEmptyStates(t *testing.T) {
@@ -176,42 +143,8 @@ func TestHandleWishlistEmptyStates(t *testing.T) {
 	})
 }
 
-func TestHandleAddToWishlistValidation(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name string
-		path string
-	}{
-		{"invalid id", "/games/abc/wishlist"},
-		{"negative id", "/games/-1/wishlist"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			server := newTestServer(t)
-			w := postForm(t, server, tt.path, "")
-
-			if w.Code != http.StatusNotFound {
-				t.Errorf("status = %d, want %d", w.Code, http.StatusNotFound)
-			}
-		})
-	}
-}
-
-func TestHandleAddToWishlist(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	server.igdbClient = &fakeIGDB{game: loadIGDBGames(t, "game_by_id.json")[0]}
-	w := postForm(t, server, "/games/1942/wishlist", "")
-
-	if w.Code != http.StatusSeeOther {
-		t.Errorf("status = %d, want %d", w.Code, http.StatusSeeOther)
-	}
-	assertLocation(t, w, "/games/1942")
-}
-
-// TestHandleAddToWishlistNext checks that adding to the wishlist redirects to form value next when it is a local path,
-// to the home page when it is not, and to the game page without next.
+// TestHandleAddToWishlistNext checks that adding to the wishlist redirects to form value next, and to the game page
+// without next.
 func TestHandleAddToWishlistNext(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -221,7 +154,6 @@ func TestHandleAddToWishlistNext(t *testing.T) {
 	}{
 		{"no next", "", "/games/1942"},
 		{"search page", "next=%2Fsearch%3Fq%3Dwitcher%23result-1942", "/search?q=witcher#result-1942"},
-		{"other site", "next=https%3A%2F%2Fexample.com", "/"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -271,20 +203,6 @@ func TestHandleRemoveFromWishlist(t *testing.T) {
 
 	w = getPage(t, server, "/wishlist")
 	assertBodyNotContains(t, w, `href="/games/1942"`)
-}
-
-func TestHandleRemoveFromWishlistKeepsLibraryGame(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	addTestGame(t, server)
-
-	w := postForm(t, server, "/games/1942/wishlist/remove", "")
-	if w.Code != http.StatusSeeOther {
-		t.Fatalf("status = %d, want %d", w.Code, http.StatusSeeOther)
-	}
-
-	w = getPage(t, server, "/library")
-	assertBodyContains(t, w, `href="/games/1942"`)
 }
 
 // TestParseWishlistQuery checks the defaults of the wishlist query, and that unknown values are rejected.

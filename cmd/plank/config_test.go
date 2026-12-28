@@ -110,11 +110,6 @@ func TestLoadConfigErrors(t *testing.T) {
 			wantPrefixes: []string{"PORT is empty: give it a value or remove it"},
 		},
 		{
-			name:         "empty database path",
-			set:          map[string]string{"DATABASE_PATH": ""},
-			wantPrefixes: []string{"DATABASE_PATH is empty: give it a value or remove it"},
-		},
-		{
 			name:         "wrong boolean",
 			set:          map[string]string{"SECURE_COOKIES": "maybe"},
 			wantPrefixes: []string{"SECURE_COOKIES must be true or false: "},

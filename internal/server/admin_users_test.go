@@ -24,7 +24,7 @@ func TestHandleCreateUser(t *testing.T) {
 	}{
 		{
 			name:       "user",
-			body:       "username=Anna&password=correct+horse+battery&role=user",
+			body:       "username=+Anna+&password=correct+horse+battery&role=user",
 			wantStatus: http.StatusSeeOther, wantLocation: "/admin/users",
 			wantUsername: "anna", wantRole: database.UserRoleUser,
 		},
@@ -103,8 +103,9 @@ func TestResetPasswordEndsSessions(t *testing.T) {
 	assertLocation(t, w, "/sign-in?next=%2Flibrary")
 }
 
-// TestAdminUserActions checks which admin actions on a user succeed, the protection of the own account and the
-// answers for unknown users. The admin has ID 1. "{anna}" in a path is the ID of the user anna.
+// TestAdminUserActions checks the answers of the admin actions for invalid values, for the own account and for unknown
+// users. TestAdminUserActionsState checks the actions that succeed. The admin has ID 1. "{anna}" in a path is the ID of
+// the user anna.
 func TestAdminUserActions(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -114,17 +115,12 @@ func TestAdminUserActions(t *testing.T) {
 		wantStatus   int
 		wantLocation string
 	}{
-		{"rename", "/admin/users/{anna}/username", "username=Anna2", http.StatusSeeOther, "/admin/users"},
 		{"rename taken", "/admin/users/{anna}/username", "username=admin", http.StatusBadRequest, ""},
 		{"rename invalid", "/admin/users/{anna}/username", "username=a%21", http.StatusBadRequest, ""},
 		{"rename self", "/admin/users/1/username", "username=boss", http.StatusSeeOther, "/admin/users"},
-		{"make admin", "/admin/users/{anna}/role", "role=admin", http.StatusSeeOther, "/admin/users"},
 		{"invalid role", "/admin/users/{anna}/role", "role=owner", http.StatusBadRequest, ""},
-		{"own role", "/admin/users/1/role", "role=user", http.StatusBadRequest, ""},
-		{"reset password", "/admin/users/{anna}/password", "password=new+password+123", http.StatusSeeOther, "/admin/users"},
 		{"short password", "/admin/users/{anna}/password", "password=short", http.StatusBadRequest, ""},
 		{"own password", "/admin/users/1/password", "password=new+password+123", http.StatusBadRequest, ""},
-		{"delete", "/admin/users/{anna}/delete", "", http.StatusSeeOther, "/admin/users"},
 		{"own account", "/admin/users/1/delete", "", http.StatusBadRequest, ""},
 		{"unknown rename", "/admin/users/99/username", "username=nobody", http.StatusNotFound, ""},
 		{"unknown role", "/admin/users/99/role", "role=user", http.StatusNotFound, ""},
@@ -147,16 +143,26 @@ func TestAdminUserActions(t *testing.T) {
 	}
 }
 
-// TestAdminUserActionsState checks the stored state after an admin action, because a handler can redirect without a
-// change.
+// TestAdminUserActionsState checks the answer and the stored state after an admin action, because a handler can
+// redirect without a change.
 func TestAdminUserActionsState(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 
+	// post sends an admin action and checks its status and its redirect.
+	post := func(t *testing.T, server *Server, userID int64, action, body string, wantStatus int, wantLocation string) {
+		t.Helper()
+		w := postForm(t, server, "/admin/users/"+strconv.FormatInt(userID, 10)+"/"+action, body)
+		if w.Code != wantStatus {
+			t.Errorf("status = %d, want %d", w.Code, wantStatus)
+		}
+		assertLocation(t, w, wantLocation)
+	}
+
 	t.Run("make admin", func(t *testing.T) {
 		server := newTestServer(t)
 		anna, _ := addSignedInUser(t, server, "anna")
-		postForm(t, server, "/admin/users/"+strconv.FormatInt(anna.ID, 10)+"/role", "role=admin")
+		post(t, server, anna.ID, "role", "role=admin", http.StatusSeeOther, "/admin/users")
 
 		user, _, err := server.store.GetUserByUsername(ctx, "anna")
 		if err != nil {
@@ -169,7 +175,7 @@ func TestAdminUserActionsState(t *testing.T) {
 
 	t.Run("own role", func(t *testing.T) {
 		server := newTestServer(t)
-		postForm(t, server, "/admin/users/1/role", "role=user")
+		post(t, server, testUserID, "role", "role=user", http.StatusBadRequest, "")
 
 		user, _, err := server.store.GetUserByUsername(ctx, "admin")
 		if err != nil {
@@ -183,7 +189,7 @@ func TestAdminUserActionsState(t *testing.T) {
 	t.Run("rename", func(t *testing.T) {
 		server := newTestServer(t)
 		anna, _ := addSignedInUser(t, server, "anna")
-		postForm(t, server, "/admin/users/"+strconv.FormatInt(anna.ID, 10)+"/username", "username=Anna2")
+		post(t, server, anna.ID, "username", "username=Anna2", http.StatusSeeOther, "/admin/users")
 
 		user, _, err := server.store.GetUserByUsername(ctx, "anna2")
 		if err != nil {
@@ -197,7 +203,7 @@ func TestAdminUserActionsState(t *testing.T) {
 	t.Run("reset password", func(t *testing.T) {
 		server := newTestServer(t)
 		anna, _ := addSignedInUser(t, server, "anna")
-		postForm(t, server, "/admin/users/"+strconv.FormatInt(anna.ID, 10)+"/password", "password=new+password+123")
+		post(t, server, anna.ID, "password", "password=new+password+123", http.StatusSeeOther, "/admin/users")
 
 		hash, err := server.store.GetPasswordHash(ctx, anna.ID)
 		if err != nil {
@@ -215,7 +221,7 @@ func TestAdminUserActionsState(t *testing.T) {
 	t.Run("delete", func(t *testing.T) {
 		server := newTestServer(t)
 		anna, _ := addSignedInUser(t, server, "anna")
-		postForm(t, server, "/admin/users/"+strconv.FormatInt(anna.ID, 10)+"/delete", "")
+		post(t, server, anna.ID, "delete", "", http.StatusSeeOther, "/admin/users")
 
 		_, _, err := server.store.GetUserByUsername(ctx, "anna")
 		if !errors.Is(err, database.ErrUserNotFound) {

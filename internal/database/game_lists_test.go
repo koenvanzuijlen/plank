@@ -430,24 +430,6 @@ func TestListGameListsForGame(t *testing.T) {
 	}
 }
 
-// TestListGameListsForGameWithoutLists checks that a user without lists gets no lists, also when another user has a
-// list that holds the game.
-func TestListGameListsForGameWithoutLists(t *testing.T) {
-	t.Parallel()
-	store := newTwoUserStore(t)
-	list := createGameList(t, store, 1, "A")
-	addToGameList(t, store, 1, list.ID, newCatalogGame(100, "Halo"), gameListT1)
-	gameID := getGame(t, store, 100).Game.ID
-
-	withGame, withoutGame, err := store.ListGameListsForGame(t.Context(), 2, gameID)
-	if err != nil {
-		t.Fatalf("ListGameListsForGame() failed: %v", err)
-	}
-	if len(withGame) != 0 || len(withoutGame) != 0 {
-		t.Errorf("ListGameListsForGame() = %v, %v, want no lists", withGame, withoutGame)
-	}
-}
-
 // TestAddToGameList checks that an add stores the game in the list, and that a repeated add keeps the first date.
 func TestAddToGameList(t *testing.T) {
 	t.Parallel()
@@ -510,8 +492,8 @@ func TestAddToGameListErrors(t *testing.T) {
 	}
 }
 
-// TestRemoveFromGameList checks that a remove takes one or several games out of the list, that a repeated remove, an
-// unknown game and no games count as success, and that another user cannot remove a game.
+// TestRemoveFromGameList checks that a remove takes one or several games out of the list, that a repeated remove and no
+// games count as success, and that another user cannot remove a game.
 func TestRemoveFromGameList(t *testing.T) {
 	t.Parallel()
 	store := newTwoUserStore(t)
@@ -531,7 +513,6 @@ func TestRemoveFromGameList(t *testing.T) {
 		{name: "remove one", userID: 1, igdbIDs: []int64{100}, want: []int64{200, 300}},
 		{name: "again", userID: 1, igdbIDs: []int64{100}, want: []int64{200, 300}},
 		{name: "remove two", userID: 1, igdbIDs: []int64{200, 300}, want: []int64{}},
-		{name: "unknown game", userID: 1, igdbIDs: []int64{999}, want: []int64{}},
 		{name: "no games", userID: 1, igdbIDs: []int64{}, want: []int64{}},
 	}
 	for _, step := range steps {
