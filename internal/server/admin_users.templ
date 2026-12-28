@@ -21,7 +21,7 @@ templ adminUsersView(page adminUsersPage) {
 		if page.Error != "" {
 			@formError(page.Error)
 		}
-		<ul class="admin-users">
+		<ul class="admin-list">
 			for _, user := range page.Users {
 				@adminUser(user, user.ID == page.SelfID)
 			}
