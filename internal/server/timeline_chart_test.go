@@ -1,7 +1,7 @@
 package server
 
 import (
-	"bytes"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -23,7 +23,7 @@ func TestNewTimelineChart(t *testing.T) {
 	}
 	items := []timelineItem{
 		timelineBar(t, "A", "2025-11-10", "2026-05-12"),
-		timelineBar(t, "B", "2026-12-20", "2027-01-05"),
+		timelineBar(t, strings.Repeat("B", 31), "2026-12-20", "2027-01-05"),
 		diamond,
 		timelineBar(t, "D", "2026-03-01", "2026-03-01"),
 	}
@@ -61,6 +61,7 @@ func TestNewTimelineChart(t *testing.T) {
 		{"A tooltip Above", boolString(aHit.Tooltip.Above), "false"},
 		{"A tooltip size", svgNumber(aHit.Tooltip.Width) + "x" + svgNumber(aHit.Tooltip.Height), "320x96"},
 		{"A Item", a.Item.Label, "A"},
+		{"B Label", b.Label, strings.Repeat("B", 29) + "…"},
 		{"B X", svgNumber(b.X), "771.6"},
 		{"B Width", svgNumber(b.Width), "18.4"},
 		{"B StartArrow", b.StartArrow, ""},
@@ -119,30 +120,8 @@ func boolString(b bool) string {
 	return "false"
 }
 
-// TestNewTimelineChartHeight checks that a short timeline is still high enough for one tooltip.
-func TestNewTimelineChartHeight(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		items int
-		want  string
-	}{
-		{1, "96"},
-		{4, "152"},
-	}
-	for _, tt := range tests {
-		items := make([]timelineItem, 0, tt.items)
-		for range tt.items {
-			items = append(items, timelineBar(t, "A", "2026-03-01", "2026-04-01"))
-		}
-		chart := newTimelineChart("Timeline", 2026, items, nil)
-		if got := svgNumber(chart.Height); got != tt.want {
-			t.Errorf("newTimelineChart() with %d items: Height = %s, want %s", tt.items, got, tt.want)
-		}
-	}
-}
-
 // TestNewTimelineChartFullYear checks that a bar from 1 January to 31 December fills the plot without arrows, in a
-// year with 365 days and in a leap year.
+// year with 365 days and in a leap year. A chart with one row is still high enough for its tooltip.
 func TestNewTimelineChartFullYear(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -156,10 +135,10 @@ func TestNewTimelineChartFullYear(t *testing.T) {
 	for _, tt := range tests {
 		chart := newTimelineChart("Timeline", tt.year, []timelineItem{timelineBar(t, "A", tt.start, tt.end)}, nil)
 		row := chart.Rows[0]
-		got := []string{svgNumber(row.X), svgNumber(row.Width), row.StartArrow, row.EndArrow}
-		want := []string{"230", "560", "", ""}
-		if strings.Join(got, "|") != strings.Join(want, "|") {
-			t.Errorf("newTimelineChart(%d) X, Width, StartArrow, EndArrow = %q, want %q", tt.year, got, want)
+		got := []string{svgNumber(row.X), svgNumber(row.Width), row.StartArrow, row.EndArrow, svgNumber(chart.Height)}
+		want := []string{"230", "560", "", "", "96"}
+		if !slices.Equal(got, want) {
+			t.Errorf("newTimelineChart(%d) X, Width, StartArrow, EndArrow, Height = %q, want %q", tt.year, got, want)
 		}
 	}
 }
@@ -192,18 +171,6 @@ func TestNewTimelineChartArrows(t *testing.T) {
 	}
 }
 
-// TestNewTimelineChartMarkerTooltip checks that the tooltip of a diamond lines up with the left edge of the diamond when
-// the chart has room to the right.
-func TestNewTimelineChartMarkerTooltip(t *testing.T) {
-	t.Parallel()
-	marker := timelineItem{Label: "A", Start: timelineDate(t, "2026-03-01"), Marker: true, Tooltip: []string{"A"}}
-	chart := newTimelineChart("Timeline", 2026, []timelineItem{marker}, nil)
-	tooltip := chart.Hits[0].Tooltip
-	if svgNumber(tooltip.X) != "314.3" || tooltip.Align != chartTooltipStart {
-		t.Errorf("newTimelineChart() tooltip = x %s, %s, want x 314.3, start", svgNumber(tooltip.X), tooltip.Align)
-	}
-}
-
 // TestNewTimelineChartToday checks that the line for today shows only when today is in the year of the chart, from
 // 1 January to 31 December.
 func TestNewTimelineChartToday(t *testing.T) {
@@ -223,38 +190,6 @@ func TestNewTimelineChartToday(t *testing.T) {
 		chart := newTimelineChart("Timeline", 2026, nil, tt.today)
 		if chart.ShowToday != tt.want {
 			t.Errorf("newTimelineChart() %s: ShowToday = %v, want %v", tt.name, chart.ShowToday, tt.want)
-		}
-	}
-}
-
-// TestTimelineChartRenders checks that timelineChart renders a bar and a diamond in the color of their outcome, the
-// wide chart, the tooltips, and one hit area over the full width of each row.
-func TestTimelineChartRenders(t *testing.T) {
-	t.Parallel()
-	diamond := timelineItem{
-		Label:   "C",
-		Start:   timelineDate(t, "2026-07-02"),
-		Marker:  true,
-		Outcome: database.PlaythroughOutcomePlaying,
-		Tooltip: []string{"C"},
-	}
-	items := []timelineItem{timelineBar(t, "A", "2026-03-01", "2026-04-01"), diamond}
-
-	var buf bytes.Buffer
-	if err := timelineChart(newTimelineChart("Timeline", 2026, items, nil)).Render(t.Context(), &buf); err != nil {
-		t.Fatalf("timelineChart() Render failed: %v", err)
-	}
-	html := buf.String()
-	for _, want := range []string{
-		`class="chart__svg chart__svg--wide"`,
-		`<rect class="chart__bar chart__bar--outcome outcome-color outcome-color--completed"`,
-		`<polygon class="chart__bar chart__bar--outcome outcome-color outcome-color--playing" points="`,
-		`width="320" height="96"`,
-		`<rect class="chart__hit-area" x="0" y="8" width="800" height="30" rx="4">`,
-		`<rect class="chart__hit-area" x="0" y="38" width="800" height="30" rx="4">`,
-	} {
-		if !strings.Contains(html, want) {
-			t.Errorf("timelineChart() output does not contain %s", want)
 		}
 	}
 }

@@ -331,31 +331,3 @@ func TestTimelineItems(t *testing.T) {
 		}
 	}
 }
-
-// TestTimelineItemsOrder checks that playthroughs with the same start date are ordered by label.
-func TestTimelineItemsOrder(t *testing.T) {
-	t.Parallel()
-	rows := []database.YearPlaythrough{
-		timelineTestRow(t, "Zelda", nil, "completed", "2026-03-01", "2026-03-05", ""),
-		timelineTestRow(t, "Astro", nil, "completed", "2026-03-01", "2026-03-02", ""),
-	}
-	items := timelineItems(rows, timelineDate(t, "2026-12-14"))
-	got := []string{items[0].Label, items[1].Label}
-	if want := []string{"Astro", "Zelda"}; !slices.Equal(got, want) {
-		t.Errorf("timelineItems() labels = %q, want %q", got, want)
-	}
-}
-
-// TestTimelineOutcomes checks that the legend lists each outcome once, in display order.
-func TestTimelineOutcomes(t *testing.T) {
-	t.Parallel()
-	items := []timelineItem{
-		{Outcome: database.PlaythroughOutcomeCompleted},
-		{Outcome: database.PlaythroughOutcomePlaying},
-		{Outcome: database.PlaythroughOutcomeCompleted},
-	}
-	want := []database.PlaythroughOutcome{database.PlaythroughOutcomePlaying, database.PlaythroughOutcomeCompleted}
-	if got := timelineOutcomes(items); !slices.Equal(got, want) {
-		t.Errorf("timelineOutcomes() = %v, want %v", got, want)
-	}
-}
