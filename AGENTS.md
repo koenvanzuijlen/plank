@@ -64,6 +64,9 @@ Check each change for these signs. A red flag is a reason to look again. It is n
 - Run a write with more than one query through `Store.inTx`. Use only its `q` inside, never `s.queries`.
 - Handlers validate cheap local input first. They answer 400 for an invalid form or query value, 404 for an unknown ID or an invalid path, and 500 for failures of the application. A successful POST redirects with 303. Every error branch returns. Write the error message in the handler and never use `err.Error()` as the response.
 - Answer invalid input with `renderError`. Answer an error of the store or the IGDB client with `renderFailure`, and add a new known error to `errorAnswers`. Do not use `http.Error`.
+- Read a form field with `r.PostFormValue`, not with `r.FormValue`. A value in the URL then has no effect.
+- Do not trust form values. A form sends only IDs and the choices of the user. The handler gets the game data itself.
+- Take today's date in a handler from `server.userNow(r)`, not from `time.Now()`. The date is then correct in the time zone of the user, and a test can set the clock.
 - Use the IGDB ID at the boundary (URLs and forms). Use the internal ID after the game is looked up.
 - The exported methods of `Store` take and return types of `internal/database` or table models of `dbgen` (`Game`, `Platform`). Query rows and query parameters of `dbgen` stay inside `internal/database`.
 - Write plain forms first. Add JavaScript only where plain forms are not enough.
@@ -94,6 +97,9 @@ one only when its name does not say what the test checks.
 - Handler tests check the status and the `Location` header.
 - Start each top-level test in `internal/server` and `internal/database` with `t.Parallel()`. Do not change
   package-level variables in these tests.
+- Do not call `t.Parallel()` in a subtest, because subtests can share a store.
+- Test timers and loops with `testing/synctest`, so a test does not wait for real time.
+- The fixtures in `internal/igdb/testdata` are real responses of IGDB. After a change to a request, replace its fixtures with new responses.
 - Write the tests in the order of the functions that they test. Put a test helper directly after the first test that
   uses it.
 
