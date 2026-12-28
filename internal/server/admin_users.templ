@@ -48,7 +48,7 @@ templ adminUser(user database.User, self bool) {
 					(you)
 				}
 			</span>
-			<span class="admin-user__role">{ userRoleLabel(user.Role) }</span>
+			<span class="text-muted text-small">{ userRoleLabel(user.Role) }</span>
 		</div>
 		<div class="action-row">
 			<details class="action-row__panel" name={ group }>

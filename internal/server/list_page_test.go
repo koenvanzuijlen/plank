@@ -337,7 +337,7 @@ func TestSelectBar(t *testing.T) {
 				toolsEnd + `<fieldset class="badge-group">`,
 				`<select class="input" name="list_id">`,
 				`<div class="select-form__actions"><button class="button" type="submit">Apply</button>` +
-					`<a class="select-form__cancel"`,
+					`<a class="text-muted"`,
 			},
 		},
 		{
@@ -345,7 +345,7 @@ func TestSelectBar(t *testing.T) {
 			want: []string{
 				toolsEnd + `<div class="select-form__actions"><details class="confirm confirm--inline">`,
 				`<button class="button button--danger" type="submit">Really remove</button></details>` +
-					`<a class="select-form__cancel"`,
+					`<a class="text-muted"`,
 			},
 		},
 	}

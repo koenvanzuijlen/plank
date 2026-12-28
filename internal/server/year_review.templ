@@ -16,9 +16,9 @@ templ yearReviewView(page yearReviewPage) {
 				for _, number := range page.Numbers {
 					<li class="card stat">
 						<span class="stat__value">{ number.Value }</span>
-						<span class="stat__label text-muted">{ number.Label }</span>
+						<span class="text-muted text-small">{ number.Label }</span>
 						if number.Change != nil {
-							<span class="stat__label text-muted">
+							<span class="text-muted text-small">
 								@statChangeText(*number.Change)
 							</span>
 						}
@@ -109,17 +109,17 @@ templ yearReviewFinishTimes(times finishTimes) {
 		<ul class="stat-list stat-list--compact">
 			<li class="card stat">
 				<span class="stat__value">{ times.AverageDays }</span>
-				<span class="stat__label text-muted">Average</span>
+				<span class="text-muted text-small">Average</span>
 			</li>
 			<li class="card stat">
 				<span class="stat__value">{ times.Longest.Days }</span>
-				<span class="stat__label text-muted">
+				<span class="text-muted text-small">
 					Longest: <a href={ gameURL(times.Longest.IgdbID) }>{ times.Longest.Label }</a>
 				</span>
 			</li>
 			<li class="card stat">
 				<span class="stat__value">{ times.Shortest.Days }</span>
-				<span class="stat__label text-muted">
+				<span class="text-muted text-small">
 					Shortest: <a href={ gameURL(times.Shortest.IgdbID) }>{ times.Shortest.Label }</a>
 				</span>
 			</li>

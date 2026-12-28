@@ -534,7 +534,7 @@ func TestHandleGameCopyDLCs(t *testing.T) {
 
 	w := getTestGamePage(t, server)
 	// Hearts of Stone (12503) is available on PC (6), the platform of the test copy.
-	assertBodyContains(t, w, `</span> Hearts of Stone <span class="game-copy__year">2015</span></button>`)
+	assertBodyContains(t, w, `</span> Hearts of Stone <span class="text-muted text-small">2015</span></button>`)
 	assertBodyNotContains(t, w, "DLC owned")
 }
 

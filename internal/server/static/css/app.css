@@ -1238,10 +1238,6 @@
     line-height: 1.1;
   }
 
-  .stat__label {
-    font-size: var(--font-size-small);
-  }
-
   /* A stat change is an icon and a bold number in the color of the change. The icon takes the text color. The items
      align on their baseline, so the number gives the box its baseline and sits on the line of the text around it. An
      icon has no text baseline, so it is centered instead. */
@@ -1290,10 +1286,6 @@
     display: grid;
     grid-column: 1 / -1;
     grid-template-columns: subgrid;
-  }
-
-  .fact-list--small {
-    font-size: var(--font-size-small);
   }
 
   /* On a narrow screen, a stacked list has one column, so each term is above its value. Use it for a list with long
@@ -1554,12 +1546,6 @@
     text-decoration: underline;
   }
 
-  /* The line below the title: the release year of a game or the game count of a list. */
-  .game-card__meta {
-    color: var(--color-text-muted);
-    font-size: var(--font-size-small);
-  }
-
   /* The status and the rating show over the cover on hover and keyboard focus. */
   .game-card__status,
   .game-card__rating {
@@ -1733,10 +1719,6 @@
     margin-inline-start: auto;
   }
 
-  .select-form__cancel {
-    color: var(--color-text-muted);
-  }
-
   /* The heading, the description and the link back to the lists form one block with a small gap. The minmax column
      cannot grow wider than the page, so a long word in the name breaks. */
   .game-list__header {
@@ -1855,13 +1837,8 @@
     white-space: pre-line;
   }
 
-  /* The update line is muted and small, like the terms of the fact list. The Refresh button sits on the same line. The dot of the
-     dot list is inside the button; inline-block keeps the hover underline of the button off the dot. */
-  .game-info__updated {
-    color: var(--color-text-muted);
-    font-size: var(--font-size-small);
-  }
-
+  /* The Refresh button sits on the line of the update time. The dot of the dot list is inside the button; inline-block
+     keeps the hover underline of the button off the dot. */
   .game-info__updated > .action-link::before {
     display: inline-block;
   }
@@ -1962,11 +1939,6 @@
 
   .game-copy__toggle:hover > .icon {
     color: var(--color-accent-hover);
-  }
-
-  .game-copy__year {
-    color: var(--color-text-muted);
-    font-size: var(--font-size-small);
   }
 
   /* The confirms of the game page sit at the right edge of their box: an open copy, the playthrough edit form, the 40rem
@@ -2134,8 +2106,6 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
-    color: var(--color-text-muted);
-    font-size: var(--font-size-small);
   }
 
   /* The summary shows 2 lines at most and ends with an ellipsis. The full summary is on the game page. */
@@ -2198,8 +2168,6 @@
 
   .search-count {
     margin-block-end: 1.25rem;
-    color: var(--color-text-muted);
-    font-size: var(--font-size-small);
   }
 
   /* The pager below the results has a border between it and the last result. */
@@ -2240,11 +2208,6 @@
   .admin-user__name {
     font-weight: 600;
     overflow-wrap: anywhere;
-  }
-
-  .admin-user__role {
-    color: var(--color-text-muted);
-    font-size: var(--font-size-small);
   }
 
   .admin-tasks {
@@ -2289,5 +2252,9 @@
 
   .text-muted {
     color: var(--color-text-muted);
+  }
+
+  .text-small {
+    font-size: var(--font-size-small);
   }
 }
