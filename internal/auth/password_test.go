@@ -6,6 +6,21 @@ import (
 	"testing"
 )
 
+// TestHashPasswordFormat checks that the hash has the PHC format and a new salt each time.
+func TestHashPasswordFormat(t *testing.T) {
+	const prefix = "$argon2id$v=19$m=19456,t=2,p=1$"
+
+	hash := HashPassword("same")
+	if !strings.HasPrefix(hash, prefix) {
+		t.Errorf("HashPassword() = %q, want prefix %q", hash, prefix)
+	}
+
+	other := HashPassword("same")
+	if other == hash {
+		t.Errorf("HashPassword() = %q twice, want different hashes", hash)
+	}
+}
+
 // TestVerifyPassword checks that a hash matches only its own password.
 func TestVerifyPassword(t *testing.T) {
 	hash := HashPassword("correct horse battery")
@@ -23,21 +38,6 @@ func TestVerifyPassword(t *testing.T) {
 		if err != nil || ok != tt.want {
 			t.Errorf("VerifyPassword(%q) = %v, %v, want %v, nil", tt.password, ok, err, tt.want)
 		}
-	}
-}
-
-// TestHashPasswordFormat checks that the hash has the PHC format and a new salt each time.
-func TestHashPasswordFormat(t *testing.T) {
-	const prefix = "$argon2id$v=19$m=19456,t=2,p=1$"
-
-	hash := HashPassword("same")
-	if !strings.HasPrefix(hash, prefix) {
-		t.Errorf("HashPassword() = %q, want prefix %q", hash, prefix)
-	}
-
-	other := HashPassword("same")
-	if other == hash {
-		t.Errorf("HashPassword() = %q twice, want different hashes", hash)
 	}
 }
 

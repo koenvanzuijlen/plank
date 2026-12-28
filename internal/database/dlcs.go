@@ -18,15 +18,6 @@ var ErrDLCNotFound = errors.New("DLC not found")
 // belongs to another game, or it isn't released on that platform.
 var ErrDLCNotOnCopy = errors.New("DLC not available for this copy")
 
-// dlcGameTypes returns the IGDB game types that count as DLC (igdb.DLCGameTypes), as int64 for sqlc.
-func dlcGameTypes() []int64 {
-	dlcTypes := make([]int64, 0, len(igdb.DLCGameTypes))
-	for _, t := range igdb.DLCGameTypes {
-		dlcTypes = append(dlcTypes, int64(t))
-	}
-	return dlcTypes
-}
-
 // GameDLC is a DLC on the page of its base game. Status is the status of its library entry, and is empty when the DLC
 // is not in the library.
 type GameDLC struct {
@@ -142,4 +133,13 @@ func (s *Store) AddDLCToLibrary(ctx context.Context, userID, parentIGDBID, dlcIG
 
 		return nil
 	})
+}
+
+// dlcGameTypes returns the IGDB game types that count as DLC (igdb.DLCGameTypes), as int64 for sqlc.
+func dlcGameTypes() []int64 {
+	dlcTypes := make([]int64, 0, len(igdb.DLCGameTypes))
+	for _, t := range igdb.DLCGameTypes {
+		dlcTypes = append(dlcTypes, int64(t))
+	}
+	return dlcTypes
 }

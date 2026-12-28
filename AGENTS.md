@@ -24,7 +24,13 @@ Never run a server that keeps running. Never run `git stash` or other commands t
 
 ## Code style
 
-- Follow the existing code. Split files by feature, not by type (`wishlist.go` and `wishlist_test.go`).
+- Follow the existing code. A file holds one subject, for example `wishlist.go` with `wishlist.templ` and
+  `wishlist_test.go`. Add a file only for a new subject, not because a file is long.
+- Write a file from top to bottom. The exported errors and the constants and variables of several functions come first.
+  The page handler or the exported functions come next, then the other handlers. The helpers follow in the order of
+  their first use.
+- Put a type directly before the first function that uses it. Put its constants, its constructor and its methods
+  directly after it.
 - Name pages after their content, not their URL (`handleLibrary`, `libraryView`). Name template data structs `<name>Page`.
 - Start every templ component name with its feature (`libraryEntry`, `gameInfo`).
 - Wrap errors with `%w` and return them. Log only at the boundaries (`main` and handlers). Use `log/slog`, injected and not global.
@@ -62,6 +68,8 @@ one only when its name does not say what the test checks.
 - Handler tests check the status and the `Location` header.
 - Start each top-level test in `internal/server` and `internal/database` with `t.Parallel()`. Do not change
   package-level variables in these tests.
+- Write the tests in the order of the functions that they test. Put a test helper directly after the first test that
+  uses it.
 
 ## Writing style
 

@@ -6,15 +6,6 @@ import (
 	"time"
 )
 
-// setupGameOnPCAndPS4 puts game 100 in user 1's library owned on PC, released on PC (6) and PS4 (48) only.
-func setupGameOnPCAndPS4(t *testing.T, store *Store) {
-	t.Helper()
-	game := newCatalogGame(100, "Test Game", newCatalogPlatform(6, "PC"), newCatalogPlatform(48, "PS4"))
-	if err := store.AddToLibrary(t.Context(), 1, game, new(int64(6)), time.Now().UTC()); err != nil {
-		t.Fatalf("AddToLibrary() failed: %v", err)
-	}
-}
-
 func TestAddOwnedCopy(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)
@@ -26,6 +17,15 @@ func TestAddOwnedCopy(t *testing.T) {
 
 	details := getGame(t, store, 100)
 	assertPlatformIDs(t, details.OwnedPlatforms, 6, 48)
+}
+
+// setupGameOnPCAndPS4 puts game 100 in user 1's library owned on PC, released on PC (6) and PS4 (48) only.
+func setupGameOnPCAndPS4(t *testing.T, store *Store) {
+	t.Helper()
+	game := newCatalogGame(100, "Test Game", newCatalogPlatform(6, "PC"), newCatalogPlatform(48, "PS4"))
+	if err := store.AddToLibrary(t.Context(), 1, game, new(int64(6)), time.Now().UTC()); err != nil {
+		t.Fatalf("AddToLibrary() failed: %v", err)
+	}
 }
 
 func TestAddOwnedCopyAlreadyOwned(t *testing.T) {

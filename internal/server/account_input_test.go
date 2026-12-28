@@ -5,6 +5,14 @@ import (
 	"testing"
 )
 
+// TestNormalizeUsername checks that normalizeUsername trims spaces and lowercases the name.
+func TestNormalizeUsername(t *testing.T) {
+	t.Parallel()
+	if got, want := normalizeUsername("  Koen "), "koen"; got != want {
+		t.Errorf("normalizeUsername() = %q, want %q", got, want)
+	}
+}
+
 // TestValidUsername checks the length and character rules for usernames.
 func TestValidUsername(t *testing.T) {
 	t.Parallel()
@@ -28,14 +36,6 @@ func TestValidUsername(t *testing.T) {
 				t.Errorf("validUsername(%q) = %v, want %v", tt.input, got, tt.want)
 			}
 		})
-	}
-}
-
-// TestNormalizeUsername checks that normalizeUsername trims spaces and lowercases the name.
-func TestNormalizeUsername(t *testing.T) {
-	t.Parallel()
-	if got, want := normalizeUsername("  Koen "), "koen"; got != want {
-		t.Errorf("normalizeUsername() = %q, want %q", got, want)
 	}
 }
 

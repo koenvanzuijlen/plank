@@ -10,19 +10,6 @@ import (
 	"github.com/koenvanzuijlen/plank/internal/igdb"
 )
 
-// countGamePlatforms returns the number of game_platforms links for the game with the given IGDB ID.
-func countGamePlatforms(t *testing.T, store *Store, igdbID int64) int {
-	t.Helper()
-	var n int
-	err := store.db.QueryRowContext(t.Context(),
-		`SELECT COUNT(*) FROM game_platforms gp JOIN games g ON g.id = gp.game_id WHERE g.igdb_id = ?`, igdbID,
-	).Scan(&n)
-	if err != nil {
-		t.Fatalf("count game_platforms failed: %v", err)
-	}
-	return n
-}
-
 func TestSaveDLCs(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -78,6 +65,19 @@ func TestSaveDLCsPlatforms(t *testing.T) {
 			t.Errorf("GetPlatformByIGDBID(%d) failed: %v", igdbID, err)
 		}
 	}
+}
+
+// countGamePlatforms returns the number of game_platforms links for the game with the given IGDB ID.
+func countGamePlatforms(t *testing.T, store *Store, igdbID int64) int {
+	t.Helper()
+	var n int
+	err := store.db.QueryRowContext(t.Context(),
+		`SELECT COUNT(*) FROM game_platforms gp JOIN games g ON g.id = gp.game_id WHERE g.igdb_id = ?`, igdbID,
+	).Scan(&n)
+	if err != nil {
+		t.Fatalf("count game_platforms failed: %v", err)
+	}
+	return n
 }
 
 func TestSaveDLCsReplacesPlatforms(t *testing.T) {
@@ -203,45 +203,6 @@ func TestSaveDLCsExcludesStandaloneExpansion(t *testing.T) {
 	}
 	if slices.ContainsFunc(details.DLCs, func(g GameDLC) bool { return g.Game.IgdbID == 300 }) {
 		t.Errorf("DLCs contains standalone expansion 300, want it excluded")
-	}
-}
-
-func TestGetGameCopyDLCs(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	store := newTestStore(t)
-	platforms := []CatalogPlatform{
-		newCatalogPlatform(6, "PC"),
-		newCatalogPlatform(48, "PS4"),
-		newCatalogPlatform(130, "Switch"),
-	}
-	game := newCatalogGame(100, "Test Game", platforms...)
-	for _, platform := range platforms {
-		if err := store.AddToLibrary(ctx, 1, game, &platform.IGDBID, time.Now().UTC()); err != nil {
-			t.Fatalf("AddToLibrary(%s) failed: %v", platform.Name, err)
-		}
-	}
-
-	releasedAt := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
-	dlcs := []CatalogGame{
-		newDLC(201, 100, "DLC A", releasedAt, newCatalogPlatform(6, "PC"), newCatalogPlatform(48, "PS4")),
-		newDLC(202, 100, "DLC B", releasedAt.AddDate(0, 1, 0), newCatalogPlatform(6, "PC")),
-	}
-	if err := store.SaveDLCs(ctx, 100, dlcs, time.Now().UTC()); err != nil {
-		t.Fatalf("SaveDLCs() failed: %v", err)
-	}
-
-	if err := store.SetDLCOwned(ctx, 1, 100, 6, 201, true); err != nil {
-		t.Fatalf("SetDLCOwned() failed: %v", err)
-	}
-
-	copyDLCs := getGame(t, store, 100).CopyDLCs
-
-	assertCopyDLCs(t, copyDLCs[6], map[int64]bool{201: true, 202: false})
-	assertCopyDLCs(t, copyDLCs[48], map[int64]bool{201: false})
-
-	if len(copyDLCs[130]) != 0 {
-		t.Errorf("len(CopyDLCs[130]) = %d, want 0", len(copyDLCs[130]))
 	}
 }
 
@@ -461,6 +422,45 @@ func TestAddDLCToLibraryUserGameNotFound(t *testing.T) {
 				t.Errorf("AddDLCToLibrary() error = %v, want %v", err, ErrUserGameNotFound)
 			}
 		})
+	}
+}
+
+func TestGetGameCopyDLCs(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	store := newTestStore(t)
+	platforms := []CatalogPlatform{
+		newCatalogPlatform(6, "PC"),
+		newCatalogPlatform(48, "PS4"),
+		newCatalogPlatform(130, "Switch"),
+	}
+	game := newCatalogGame(100, "Test Game", platforms...)
+	for _, platform := range platforms {
+		if err := store.AddToLibrary(ctx, 1, game, &platform.IGDBID, time.Now().UTC()); err != nil {
+			t.Fatalf("AddToLibrary(%s) failed: %v", platform.Name, err)
+		}
+	}
+
+	releasedAt := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
+	dlcs := []CatalogGame{
+		newDLC(201, 100, "DLC A", releasedAt, newCatalogPlatform(6, "PC"), newCatalogPlatform(48, "PS4")),
+		newDLC(202, 100, "DLC B", releasedAt.AddDate(0, 1, 0), newCatalogPlatform(6, "PC")),
+	}
+	if err := store.SaveDLCs(ctx, 100, dlcs, time.Now().UTC()); err != nil {
+		t.Fatalf("SaveDLCs() failed: %v", err)
+	}
+
+	if err := store.SetDLCOwned(ctx, 1, 100, 6, 201, true); err != nil {
+		t.Fatalf("SetDLCOwned() failed: %v", err)
+	}
+
+	copyDLCs := getGame(t, store, 100).CopyDLCs
+
+	assertCopyDLCs(t, copyDLCs[6], map[int64]bool{201: true, 202: false})
+	assertCopyDLCs(t, copyDLCs[48], map[int64]bool{201: false})
+
+	if len(copyDLCs[130]) != 0 {
+		t.Errorf("len(CopyDLCs[130]) = %d, want 0", len(copyDLCs[130]))
 	}
 }
 

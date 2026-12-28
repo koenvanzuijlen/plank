@@ -1,0 +1,19 @@
+package server
+
+// settingsExportView is the settings page with the link that downloads the library, the wishlist and the lists of the user.
+templ settingsExportView() {
+	@settingsLayout("/settings/export") {
+		<h1>Export</h1>
+		<p>Download your library, wishlist and lists as a JSON file.</p>
+		<p><a href="/settings/export.json">Download JSON export</a></p>
+	}
+}
+
+// adminExportView is the admin page with the link that downloads the export of all users.
+templ adminExportView() {
+	@adminLayout("/admin/export") {
+		<h1>Export</h1>
+		<p>Download the library, wishlist and lists of every user as one JSON file.</p>
+		<p><a href="/admin/export.json">Download JSON export of all users</a></p>
+	}
+}

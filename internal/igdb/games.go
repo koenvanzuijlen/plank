@@ -13,9 +13,6 @@ import (
 // ErrGameNotFound is returned when a game cannot be found in the IGDB API.
 var ErrGameNotFound = errors.New("game not found")
 
-// searchLimit is the most games that SearchGames asks for. IGDB accepts at most 500 games in one request.
-const searchLimit = 500
-
 // searchFields defines the fields that SearchGames requests: enough for a search result. The search never saves a
 // game, so it leaves out the data that only the catalog needs.
 const searchFields = "parent_game,name,game_type,cover.url,first_release_date,summary,platforms.name,total_rating_count"
@@ -89,6 +86,9 @@ func (g Game) ReleaseYear() int {
 
 // queryStringEscaper escapes the characters that end or change a quoted string in an IGDB query.
 var queryStringEscaper = strings.NewReplacer(`"`, `\"`, `\`, `\\`)
+
+// searchLimit is the most games that SearchGames asks for. IGDB accepts at most 500 games in one request.
+const searchLimit = 500
 
 // SearchGames searches IGDB for standalone games with a platform that match query. It returns at most 500 games,
 // most rated first. Games with the same number of ratings, such as unrated games, keep the order of the IGDB text

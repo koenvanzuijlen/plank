@@ -8,6 +8,27 @@ import (
 	"time"
 )
 
+// TestThemeValid checks which values are valid themes. The check is case-sensitive.
+func TestThemeValid(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		theme Theme
+		want  bool
+	}{
+		{Theme("system"), true},
+		{Theme("light"), true},
+		{Theme("dark"), true},
+		{Theme(""), false},
+		{Theme("Dark"), false},
+		{Theme("auto"), false},
+	}
+	for _, tt := range tests {
+		if got := tt.theme.Valid(); got != tt.want {
+			t.Errorf("Theme(%q).Valid() = %v, want %v", tt.theme, got, tt.want)
+		}
+	}
+}
+
 // TestSetupNeeded checks that setup is needed until CompleteSetup runs.
 func TestSetupNeeded(t *testing.T) {
 	t.Parallel()
@@ -99,6 +120,34 @@ func TestCompleteSetupKeepsLibrary(t *testing.T) {
 	}
 }
 
+// TestListUsers checks that ListUsers returns all users, sorted by username.
+func TestListUsers(t *testing.T) {
+	t.Parallel()
+	store := newTestStore(t)
+	ctx := t.Context()
+	if _, err := store.CompleteSetup(ctx, "koen", "hash"); err != nil {
+		t.Fatalf("CompleteSetup() failed: %v", err)
+	}
+	for _, username := range []string{"zoe", "anna"} {
+		if _, err := store.CreateUser(ctx, username, "hash2", UserRoleUser); err != nil {
+			t.Fatalf("CreateUser(%q) failed: %v", username, err)
+		}
+	}
+
+	users, err := store.ListUsers(ctx)
+	if err != nil {
+		t.Fatalf("ListUsers() failed: %v", err)
+	}
+	got := make([]string, 0, len(users))
+	for _, user := range users {
+		got = append(got, user.Username)
+	}
+	want := []string{"anna", "koen", "zoe"}
+	if !slices.Equal(got, want) {
+		t.Errorf("ListUsers() usernames = %v, want %v", got, want)
+	}
+}
+
 func TestGetUserByUsernameNotFound(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)
@@ -106,6 +155,54 @@ func TestGetUserByUsernameNotFound(t *testing.T) {
 	_, _, err := store.GetUserByUsername(t.Context(), "nobody")
 	if !errors.Is(err, ErrUserNotFound) {
 		t.Errorf("GetUserByUsername() error = %v, want %v", err, ErrUserNotFound)
+	}
+}
+
+// TestCreateUser checks which users can be created. The rows run in order on one store.
+func TestCreateUser(t *testing.T) {
+	t.Parallel()
+	store := newTestStore(t)
+	ctx := t.Context()
+	if _, err := store.CompleteSetup(ctx, "koen", "hash"); err != nil {
+		t.Fatalf("CompleteSetup() failed: %v", err)
+	}
+
+	tests := []struct {
+		name     string
+		username string
+		role     UserRole
+		wantErr  error
+	}{
+		{name: "user", username: "anna", role: "user", wantErr: nil},
+		{name: "admin", username: "bram", role: "admin", wantErr: nil},
+		{name: "taken", username: "koen", role: "user", wantErr: ErrUsernameTaken},
+		{name: "invalid role", username: "carl", role: "owner", wantErr: ErrInvalidUserRole},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			created, err := store.CreateUser(ctx, tt.username, "hash2", tt.role)
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("CreateUser() error = %v, want %v", err, tt.wantErr)
+			}
+			if tt.wantErr != nil {
+				return
+			}
+
+			found, hash, err := store.GetUserByUsername(ctx, tt.username)
+			if err != nil {
+				t.Fatalf("GetUserByUsername() failed: %v", err)
+			}
+			if found != created {
+				t.Errorf("GetUserByUsername() user = %v, want %v", found, created)
+			}
+			if found.Role != tt.role {
+				t.Errorf("GetUserByUsername() role = %q, want %q", found.Role, tt.role)
+			}
+			if hash != "hash2" {
+				t.Errorf("GetUserByUsername() hash = %q, want %q", hash, "hash2")
+			}
+		})
 	}
 }
 
@@ -151,6 +248,16 @@ func TestRenameUserStoresUsername(t *testing.T) {
 	}
 	if user.ID != 1 {
 		t.Errorf("GetUserByUsername() ID = %d, want %d", user.ID, 1)
+	}
+}
+
+func TestGetPasswordHashUnknownUser(t *testing.T) {
+	t.Parallel()
+	store := newTwoUserStore(t)
+
+	_, err := store.GetPasswordHash(t.Context(), 99)
+	if !errors.Is(err, ErrUserNotFound) {
+		t.Errorf("GetPasswordHash() error = %v, want %v", err, ErrUserNotFound)
 	}
 }
 
@@ -233,92 +340,6 @@ func TestChangePasswordUnknownUser(t *testing.T) {
 	err := store.ChangePassword(t.Context(), 99, "h", "")
 	if !errors.Is(err, ErrUserNotFound) {
 		t.Errorf("ChangePassword() error = %v, want %v", err, ErrUserNotFound)
-	}
-}
-
-func TestGetPasswordHashUnknownUser(t *testing.T) {
-	t.Parallel()
-	store := newTwoUserStore(t)
-
-	_, err := store.GetPasswordHash(t.Context(), 99)
-	if !errors.Is(err, ErrUserNotFound) {
-		t.Errorf("GetPasswordHash() error = %v, want %v", err, ErrUserNotFound)
-	}
-}
-
-// TestCreateUser checks which users can be created. The rows run in order on one store.
-func TestCreateUser(t *testing.T) {
-	t.Parallel()
-	store := newTestStore(t)
-	ctx := t.Context()
-	if _, err := store.CompleteSetup(ctx, "koen", "hash"); err != nil {
-		t.Fatalf("CompleteSetup() failed: %v", err)
-	}
-
-	tests := []struct {
-		name     string
-		username string
-		role     UserRole
-		wantErr  error
-	}{
-		{name: "user", username: "anna", role: "user", wantErr: nil},
-		{name: "admin", username: "bram", role: "admin", wantErr: nil},
-		{name: "taken", username: "koen", role: "user", wantErr: ErrUsernameTaken},
-		{name: "invalid role", username: "carl", role: "owner", wantErr: ErrInvalidUserRole},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			created, err := store.CreateUser(ctx, tt.username, "hash2", tt.role)
-			if !errors.Is(err, tt.wantErr) {
-				t.Fatalf("CreateUser() error = %v, want %v", err, tt.wantErr)
-			}
-			if tt.wantErr != nil {
-				return
-			}
-
-			found, hash, err := store.GetUserByUsername(ctx, tt.username)
-			if err != nil {
-				t.Fatalf("GetUserByUsername() failed: %v", err)
-			}
-			if found != created {
-				t.Errorf("GetUserByUsername() user = %v, want %v", found, created)
-			}
-			if found.Role != tt.role {
-				t.Errorf("GetUserByUsername() role = %q, want %q", found.Role, tt.role)
-			}
-			if hash != "hash2" {
-				t.Errorf("GetUserByUsername() hash = %q, want %q", hash, "hash2")
-			}
-		})
-	}
-}
-
-// TestListUsers checks that ListUsers returns all users, sorted by username.
-func TestListUsers(t *testing.T) {
-	t.Parallel()
-	store := newTestStore(t)
-	ctx := t.Context()
-	if _, err := store.CompleteSetup(ctx, "koen", "hash"); err != nil {
-		t.Fatalf("CompleteSetup() failed: %v", err)
-	}
-	for _, username := range []string{"zoe", "anna"} {
-		if _, err := store.CreateUser(ctx, username, "hash2", UserRoleUser); err != nil {
-			t.Fatalf("CreateUser(%q) failed: %v", username, err)
-		}
-	}
-
-	users, err := store.ListUsers(ctx)
-	if err != nil {
-		t.Fatalf("ListUsers() failed: %v", err)
-	}
-	got := make([]string, 0, len(users))
-	for _, user := range users {
-		got = append(got, user.Username)
-	}
-	want := []string{"anna", "koen", "zoe"}
-	if !slices.Equal(got, want) {
-		t.Errorf("ListUsers() usernames = %v, want %v", got, want)
 	}
 }
 
@@ -414,27 +435,6 @@ func TestSetUserTimeZoneUnknownUser(t *testing.T) {
 	err := store.SetUserTimeZone(t.Context(), 99, nil)
 	if !errors.Is(err, ErrUserNotFound) {
 		t.Errorf("SetUserTimeZone() error = %v, want %v", err, ErrUserNotFound)
-	}
-}
-
-// TestThemeValid checks which values are valid themes. The check is case-sensitive.
-func TestThemeValid(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		theme Theme
-		want  bool
-	}{
-		{Theme("system"), true},
-		{Theme("light"), true},
-		{Theme("dark"), true},
-		{Theme(""), false},
-		{Theme("Dark"), false},
-		{Theme("auto"), false},
-	}
-	for _, tt := range tests {
-		if got := tt.theme.Valid(); got != tt.want {
-			t.Errorf("Theme(%q).Valid() = %v, want %v", tt.theme, got, tt.want)
-		}
 	}
 }
 

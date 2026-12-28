@@ -220,6 +220,68 @@ func TestDeleteGameList(t *testing.T) {
 	}
 }
 
+// TestListGameLists checks the order of the lists, the game count, and the covers: the newest first, at most 4, and
+// only games with a cover. A list of another user does not appear.
+func TestListGameLists(t *testing.T) {
+	t.Parallel()
+	store := newTwoUserStore(t)
+	rpgs := createGameList(t, store, 1, "RPGs")
+	createGameList(t, store, 1, "co-op")
+	createGameList(t, store, 1, "Arcade")
+	mine := createGameList(t, store, 2, "Mine")
+	addToGameList(t, store, 2, mine.ID, newCoverGame(900, "Other"), gameListT1)
+
+	// Games 101 to 106, added 1 to 6 hours after gameListT1. Game 103 has no cover, so 5 games have one.
+	for i := int64(1); i <= 6; i++ {
+		igdbID := 100 + i
+		game := newCoverGame(igdbID, fmt.Sprintf("Game %d", igdbID))
+		if igdbID == 103 {
+			game.CoverURL = nil
+		}
+		addToGameList(t, store, 1, rpgs.ID, game, gameListT1.Add(time.Duration(i)*time.Hour))
+	}
+
+	got, err := store.ListGameLists(t.Context(), 1)
+	if err != nil {
+		t.Fatalf("ListGameLists() failed: %v", err)
+	}
+	if len(got) != 3 {
+		t.Fatalf("len(ListGameLists()) = %d, want 3", len(got))
+	}
+
+	tests := []struct {
+		name       string
+		wantCount  int
+		wantCovers []string
+	}{
+		{name: "Arcade", wantCount: 0, wantCovers: []string{}},
+		{name: "co-op", wantCount: 0, wantCovers: []string{}},
+		{
+			name:      "RPGs",
+			wantCount: 6,
+			wantCovers: []string{
+				"https://example.com/106.jpg",
+				"https://example.com/105.jpg",
+				"https://example.com/104.jpg",
+				"https://example.com/102.jpg",
+			},
+		},
+	}
+	for i, tt := range tests {
+		summary := got[i]
+		if summary.List.Name != tt.name {
+			t.Errorf("ListGameLists()[%d] Name = %q, want %q", i, summary.List.Name, tt.name)
+			continue
+		}
+		if summary.GameCount != tt.wantCount {
+			t.Errorf("%s GameCount = %d, want %d", tt.name, summary.GameCount, tt.wantCount)
+		}
+		if !slices.Equal(summary.Covers, tt.wantCovers) {
+			t.Errorf("%s Covers = %v, want %v", tt.name, summary.Covers, tt.wantCovers)
+		}
+	}
+}
+
 // newCoverGame returns a main game with the given IGDB ID and title, and a cover URL that contains the IGDB ID.
 func newCoverGame(igdbID int64, title string) CatalogGame {
 	game := newCatalogGame(igdbID, title)
@@ -227,80 +289,26 @@ func newCoverGame(igdbID int64, title string) CatalogGame {
 	return game
 }
 
-// gameListIGDBIDs returns the IGDB IDs of the games in the list of the user, in the order of ListGameListEntries. It
-// fails the test if the entries cannot be read.
-func gameListIGDBIDs(t *testing.T, store *Store, userID, listID int64) []int64 {
-	t.Helper()
-	entries, err := store.ListGameListEntries(t.Context(), userID, listID)
-	if err != nil {
-		t.Fatalf("ListGameListEntries() failed: %v", err)
-	}
-	ids := []int64{}
-	for _, e := range entries {
-		ids = append(ids, e.Game.IgdbID)
-	}
-	return ids
-}
-
-// TestAddToGameList checks that an add stores the game in the list, and that a repeated add keeps the first date.
-func TestAddToGameList(t *testing.T) {
+// TestListGameListsWithoutGames checks that only the lists of the user appear, sorted by name.
+func TestListGameListsWithoutGames(t *testing.T) {
 	t.Parallel()
-	store := newTestStore(t)
-	ctx := t.Context()
-	list := createGameList(t, store, 1, "RPGs")
+	store := newTwoUserStore(t)
+	createGameList(t, store, 1, "RPGs")
+	createGameList(t, store, 1, "co-op")
+	createGameList(t, store, 1, "Arcade")
+	createGameList(t, store, 2, "Mine")
 
-	addToGameList(t, store, 1, list.ID, newCatalogGame(100, "Halo"), gameListT1)
-	addToGameList(t, store, 1, list.ID, newCatalogGame(100, "Halo"), gameListT1.Add(time.Hour))
-
-	entries, err := store.ListGameListEntries(ctx, 1, list.ID)
+	lists, err := store.ListGameListsWithoutGames(t.Context(), 1)
 	if err != nil {
-		t.Fatalf("ListGameListEntries() failed: %v", err)
+		t.Fatalf("ListGameListsWithoutGames() failed: %v", err)
 	}
-	if len(entries) != 1 {
-		t.Fatalf("len(ListGameListEntries()) = %d, want 1", len(entries))
+	got := make([]string, len(lists))
+	for i, list := range lists {
+		got[i] = list.Name
 	}
-	got := entries[0]
-	if got.Game.IgdbID != 100 {
-		t.Errorf("ListGameListEntries() IgdbID = %d, want %d", got.Game.IgdbID, 100)
-	}
-	if got.Game.Title != "Halo" {
-		t.Errorf("ListGameListEntries() Title = %q, want %q", got.Game.Title, "Halo")
-	}
-	if !got.AddedAt.Equal(gameListT1) {
-		t.Errorf("ListGameListEntries() AddedAt = %v, want %v", got.AddedAt, gameListT1)
-	}
-}
-
-// TestAddToGameListErrors checks that an add to a list that the user does not have fails, and leaves the catalog
-// unchanged.
-func TestAddToGameListErrors(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name    string
-		userID  int64
-		listID  int64
-		wantErr error
-	}{
-		{name: "other user", userID: 2, listID: 1, wantErr: ErrGameListNotFound},
-		{name: "unknown list", userID: 1, listID: 99, wantErr: ErrGameListNotFound},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			store := newTwoUserStore(t)
-			ctx := t.Context()
-			if list := createGameList(t, store, 1, "RPGs"); list.ID != 1 {
-				t.Fatalf("createGameList() ID = %d, want %d", list.ID, 1)
-			}
-
-			err := store.AddToGameList(ctx, tt.userID, tt.listID, newCatalogGame(100, "Halo"), gameListT1)
-			if !errors.Is(err, tt.wantErr) {
-				t.Errorf("AddToGameList() error = %v, want %v", err, tt.wantErr)
-			}
-			if _, err := store.GetGame(ctx, 1, 100); !errors.Is(err, ErrGameNotInCatalog) {
-				t.Errorf("GetGame(100) error = %v, want %v", err, ErrGameNotInCatalog)
-			}
-		})
+	want := []string{"Arcade", "co-op", "RPGs"}
+	if !slices.Equal(got, want) {
+		t.Errorf("ListGameListsWithoutGames() names = %v, want %v", got, want)
 	}
 }
 
@@ -384,151 +392,6 @@ func TestListGameListEntriesOtherUser(t *testing.T) {
 	}
 }
 
-// TestRemoveFromGameList checks that a remove takes one or several games out of the list, that a repeated remove, an
-// unknown game and no games count as success, and that another user cannot remove a game.
-func TestRemoveFromGameList(t *testing.T) {
-	t.Parallel()
-	store := newTwoUserStore(t)
-	ctx := t.Context()
-	list := createGameList(t, store, 1, "RPGs")
-	addToGameList(t, store, 1, list.ID, newCatalogGame(100, "A"), gameListT1)
-	addToGameList(t, store, 1, list.ID, newCatalogGame(200, "B"), gameListT1)
-	addToGameList(t, store, 1, list.ID, newCatalogGame(300, "C"), gameListT1)
-
-	steps := []struct {
-		name    string
-		userID  int64
-		igdbIDs []int64
-		want    []int64
-	}{
-		{name: "other user", userID: 2, igdbIDs: []int64{100}, want: []int64{100, 200, 300}},
-		{name: "remove one", userID: 1, igdbIDs: []int64{100}, want: []int64{200, 300}},
-		{name: "again", userID: 1, igdbIDs: []int64{100}, want: []int64{200, 300}},
-		{name: "remove two", userID: 1, igdbIDs: []int64{200, 300}, want: []int64{}},
-		{name: "unknown game", userID: 1, igdbIDs: []int64{999}, want: []int64{}},
-		{name: "no games", userID: 1, igdbIDs: []int64{}, want: []int64{}},
-	}
-	for _, step := range steps {
-		if err := store.RemoveFromGameList(ctx, step.userID, list.ID, step.igdbIDs); err != nil {
-			t.Errorf("%s: RemoveFromGameList() error = %v, want nil", step.name, err)
-		}
-		if got := gameListIGDBIDs(t, store, 1, list.ID); !slices.Equal(got, step.want) {
-			t.Errorf("%s: games in list = %v, want %v", step.name, got, step.want)
-		}
-	}
-}
-
-// TestRemoveFromLibraryKeepsGameListItem checks that a game removed from the library stays in its lists, without a
-// status.
-func TestRemoveFromLibraryKeepsGameListItem(t *testing.T) {
-	t.Parallel()
-	store := newTestStore(t)
-	ctx := t.Context()
-	addOwnedGame(t, store, 100)
-	list := createGameList(t, store, 1, "RPGs")
-	addToGameList(t, store, 1, list.ID, newCatalogGame(100, "Test Game"), gameListT1)
-
-	if err := store.RemoveFromLibrary(ctx, 1, 100); err != nil {
-		t.Fatalf("RemoveFromLibrary() failed: %v", err)
-	}
-
-	entries, err := store.ListGameListEntries(ctx, 1, list.ID)
-	if err != nil {
-		t.Fatalf("ListGameListEntries() failed: %v", err)
-	}
-	if len(entries) != 1 || entries[0].Game.IgdbID != 100 {
-		t.Fatalf("ListGameListEntries() = %v, want game 100", entries)
-	}
-	if got := entries[0].Status; got != "" {
-		t.Errorf("ListGameListEntries() Status = %q, want empty", got)
-	}
-}
-
-// TestListGameLists checks the order of the lists, the game count, and the covers: the newest first, at most 4, and
-// only games with a cover. A list of another user does not appear.
-func TestListGameLists(t *testing.T) {
-	t.Parallel()
-	store := newTwoUserStore(t)
-	rpgs := createGameList(t, store, 1, "RPGs")
-	createGameList(t, store, 1, "co-op")
-	createGameList(t, store, 1, "Arcade")
-	mine := createGameList(t, store, 2, "Mine")
-	addToGameList(t, store, 2, mine.ID, newCoverGame(900, "Other"), gameListT1)
-
-	// Games 101 to 106, added 1 to 6 hours after gameListT1. Game 103 has no cover, so 5 games have one.
-	for i := int64(1); i <= 6; i++ {
-		igdbID := 100 + i
-		game := newCoverGame(igdbID, fmt.Sprintf("Game %d", igdbID))
-		if igdbID == 103 {
-			game.CoverURL = nil
-		}
-		addToGameList(t, store, 1, rpgs.ID, game, gameListT1.Add(time.Duration(i)*time.Hour))
-	}
-
-	got, err := store.ListGameLists(t.Context(), 1)
-	if err != nil {
-		t.Fatalf("ListGameLists() failed: %v", err)
-	}
-	if len(got) != 3 {
-		t.Fatalf("len(ListGameLists()) = %d, want 3", len(got))
-	}
-
-	tests := []struct {
-		name       string
-		wantCount  int
-		wantCovers []string
-	}{
-		{name: "Arcade", wantCount: 0, wantCovers: []string{}},
-		{name: "co-op", wantCount: 0, wantCovers: []string{}},
-		{
-			name:      "RPGs",
-			wantCount: 6,
-			wantCovers: []string{
-				"https://example.com/106.jpg",
-				"https://example.com/105.jpg",
-				"https://example.com/104.jpg",
-				"https://example.com/102.jpg",
-			},
-		},
-	}
-	for i, tt := range tests {
-		summary := got[i]
-		if summary.List.Name != tt.name {
-			t.Errorf("ListGameLists()[%d] Name = %q, want %q", i, summary.List.Name, tt.name)
-			continue
-		}
-		if summary.GameCount != tt.wantCount {
-			t.Errorf("%s GameCount = %d, want %d", tt.name, summary.GameCount, tt.wantCount)
-		}
-		if !slices.Equal(summary.Covers, tt.wantCovers) {
-			t.Errorf("%s Covers = %v, want %v", tt.name, summary.Covers, tt.wantCovers)
-		}
-	}
-}
-
-// TestListGameListsWithoutGames checks that only the lists of the user appear, sorted by name.
-func TestListGameListsWithoutGames(t *testing.T) {
-	t.Parallel()
-	store := newTwoUserStore(t)
-	createGameList(t, store, 1, "RPGs")
-	createGameList(t, store, 1, "co-op")
-	createGameList(t, store, 1, "Arcade")
-	createGameList(t, store, 2, "Mine")
-
-	lists, err := store.ListGameListsWithoutGames(t.Context(), 1)
-	if err != nil {
-		t.Fatalf("ListGameListsWithoutGames() failed: %v", err)
-	}
-	got := make([]string, len(lists))
-	for i, list := range lists {
-		got[i] = list.Name
-	}
-	want := []string{"Arcade", "co-op", "RPGs"}
-	if !slices.Equal(got, want) {
-		t.Errorf("ListGameListsWithoutGames() names = %v, want %v", got, want)
-	}
-}
-
 // TestListGameListsForGame checks that the lists of the user are split into the lists that hold the game and the other
 // lists, both sorted by name, and that the lists of another user do not appear.
 func TestListGameListsForGame(t *testing.T) {
@@ -582,5 +445,142 @@ func TestListGameListsForGameWithoutLists(t *testing.T) {
 	}
 	if len(withGame) != 0 || len(withoutGame) != 0 {
 		t.Errorf("ListGameListsForGame() = %v, %v, want no lists", withGame, withoutGame)
+	}
+}
+
+// TestAddToGameList checks that an add stores the game in the list, and that a repeated add keeps the first date.
+func TestAddToGameList(t *testing.T) {
+	t.Parallel()
+	store := newTestStore(t)
+	ctx := t.Context()
+	list := createGameList(t, store, 1, "RPGs")
+
+	addToGameList(t, store, 1, list.ID, newCatalogGame(100, "Halo"), gameListT1)
+	addToGameList(t, store, 1, list.ID, newCatalogGame(100, "Halo"), gameListT1.Add(time.Hour))
+
+	entries, err := store.ListGameListEntries(ctx, 1, list.ID)
+	if err != nil {
+		t.Fatalf("ListGameListEntries() failed: %v", err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("len(ListGameListEntries()) = %d, want 1", len(entries))
+	}
+	got := entries[0]
+	if got.Game.IgdbID != 100 {
+		t.Errorf("ListGameListEntries() IgdbID = %d, want %d", got.Game.IgdbID, 100)
+	}
+	if got.Game.Title != "Halo" {
+		t.Errorf("ListGameListEntries() Title = %q, want %q", got.Game.Title, "Halo")
+	}
+	if !got.AddedAt.Equal(gameListT1) {
+		t.Errorf("ListGameListEntries() AddedAt = %v, want %v", got.AddedAt, gameListT1)
+	}
+}
+
+// TestAddToGameListErrors checks that an add to a list that the user does not have fails, and leaves the catalog
+// unchanged.
+func TestAddToGameListErrors(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name    string
+		userID  int64
+		listID  int64
+		wantErr error
+	}{
+		{name: "other user", userID: 2, listID: 1, wantErr: ErrGameListNotFound},
+		{name: "unknown list", userID: 1, listID: 99, wantErr: ErrGameListNotFound},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store := newTwoUserStore(t)
+			ctx := t.Context()
+			if list := createGameList(t, store, 1, "RPGs"); list.ID != 1 {
+				t.Fatalf("createGameList() ID = %d, want %d", list.ID, 1)
+			}
+
+			err := store.AddToGameList(ctx, tt.userID, tt.listID, newCatalogGame(100, "Halo"), gameListT1)
+			if !errors.Is(err, tt.wantErr) {
+				t.Errorf("AddToGameList() error = %v, want %v", err, tt.wantErr)
+			}
+			if _, err := store.GetGame(ctx, 1, 100); !errors.Is(err, ErrGameNotInCatalog) {
+				t.Errorf("GetGame(100) error = %v, want %v", err, ErrGameNotInCatalog)
+			}
+		})
+	}
+}
+
+// TestRemoveFromGameList checks that a remove takes one or several games out of the list, that a repeated remove, an
+// unknown game and no games count as success, and that another user cannot remove a game.
+func TestRemoveFromGameList(t *testing.T) {
+	t.Parallel()
+	store := newTwoUserStore(t)
+	ctx := t.Context()
+	list := createGameList(t, store, 1, "RPGs")
+	addToGameList(t, store, 1, list.ID, newCatalogGame(100, "A"), gameListT1)
+	addToGameList(t, store, 1, list.ID, newCatalogGame(200, "B"), gameListT1)
+	addToGameList(t, store, 1, list.ID, newCatalogGame(300, "C"), gameListT1)
+
+	steps := []struct {
+		name    string
+		userID  int64
+		igdbIDs []int64
+		want    []int64
+	}{
+		{name: "other user", userID: 2, igdbIDs: []int64{100}, want: []int64{100, 200, 300}},
+		{name: "remove one", userID: 1, igdbIDs: []int64{100}, want: []int64{200, 300}},
+		{name: "again", userID: 1, igdbIDs: []int64{100}, want: []int64{200, 300}},
+		{name: "remove two", userID: 1, igdbIDs: []int64{200, 300}, want: []int64{}},
+		{name: "unknown game", userID: 1, igdbIDs: []int64{999}, want: []int64{}},
+		{name: "no games", userID: 1, igdbIDs: []int64{}, want: []int64{}},
+	}
+	for _, step := range steps {
+		if err := store.RemoveFromGameList(ctx, step.userID, list.ID, step.igdbIDs); err != nil {
+			t.Errorf("%s: RemoveFromGameList() error = %v, want nil", step.name, err)
+		}
+		if got := gameListIGDBIDs(t, store, 1, list.ID); !slices.Equal(got, step.want) {
+			t.Errorf("%s: games in list = %v, want %v", step.name, got, step.want)
+		}
+	}
+}
+
+// gameListIGDBIDs returns the IGDB IDs of the games in the list of the user, in the order of ListGameListEntries. It
+// fails the test if the entries cannot be read.
+func gameListIGDBIDs(t *testing.T, store *Store, userID, listID int64) []int64 {
+	t.Helper()
+	entries, err := store.ListGameListEntries(t.Context(), userID, listID)
+	if err != nil {
+		t.Fatalf("ListGameListEntries() failed: %v", err)
+	}
+	ids := []int64{}
+	for _, e := range entries {
+		ids = append(ids, e.Game.IgdbID)
+	}
+	return ids
+}
+
+// TestRemoveFromLibraryKeepsGameListItem checks that a game removed from the library stays in its lists, without a
+// status.
+func TestRemoveFromLibraryKeepsGameListItem(t *testing.T) {
+	t.Parallel()
+	store := newTestStore(t)
+	ctx := t.Context()
+	addOwnedGame(t, store, 100)
+	list := createGameList(t, store, 1, "RPGs")
+	addToGameList(t, store, 1, list.ID, newCatalogGame(100, "Test Game"), gameListT1)
+
+	if err := store.RemoveFromLibrary(ctx, 1, 100); err != nil {
+		t.Fatalf("RemoveFromLibrary() failed: %v", err)
+	}
+
+	entries, err := store.ListGameListEntries(ctx, 1, list.ID)
+	if err != nil {
+		t.Fatalf("ListGameListEntries() failed: %v", err)
+	}
+	if len(entries) != 1 || entries[0].Game.IgdbID != 100 {
+		t.Fatalf("ListGameListEntries() = %v, want game 100", entries)
+	}
+	if got := entries[0].Status; got != "" {
+		t.Errorf("ListGameListEntries() Status = %q, want empty", got)
 	}
 }

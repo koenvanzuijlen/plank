@@ -119,16 +119,6 @@ type timelineLayout struct {
 	TodayX                               float64
 }
 
-// truncateLabel returns s, or its first maxRunes-1 characters followed by an ellipsis when s is longer than maxRunes
-// characters. It counts runes, so it never cuts inside a character.
-func truncateLabel(s string, maxRunes int) string {
-	r := []rune(s)
-	if len(r) <= maxRunes {
-		return s
-	}
-	return string(r[:maxRunes-1]) + "…"
-}
-
 // newTimelineChart returns the layout of the timeline of year with one row per item, in the order of items. The x axis
 // runs from 1 January to the end of 31 December in UTC days. A bar covers its start day up to the end of its end day,
 // clipped to the year, and is at least timelineMinBarWidth wide; a clipped end gets an arrow. A diamond marks the

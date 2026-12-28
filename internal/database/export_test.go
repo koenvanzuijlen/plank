@@ -6,6 +6,27 @@ import (
 	"time"
 )
 
+func TestGetExportDataLists(t *testing.T) {
+	t.Parallel()
+	store := newTestStore(t)
+	setupExport(t, store)
+
+	data, err := store.GetExportData(t.Context(), 1)
+	if err != nil {
+		t.Fatalf("GetExportData() failed: %v", err)
+	}
+
+	if got, want := exportIGDBIDs(data.Library), []int64{201, 202, 100, 300}; !slices.Equal(got, want) {
+		t.Errorf("GetExportData() library IGDB IDs = %v, want %v", got, want)
+	}
+	if got, want := exportIGDBIDs(data.Wishlist), []int64{500}; !slices.Equal(got, want) {
+		t.Errorf("GetExportData() wishlist IGDB IDs = %v, want %v", got, want)
+	}
+	if slices.Contains(exportIGDBIDs(data.Library), 600) || slices.Contains(exportIGDBIDs(data.Wishlist), 600) {
+		t.Errorf("GetExportData() contains game 600 of user 2, want it missing")
+	}
+}
+
 // setupExport extends setupLibraryDLCs with two playthroughs of game 100, a wishlisted game 500 for user 1, and a
 // library game 600 for user 2.
 func setupExport(t *testing.T, store *Store) {
@@ -48,37 +69,6 @@ func exportIGDBIDs(games []ExportGame) []int64 {
 	return ids
 }
 
-// findExportGame returns the game with the given IGDB ID from games, failing the test if it is missing.
-func findExportGame(t *testing.T, games []ExportGame, igdbID int64) ExportGame {
-	t.Helper()
-	i := slices.IndexFunc(games, func(g ExportGame) bool { return g.Game.IgdbID == igdbID })
-	if i == -1 {
-		t.Fatalf("game %d not found in export", igdbID)
-	}
-	return games[i]
-}
-
-func TestGetExportDataLists(t *testing.T) {
-	t.Parallel()
-	store := newTestStore(t)
-	setupExport(t, store)
-
-	data, err := store.GetExportData(t.Context(), 1)
-	if err != nil {
-		t.Fatalf("GetExportData() failed: %v", err)
-	}
-
-	if got, want := exportIGDBIDs(data.Library), []int64{201, 202, 100, 300}; !slices.Equal(got, want) {
-		t.Errorf("GetExportData() library IGDB IDs = %v, want %v", got, want)
-	}
-	if got, want := exportIGDBIDs(data.Wishlist), []int64{500}; !slices.Equal(got, want) {
-		t.Errorf("GetExportData() wishlist IGDB IDs = %v, want %v", got, want)
-	}
-	if slices.Contains(exportIGDBIDs(data.Library), 600) || slices.Contains(exportIGDBIDs(data.Wishlist), 600) {
-		t.Errorf("GetExportData() contains game 600 of user 2, want it missing")
-	}
-}
-
 func TestGetExportDataCopies(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)
@@ -118,6 +108,16 @@ func TestGetExportDataCopies(t *testing.T) {
 			}
 		}
 	}
+}
+
+// findExportGame returns the game with the given IGDB ID from games, failing the test if it is missing.
+func findExportGame(t *testing.T, games []ExportGame, igdbID int64) ExportGame {
+	t.Helper()
+	i := slices.IndexFunc(games, func(g ExportGame) bool { return g.Game.IgdbID == igdbID })
+	if i == -1 {
+		t.Fatalf("game %d not found in export", igdbID)
+	}
+	return games[i]
 }
 
 func TestGetExportDataPlaythroughs(t *testing.T) {
@@ -223,15 +223,6 @@ func TestGetExportDataGameLists(t *testing.T) {
 	}
 }
 
-// exportTitles returns the titles of games, in order.
-func exportTitles(games []ExportGame) []string {
-	titles := make([]string, 0, len(games))
-	for _, g := range games {
-		titles = append(titles, g.Game.Title)
-	}
-	return titles
-}
-
 // TestListExportData checks that each user gets the own library, wishlist and lists, and that the users are sorted by
 // username.
 func TestListExportData(t *testing.T) {
@@ -291,4 +282,13 @@ func TestListExportData(t *testing.T) {
 			t.Errorf("ListExportData()[%d] list names = %v, want %v", i, names, want.lists)
 		}
 	}
+}
+
+// exportTitles returns the titles of games, in order.
+func exportTitles(games []ExportGame) []string {
+	titles := make([]string, 0, len(games))
+	for _, g := range games {
+		titles = append(titles, g.Game.Title)
+	}
+	return titles
 }

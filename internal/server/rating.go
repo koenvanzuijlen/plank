@@ -1,5 +1,10 @@
 package server
 
+import "fmt"
+
+// ratingStarCount is the number of stars that show a rating. Each star is 2 rating points.
+const ratingStarCount = 5
+
 // ratingStarFill is how much of one rating star is filled. The value is also the modifier of the star's CSS class.
 type ratingStarFill string
 
@@ -9,19 +14,6 @@ const (
 	ratingStarHalf  ratingStarFill = "half"
 	ratingStarFull  ratingStarFill = "full"
 )
-
-// ratingStarSide is the half of a rating star that one rating input option shows. The value is also the modifier of
-// the option's CSS class.
-type ratingStarSide string
-
-// The halves of a rating star.
-const (
-	ratingStarLeft  ratingStarSide = "left"
-	ratingStarRight ratingStarSide = "right"
-)
-
-// ratingStarCount is the number of stars that show a rating. Each star is 2 rating points.
-const ratingStarCount = 5
 
 // ratingStarFills returns the fill of each of the ratingStarCount stars for a rating from 1 to 10. Each star takes 2
 // rating points: 2 fill the star and 1 fills half of it. A rating below 1 gives empty stars and a rating above 10 gives
@@ -41,6 +33,16 @@ func ratingStarFills(rating int64) []ratingStarFill {
 	}
 	return fills
 }
+
+// ratingStarSide is the half of a rating star that one rating input option shows. The value is also the modifier of
+// the option's CSS class.
+type ratingStarSide string
+
+// The halves of a rating star.
+const (
+	ratingStarLeft  ratingStarSide = "left"
+	ratingStarRight ratingStarSide = "right"
+)
 
 // ratingInputOption is one half star of the rating input: the rating it sets, its accessible label and its side.
 type ratingInputOption struct {
@@ -65,4 +67,15 @@ func ratingInputOptions() []ratingInputOption {
 		})
 	}
 	return options
+}
+
+// ratingLabel converts a numeric rating into an accessible textual representation.
+func ratingLabel(rating int64) string {
+	return ratingScore(rating) + " out of 5"
+}
+
+// ratingScore returns the rating as a number of stars from 0.5 to 5, without trailing zeros ("4.5", "5").
+func ratingScore(rating int64) string {
+	starCount := float64(rating) / 2
+	return fmt.Sprintf("%g", starCount)
 }

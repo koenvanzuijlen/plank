@@ -2,16 +2,6 @@ package server
 
 import "strconv"
 
-// searchForm is the game search box, prefilled with query.
-templ searchForm(query string) {
-	<form action="/search" role="search" class="search-form">
-		<input type="search" name="q" value={ query } placeholder="Find games…" aria-label="Find games" class="search-form__input"/>
-		<button type="submit" aria-label="Search" class="search-form__button">
-			@icon("search")
-		</button>
-	</form>
-}
-
 // searchView renders the search page: a heading, then a hint, the results, "no results", or an error, depending on
 // page.State. The results are the result count, an ordered list of one page of results and, for more than one page,
 // the pager. Each result shows the cover, the title with a link to the game page, the year with the status and the
@@ -145,4 +135,14 @@ templ searchPager(page searchPage) {
 			<a class="button pager__next" href={ page.NextURL } rel="next">Next</a>
 		}
 	</nav>
+}
+
+// searchForm is the game search box, prefilled with query.
+templ searchForm(query string) {
+	<form action="/search" role="search" class="search-form">
+		<input type="search" name="q" value={ query } placeholder="Find games…" aria-label="Find games" class="search-form__input"/>
+		<button type="submit" aria-label="Search" class="search-form__button">
+			@icon("search")
+		</button>
+	</form>
 }

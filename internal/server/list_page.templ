@@ -1,5 +1,10 @@
 package server
 
+import (
+	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
+	"strconv"
+)
+
 // sortForm is the form with the sort select and the order toggle of a list page. Its children come first: the hidden
 // fields and the filters of the page. A change of a select submits the form. Without JavaScript, it has a button.
 templ sortForm(data sortFormData) {
@@ -18,6 +23,34 @@ templ sortForm(data sortFormData) {
 			<button class="button" type="submit">Apply</button>
 		</noscript>
 	</form>
+}
+
+// sortOrderToggle renders a link to href that reverses the sort order. The icon and the hidden text show the current
+// order.
+templ sortOrderToggle(order sortOrder, href string) {
+	<a class="button button--icon sort-order-toggle" href={ href } title="Reverse sort order">
+		if order == sortOrderAsc {
+			@icon("arrow-down-narrow-wide")
+			<span class="visually-hidden">Ascending</span>
+		} else {
+			@icon("arrow-down-wide-narrow")
+			<span class="visually-hidden">Descending</span>
+		}
+	</a>
+}
+
+// genreSelect renders the select "Genre" of a sort form: "All genres" and one option per genre, with the genre with
+// IGDB ID selected chosen (0 for all genres). A change submits the form.
+templ genreSelect(genres []dbgen.Genre, selected int64) {
+	<label class="field field--inline">
+		Genre
+		<select class="input input--small" name="genre" data-auto-submit>
+			<option value="" selected?={ selected == 0 }>All genres</option>
+			for _, genre := range genres {
+				<option value={ strconv.FormatInt(genre.IgdbID, 10) } selected?={ genre.IgdbID == selected }>{ genre.Name }</option>
+			}
+		</select>
+	</label>
 }
 
 // selectBar is the bar of a select form: the number of selected games with the buttons "Select all" and "Select none",

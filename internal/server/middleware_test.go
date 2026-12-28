@@ -40,76 +40,6 @@ func TestChainMiddleware(t *testing.T) {
 	}
 }
 
-func TestRecoverPanic(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	handler := server.recoverPanic(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
-		panic("test panic")
-	}))
-	req := httptest.NewRequest("GET", "/", nil)
-	w := httptest.NewRecorder()
-
-	handler.ServeHTTP(w, req)
-	status := w.Result().StatusCode
-	if status != http.StatusInternalServerError {
-		t.Errorf("recoverPanic() status = %d, want %d", status, http.StatusInternalServerError)
-	}
-	if got := w.Header().Get("Content-Type"); got != "text/html; charset=utf-8" {
-		t.Errorf("recoverPanic() Content-Type = %q, want %q", got, "text/html; charset=utf-8")
-	}
-}
-
-func TestSuccessfulHealthCheck(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name   string
-		path   string
-		status int
-		want   bool
-	}{
-		{"health ok", "/health", 200, true},
-		{"health server error", "/health", 500, false},
-		{"health wrong method", "/health", 405, false},
-		{"other path ok", "/library", 200, false},
-		{"health with trailing slash", "/health/", 200, false},
-		{"health prefix", "/healthz", 200, false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := successfulHealthCheck(tt.path, tt.status); got != tt.want {
-				t.Errorf("successfulHealthCheck(%q, %d) = %v, want %v", tt.path, tt.status, got, tt.want)
-			}
-		})
-	}
-}
-
-func TestRequestLoggingSkipsSuccessfulHealthCheck(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name       string
-		method     string
-		path       string
-		wantLogged bool
-	}{
-		{"health check", http.MethodGet, "/health", false},
-		{"health check with wrong method", http.MethodPost, "/health", true},
-		{"unknown page", http.MethodGet, "/no-such-page", true},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			server := newSignedOutTestServer(t)
-			var buf bytes.Buffer
-			server.logger = slog.New(slog.NewTextHandler(&buf, nil))
-
-			sendRequest(t, server, tt.method, tt.path, "")
-
-			if logged := strings.Contains(buf.String(), "msg=request"); logged != tt.wantLogged {
-				t.Errorf("requestLogging() logged = %v, want %v; log: %q", logged, tt.wantLogged, buf.String())
-			}
-		})
-	}
-}
-
 func TestContentSecurityPolicy(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -158,34 +88,73 @@ func TestContentSecurityPolicyAllowsFaviconStyle(t *testing.T) {
 	}
 }
 
-func TestCSRFProtection(t *testing.T) {
+func TestRequestLoggingSkipsSuccessfulHealthCheck(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name          string
-		method        string
-		path          string
-		secFetchSite  string
-		wantForbidden bool
+		name       string
+		method     string
+		path       string
+		wantLogged bool
 	}{
-		{"cross-site POST", http.MethodPost, "/games/abc/wishlist", "cross-site", true},
-		{"same-origin POST", http.MethodPost, "/games/abc/wishlist", "same-origin", false},
-		{"cross-site GET", http.MethodGet, "/", "cross-site", false},
+		{"health check", http.MethodGet, "/health", false},
+		{"health check with wrong method", http.MethodPost, "/health", true},
+		{"unknown page", http.MethodGet, "/no-such-page", true},
 	}
-
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			server := newTestServer(t)
-			req := httptest.NewRequest(tt.method, tt.path, strings.NewReader(""))
-			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-			req.Header.Set("Sec-Fetch-Site", tt.secFetchSite)
-			w := httptest.NewRecorder()
+			server := newSignedOutTestServer(t)
+			var buf bytes.Buffer
+			server.logger = slog.New(slog.NewTextHandler(&buf, nil))
 
-			server.ServeHTTP(w, req)
+			sendRequest(t, server, tt.method, tt.path, "")
 
-			if (w.Code == http.StatusForbidden) != tt.wantForbidden {
-				t.Errorf("status = %d, want forbidden: %t", w.Code, tt.wantForbidden)
+			if logged := strings.Contains(buf.String(), "msg=request"); logged != tt.wantLogged {
+				t.Errorf("requestLogging() logged = %v, want %v; log: %q", logged, tt.wantLogged, buf.String())
 			}
 		})
+	}
+}
+
+func TestSuccessfulHealthCheck(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name   string
+		path   string
+		status int
+		want   bool
+	}{
+		{"health ok", "/health", 200, true},
+		{"health server error", "/health", 500, false},
+		{"health wrong method", "/health", 405, false},
+		{"other path ok", "/library", 200, false},
+		{"health with trailing slash", "/health/", 200, false},
+		{"health prefix", "/healthz", 200, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := successfulHealthCheck(tt.path, tt.status); got != tt.want {
+				t.Errorf("successfulHealthCheck(%q, %d) = %v, want %v", tt.path, tt.status, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestRecoverPanic(t *testing.T) {
+	t.Parallel()
+	server := newTestServer(t)
+	handler := server.recoverPanic(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
+		panic("test panic")
+	}))
+	req := httptest.NewRequest("GET", "/", nil)
+	w := httptest.NewRecorder()
+
+	handler.ServeHTTP(w, req)
+	status := w.Result().StatusCode
+	if status != http.StatusInternalServerError {
+		t.Errorf("recoverPanic() status = %d, want %d", status, http.StatusInternalServerError)
+	}
+	if got := w.Header().Get("Content-Type"); got != "text/html; charset=utf-8" {
+		t.Errorf("recoverPanic() Content-Type = %q, want %q", got, "text/html; charset=utf-8")
 	}
 }
 
@@ -380,6 +349,37 @@ func TestRequireAdmin(t *testing.T) {
 				t.Errorf("GET /admin/users status = %d, want %d", w.Code, tt.wantStatus)
 			}
 			assertLocation(t, w, "")
+		})
+	}
+}
+
+func TestCSRFProtection(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name          string
+		method        string
+		path          string
+		secFetchSite  string
+		wantForbidden bool
+	}{
+		{"cross-site POST", http.MethodPost, "/games/abc/wishlist", "cross-site", true},
+		{"same-origin POST", http.MethodPost, "/games/abc/wishlist", "same-origin", false},
+		{"cross-site GET", http.MethodGet, "/", "cross-site", false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := newTestServer(t)
+			req := httptest.NewRequest(tt.method, tt.path, strings.NewReader(""))
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			req.Header.Set("Sec-Fetch-Site", tt.secFetchSite)
+			w := httptest.NewRecorder()
+
+			server.ServeHTTP(w, req)
+
+			if (w.Code == http.StatusForbidden) != tt.wantForbidden {
+				t.Errorf("status = %d, want forbidden: %t", w.Code, tt.wantForbidden)
+			}
 		})
 	}
 }

@@ -11,31 +11,6 @@ import (
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 )
 
-// wishlistEntryBuilder returns a function that builds wishlist entries with IGDB IDs counting up from 1.
-// A nil added gives the zero time.
-func wishlistEntryBuilder() func(title string, released, added *time.Time) database.WishlistEntry {
-	var nextID int64
-	return func(title string, released, added *time.Time) database.WishlistEntry {
-		nextID++
-		entry := database.WishlistEntry{
-			Game: dbgen.Game{Title: title, IgdbID: nextID, ReleasedAt: released},
-		}
-		if added != nil {
-			entry.AddedAt = *added
-		}
-		return entry
-	}
-}
-
-// wishlistTitles returns the titles of entries in order.
-func wishlistTitles(entries []database.WishlistEntry) []string {
-	out := make([]string, 0, len(entries))
-	for _, e := range entries {
-		out = append(out, e.Game.Title)
-	}
-	return out
-}
-
 // TestListSortParse checks the defaults of the sort and the order, and that unknown values are rejected.
 func TestListSortParse(t *testing.T) {
 	t.Parallel()
@@ -155,6 +130,31 @@ func TestListSortSort(t *testing.T) {
 	}
 }
 
+// wishlistEntryBuilder returns a function that builds wishlist entries with IGDB IDs counting up from 1.
+// A nil added gives the zero time.
+func wishlistEntryBuilder() func(title string, released, added *time.Time) database.WishlistEntry {
+	var nextID int64
+	return func(title string, released, added *time.Time) database.WishlistEntry {
+		nextID++
+		entry := database.WishlistEntry{
+			Game: dbgen.Game{Title: title, IgdbID: nextID, ReleasedAt: released},
+		}
+		if added != nil {
+			entry.AddedAt = *added
+		}
+		return entry
+	}
+}
+
+// wishlistTitles returns the titles of entries in order.
+func wishlistTitles(entries []database.WishlistEntry) []string {
+	out := make([]string, 0, len(entries))
+	for _, e := range entries {
+		out = append(out, e.Game.Title)
+	}
+	return out
+}
+
 // TestListSortSortSameTitle checks that entries with the same date and title are in the order of their IGDB IDs, also
 // in descending order.
 func TestListSortSortSameTitle(t *testing.T) {
@@ -171,15 +171,6 @@ func TestListSortSortSameTitle(t *testing.T) {
 	if want := []int64{1, 2}; !slices.Equal(got, want) {
 		t.Errorf("Sort() IGDB IDs = %v, want %v", got, want)
 	}
-}
-
-// sortDefaults returns the value of each sort of s with its default order, in the order of the select.
-func sortDefaults[T any](s listSort[T]) []sortSelection {
-	defaults := make([]sortSelection, 0, len(s.Fields))
-	for _, field := range s.Fields {
-		defaults = append(defaults, sortSelection{Field: field.Value, Order: field.DefaultOrder})
-	}
-	return defaults
 }
 
 // TestListSortFields checks the values and the default orders in the table of each page. A wrong line in a table still
@@ -213,6 +204,15 @@ func TestListSortFields(t *testing.T) {
 			t.Errorf("%s = %v, want %v", tt.name, tt.got, tt.want)
 		}
 	}
+}
+
+// sortDefaults returns the value of each sort of s with its default order, in the order of the select.
+func sortDefaults[T any](s listSort[T]) []sortSelection {
+	defaults := make([]sortSelection, 0, len(s.Fields))
+	for _, field := range s.Fields {
+		defaults = append(defaults, sortSelection{Field: field.Value, Order: field.DefaultOrder})
+	}
+	return defaults
 }
 
 // TestLibrarySortDates checks that each library sort uses its own date. Each date gives a different order.
@@ -275,6 +275,75 @@ func TestGameListSortDates(t *testing.T) {
 		if !slices.Equal(got, tt.want) {
 			t.Errorf("Sort(%v) = %v, want %v", selection, got, tt.want)
 		}
+	}
+}
+
+func TestParseGenreID(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		value  string
+		wantID int64
+		wantOK bool
+	}{
+		{"", 0, true},
+		{"12", 12, true},
+		{"0", 0, false},
+		{"-3", 0, false},
+		{"abc", 0, false},
+		{"12.5", 0, false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.value, func(t *testing.T) {
+			id, ok := parseGenreID(tt.value)
+			if id != tt.wantID || ok != tt.wantOK {
+				t.Errorf("parseGenreID(%q) = %d, %v, want %d, %v", tt.value, id, ok, tt.wantID, tt.wantOK)
+			}
+		})
+	}
+}
+
+// TestKnownGenre checks which genre IDs are known. The ID 0 stands for all genres, so it is known too.
+func TestKnownGenre(t *testing.T) {
+	t.Parallel()
+	genres := []dbgen.Genre{{IgdbID: 12}, {IgdbID: 31}}
+
+	tests := []struct {
+		igdbID int64
+		want   bool
+	}{
+		{0, true},
+		{31, true},
+		{99, false},
+	}
+
+	for _, tt := range tests {
+		if got := knownGenre(genres, tt.igdbID); got != tt.want {
+			t.Errorf("knownGenre(%d) = %v, want %v", tt.igdbID, got, tt.want)
+		}
+	}
+}
+
+func TestFilterByGenre(t *testing.T) {
+	t.Parallel()
+	identity := func(id int64) int64 { return id }
+
+	tests := []struct {
+		name    string
+		gameIDs map[int64]bool
+		want    []int64
+	}{
+		{"some games", map[int64]bool{1: true, 3: true}, []int64{1, 3}},
+		{"no games", map[int64]bool{}, []int64{}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := filterByGenre([]int64{1, 2, 3}, identity, tt.gameIDs)
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("filterByGenre() = %v, want %v", got, tt.want)
+			}
+		})
 	}
 }
 

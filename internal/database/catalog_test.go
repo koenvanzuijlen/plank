@@ -2,6 +2,7 @@ package database
 
 import (
 	"errors"
+	"maps"
 	"slices"
 	"testing"
 	"time"
@@ -147,119 +148,6 @@ func TestSaveGameKeepsDLCsFetchedAt(t *testing.T) {
 	}
 }
 
-func TestListCatalogIGDBIDs(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name  string
-		setup func(t *testing.T, store *Store)
-		want  []int64
-	}{
-		{"empty", func(*testing.T, *Store) {}, nil},
-		{"sorted", func(t *testing.T, store *Store) {
-			for _, id := range []int64{300, 100} {
-				if err := store.SaveGame(t.Context(), newCatalogGame(id, "Test Game"), time.Now().UTC()); err != nil {
-					t.Fatalf("SaveGame() failed: %v", err)
-				}
-			}
-			addOwnedGame(t, store, 200)
-		}, []int64{100, 200, 300}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			store := newTestStore(t)
-			tt.setup(t, store)
-
-			got, err := store.ListCatalogIGDBIDs(t.Context())
-			if err != nil {
-				t.Fatalf("ListCatalogIGDBIDs() failed: %v", err)
-			}
-			if !slices.Equal(got, tt.want) {
-				t.Errorf("ListCatalogIGDBIDs() = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestDeleteUnusedGames(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	store := newTestStore(t)
-	now := time.Now().UTC()
-	released := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
-
-	// 100 is in the library, with DLC 201.
-	addOwnedGame(t, store, 100)
-	if err := store.SaveDLCs(ctx, 100, []CatalogGame{newDLC(201, 100, "DLC of library game", released)}, now); err != nil {
-		t.Fatalf("SaveDLCs(100) failed: %v", err)
-	}
-	// 101 is on the wishlist.
-	if err := store.AddToWishlist(ctx, 1, newCatalogGame(101, "Wishlisted"), now); err != nil {
-		t.Fatalf("AddToWishlist() failed: %v", err)
-	}
-	// 102 is in a list.
-	list := createGameList(t, store, 1, "Favorites")
-	if err := store.AddToGameList(ctx, 1, list.ID, newCatalogGame(102, "Listed"), now); err != nil {
-		t.Fatalf("AddToGameList(102) failed: %v", err)
-	}
-	// 103 was only viewed, with DLC 203.
-	if err := store.SaveGame(ctx, newCatalogGame(103, "Viewed"), now); err != nil {
-		t.Fatalf("SaveGame(103) failed: %v", err)
-	}
-	if err := store.SaveDLCs(ctx, 103, []CatalogGame{newDLC(203, 103, "DLC of viewed game", released)}, now); err != nil {
-		t.Fatalf("SaveDLCs(103) failed: %v", err)
-	}
-	// DLC 301 of base game 300 is in a list; 302 is the other DLC of 300.
-	if err := store.SaveGame(ctx, newCatalogGame(300, "Base of listed DLC"), now); err != nil {
-		t.Fatalf("SaveGame(300) failed: %v", err)
-	}
-	dlc301 := newDLC(301, 300, "Listed DLC", released)
-	dlc302 := newDLC(302, 300, "Other DLC", released)
-	if err := store.SaveDLCs(ctx, 300, []CatalogGame{dlc301, dlc302}, now); err != nil {
-		t.Fatalf("SaveDLCs(300) failed: %v", err)
-	}
-	if err := store.AddToGameList(ctx, 1, list.ID, dlc301, now); err != nil {
-		t.Fatalf("AddToGameList(301) failed: %v", err)
-	}
-
-	deleted, err := store.DeleteUnusedGames(ctx)
-	if err != nil {
-		t.Fatalf("DeleteUnusedGames() failed: %v", err)
-	}
-	if deleted != 2 {
-		t.Errorf("DeleteUnusedGames() = %d, want 2", deleted)
-	}
-
-	got, err := store.ListCatalogIGDBIDs(ctx)
-	if err != nil {
-		t.Fatalf("ListCatalogIGDBIDs() failed: %v", err)
-	}
-	want := []int64{100, 101, 102, 201, 300, 301, 302}
-	if !slices.Equal(got, want) {
-		t.Errorf("ListCatalogIGDBIDs() = %v, want %v", got, want)
-	}
-
-	deleted, err = store.DeleteUnusedGames(ctx)
-	if err != nil {
-		t.Fatalf("DeleteUnusedGames() second call failed: %v", err)
-	}
-	if deleted != 0 {
-		t.Errorf("DeleteUnusedGames() second call = %d, want 0", deleted)
-	}
-}
-
-func TestDeleteUnusedGamesEmpty(t *testing.T) {
-	t.Parallel()
-	store := newTestStore(t)
-
-	deleted, err := store.DeleteUnusedGames(t.Context())
-	if err != nil {
-		t.Fatalf("DeleteUnusedGames() failed: %v", err)
-	}
-	if deleted != 0 {
-		t.Errorf("DeleteUnusedGames() = %d, want 0", deleted)
-	}
-}
-
 func TestSaveGameGenres(t *testing.T) {
 	t.Parallel()
 	rpg := CatalogItem{IGDBID: 12, Name: "Role-playing (RPG)"}
@@ -392,32 +280,6 @@ func TestSaveGameCatalogData(t *testing.T) {
 	}
 }
 
-func TestGetGameCompanyRoles(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	store := newTestStore(t)
-
-	game := newCatalogGame(100, "Test Game")
-	game.Companies = []CatalogCompany{
-		newCatalogCompany(908, "CD Projekt RED", true, false),
-		newCatalogCompany(4291, "CD Projekt", true, true),
-		newCatalogCompany(50, "WB Games", false, true),
-	}
-	if err := store.SaveGame(ctx, game, time.Now().UTC()); err != nil {
-		t.Fatalf("SaveGame() failed: %v", err)
-	}
-
-	details := getGame(t, store, 100)
-	wantDevelopers := []string{"CD Projekt", "CD Projekt RED"}
-	if got := companyNames(details.Developers); !slices.Equal(got, wantDevelopers) {
-		t.Errorf("Developers = %v, want %v", got, wantDevelopers)
-	}
-	wantPublishers := []string{"CD Projekt", "WB Games"}
-	if got := companyNames(details.Publishers); !slices.Equal(got, wantPublishers) {
-		t.Errorf("Publishers = %v, want %v", got, wantPublishers)
-	}
-}
-
 // TestSaveGameCompanyFetchedAt checks that a save stores the fetch time of a company, and that a later save replaces
 // it.
 func TestSaveGameCompanyFetchedAt(t *testing.T) {
@@ -459,6 +321,379 @@ func TestSaveGameCompanyWithoutRole(t *testing.T) {
 
 	if _, err := store.GetGame(ctx, 1, 100); !errors.Is(err, ErrGameNotInCatalog) {
 		t.Errorf("GetGame() error = %v, want %v", err, ErrGameNotInCatalog)
+	}
+}
+
+func TestSaveCatalogItems(t *testing.T) {
+	t.Parallel()
+	store := newTestStore(t)
+	items := CatalogItems{
+		Genres:    []CatalogItem{{IGDBID: 31, Name: "Adventure"}, {IGDBID: 12, Name: "Role-playing (RPG)"}},
+		Themes:    []CatalogItem{{IGDBID: 1, Name: "Action"}},
+		GameModes: []CatalogItem{{IGDBID: 1, Name: "Single player"}},
+		Platforms: []CatalogItem{{IGDBID: 48, Name: "PlayStation 4"}, {IGDBID: 6, Name: "PC (Microsoft Windows)"}},
+	}
+	if err := store.SaveCatalogItems(t.Context(), items, time.Now().UTC()); err != nil {
+		t.Fatalf("SaveCatalogItems() failed: %v", err)
+	}
+
+	tests := []struct {
+		table string
+		want  []string
+	}{
+		{"genres", []string{"Role-playing (RPG)", "Adventure"}},
+		{"themes", []string{"Action"}},
+		{"game_modes", []string{"Single player"}},
+		{"platforms", []string{"PC (Microsoft Windows)", "PlayStation 4"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.table, func(t *testing.T) {
+			if got := catalogItemNames(t, store, tt.table); !slices.Equal(got, tt.want) {
+				t.Errorf("%s names = %v, want %v", tt.table, got, tt.want)
+			}
+		})
+	}
+}
+
+// catalogItemNames returns the names of the rows of the catalog table table, by IGDB ID. table is a table name that
+// the test writes as a literal.
+func catalogItemNames(t *testing.T, store *Store, table string) []string {
+	t.Helper()
+	rows, err := store.db.QueryContext(t.Context(), "SELECT name FROM "+table+" ORDER BY igdb_id")
+	if err != nil {
+		t.Fatalf("select %s failed: %v", table, err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	names := []string{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			t.Fatalf("scan %s failed: %v", table, err)
+		}
+		names = append(names, name)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatalf("read %s failed: %v", table, err)
+	}
+	return names
+}
+
+func TestSaveCatalogItemsTwice(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name   string
+		first  []CatalogItem
+		second []CatalogItem
+		want   []string
+	}{
+		{
+			"renamed by IGDB",
+			[]CatalogItem{{IGDBID: 12, Name: "RPG"}},
+			[]CatalogItem{{IGDBID: 12, Name: "Role-playing (RPG)"}},
+			[]string{"Role-playing (RPG)"},
+		},
+		{
+			"left out by IGDB",
+			[]CatalogItem{{IGDBID: 12, Name: "Role-playing (RPG)"}, {IGDBID: 31, Name: "Adventure"}},
+			[]CatalogItem{{IGDBID: 31, Name: "Adventure"}},
+			[]string{"Role-playing (RPG)", "Adventure"},
+		},
+		{
+			"same list",
+			[]CatalogItem{{IGDBID: 31, Name: "Adventure"}},
+			[]CatalogItem{{IGDBID: 31, Name: "Adventure"}},
+			[]string{"Adventure"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := t.Context()
+			store := newTestStore(t)
+
+			if err := store.SaveCatalogItems(ctx, CatalogItems{Genres: tt.first}, time.Now().UTC()); err != nil {
+				t.Fatalf("SaveCatalogItems() first call failed: %v", err)
+			}
+			if err := store.SaveCatalogItems(ctx, CatalogItems{Genres: tt.second}, time.Now().UTC()); err != nil {
+				t.Fatalf("SaveCatalogItems() second call failed: %v", err)
+			}
+
+			if got := catalogItemNames(t, store, "genres"); !slices.Equal(got, tt.want) {
+				t.Errorf("genres names = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestSaveCatalogItemsKeepsGameLinks(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	store := newTestStore(t)
+
+	game := newCatalogGame(100, "Test Game")
+	game.Genres = []CatalogItem{{IGDBID: 12, Name: "RPG"}}
+	if err := store.SaveGame(ctx, game, time.Now().UTC()); err != nil {
+		t.Fatalf("SaveGame() failed: %v", err)
+	}
+	items := CatalogItems{Genres: []CatalogItem{{IGDBID: 12, Name: "Role-playing (RPG)"}}}
+	if err := store.SaveCatalogItems(ctx, items, time.Now().UTC()); err != nil {
+		t.Fatalf("SaveCatalogItems() failed: %v", err)
+	}
+
+	got := itemNames(getGame(t, store, 100).Genres, func(g dbgen.Genre) string { return g.Name })
+	want := []string{"Role-playing (RPG)"}
+	if !slices.Equal(got, want) {
+		t.Errorf("Genres = %v, want %v", got, want)
+	}
+}
+
+func TestSaveCatalogItemsEmpty(t *testing.T) {
+	t.Parallel()
+	store := newTestStore(t)
+
+	if err := store.SaveCatalogItems(t.Context(), CatalogItems{}, time.Now().UTC()); err != nil {
+		t.Fatalf("SaveCatalogItems() = %v, want nil", err)
+	}
+	if got := catalogItemNames(t, store, "genres"); len(got) != 0 {
+		t.Errorf("genres names = %v, want []", got)
+	}
+}
+
+func TestListGenres(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	store := newTestStore(t)
+
+	games := []CatalogGame{
+		{
+			IGDBID: 100,
+			Title:  "First Game",
+			Genres: []CatalogItem{{IGDBID: 31, Name: "Adventure"}, {IGDBID: 12, Name: "Role-playing (RPG)"}},
+		},
+		{
+			IGDBID: 101,
+			Title:  "Second Game",
+			Genres: []CatalogItem{{IGDBID: 12, Name: "Role-playing (RPG)"}},
+		},
+	}
+	for _, game := range games {
+		if err := store.SaveGame(ctx, game, time.Now().UTC()); err != nil {
+			t.Fatalf("SaveGame() failed: %v", err)
+		}
+	}
+
+	genres, err := store.ListGenres(ctx)
+	if err != nil {
+		t.Fatalf("ListGenres() failed: %v", err)
+	}
+	got := itemNames(genres, func(g dbgen.Genre) string { return g.Name })
+	want := []string{"Adventure", "Role-playing (RPG)"}
+	if !slices.Equal(got, want) {
+		t.Errorf("ListGenres() = %v, want %v", got, want)
+	}
+}
+
+func TestListGameIDsWithGenre(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	store := newTestStore(t)
+
+	rpg := CatalogItem{IGDBID: 12, Name: "Role-playing (RPG)"}
+	games := []CatalogGame{
+		{IGDBID: 100, Title: "Game A", Genres: []CatalogItem{{IGDBID: 31, Name: "Adventure"}, rpg}},
+		{IGDBID: 101, Title: "Game B", Genres: []CatalogItem{rpg}},
+	}
+	for _, game := range games {
+		if err := store.SaveGame(ctx, game, time.Now().UTC()); err != nil {
+			t.Fatalf("SaveGame() failed: %v", err)
+		}
+	}
+	gameA := getGame(t, store, 100).Game.ID
+	gameB := getGame(t, store, 101).Game.ID
+
+	tests := []struct {
+		name        string
+		genreIGDBID int64
+		want        map[int64]bool
+	}{
+		{"two games", 12, map[int64]bool{gameA: true, gameB: true}},
+		{"one game", 31, map[int64]bool{gameA: true}},
+		{"unknown genre", 99, map[int64]bool{}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := store.ListGameIDsWithGenre(ctx, tt.genreIGDBID)
+			if err != nil {
+				t.Fatalf("ListGameIDsWithGenre(%d) failed: %v", tt.genreIGDBID, err)
+			}
+			if !maps.Equal(got, tt.want) {
+				t.Errorf("ListGameIDsWithGenre(%d) = %v, want %v", tt.genreIGDBID, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestListGenresOfGames(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	store := newTestStore(t)
+
+	// The genres of game 100 are not in name order, so the test fails when the names come back in insertion order.
+	games := []CatalogGame{
+		{IGDBID: 100, Title: "Game A", Genres: []CatalogItem{
+			{IGDBID: 12, Name: "Role-playing (RPG)"},
+			{IGDBID: 31, Name: "Adventure"},
+		}},
+		{IGDBID: 101, Title: "Game B", Genres: []CatalogItem{{IGDBID: 9, Name: "Puzzle"}}},
+		{IGDBID: 102, Title: "Game C"},
+	}
+	for _, game := range games {
+		if err := store.AddToLibrary(ctx, 1, game, nil, time.Now().UTC()); err != nil {
+			t.Fatalf("AddToLibrary() failed: %v", err)
+		}
+	}
+	gameA := getGame(t, store, 100).Game.ID
+	gameB := getGame(t, store, 101).Game.ID
+	gameC := getGame(t, store, 102).Game.ID
+
+	tests := []struct {
+		name    string
+		gameIDs []int64
+		want    map[int64][]string
+	}{
+		{
+			"several games",
+			[]int64{gameA, gameB, gameC},
+			map[int64][]string{gameA: {"Adventure", "Role-playing (RPG)"}, gameB: {"Puzzle"}},
+		},
+		{"one of the games", []int64{gameB}, map[int64][]string{gameB: {"Puzzle"}}},
+		{"no IDs", nil, map[int64][]string{}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := store.ListGenresOfGames(ctx, tt.gameIDs)
+			if err != nil {
+				t.Fatalf("ListGenresOfGames(%v) failed: %v", tt.gameIDs, err)
+			}
+			if !maps.EqualFunc(got, tt.want, slices.Equal) {
+				t.Errorf("ListGenresOfGames(%v) = %v, want %v", tt.gameIDs, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestListCatalogIGDBIDs(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name  string
+		setup func(t *testing.T, store *Store)
+		want  []int64
+	}{
+		{"empty", func(*testing.T, *Store) {}, nil},
+		{"sorted", func(t *testing.T, store *Store) {
+			for _, id := range []int64{300, 100} {
+				if err := store.SaveGame(t.Context(), newCatalogGame(id, "Test Game"), time.Now().UTC()); err != nil {
+					t.Fatalf("SaveGame() failed: %v", err)
+				}
+			}
+			addOwnedGame(t, store, 200)
+		}, []int64{100, 200, 300}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store := newTestStore(t)
+			tt.setup(t, store)
+
+			got, err := store.ListCatalogIGDBIDs(t.Context())
+			if err != nil {
+				t.Fatalf("ListCatalogIGDBIDs() failed: %v", err)
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("ListCatalogIGDBIDs() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestDeleteUnusedGames(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	store := newTestStore(t)
+	now := time.Now().UTC()
+	released := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
+
+	// 100 is in the library, with DLC 201.
+	addOwnedGame(t, store, 100)
+	if err := store.SaveDLCs(ctx, 100, []CatalogGame{newDLC(201, 100, "DLC of library game", released)}, now); err != nil {
+		t.Fatalf("SaveDLCs(100) failed: %v", err)
+	}
+	// 101 is on the wishlist.
+	if err := store.AddToWishlist(ctx, 1, newCatalogGame(101, "Wishlisted"), now); err != nil {
+		t.Fatalf("AddToWishlist() failed: %v", err)
+	}
+	// 102 is in a list.
+	list := createGameList(t, store, 1, "Favorites")
+	if err := store.AddToGameList(ctx, 1, list.ID, newCatalogGame(102, "Listed"), now); err != nil {
+		t.Fatalf("AddToGameList(102) failed: %v", err)
+	}
+	// 103 was only viewed, with DLC 203.
+	if err := store.SaveGame(ctx, newCatalogGame(103, "Viewed"), now); err != nil {
+		t.Fatalf("SaveGame(103) failed: %v", err)
+	}
+	if err := store.SaveDLCs(ctx, 103, []CatalogGame{newDLC(203, 103, "DLC of viewed game", released)}, now); err != nil {
+		t.Fatalf("SaveDLCs(103) failed: %v", err)
+	}
+	// DLC 301 of base game 300 is in a list; 302 is the other DLC of 300.
+	if err := store.SaveGame(ctx, newCatalogGame(300, "Base of listed DLC"), now); err != nil {
+		t.Fatalf("SaveGame(300) failed: %v", err)
+	}
+	dlc301 := newDLC(301, 300, "Listed DLC", released)
+	dlc302 := newDLC(302, 300, "Other DLC", released)
+	if err := store.SaveDLCs(ctx, 300, []CatalogGame{dlc301, dlc302}, now); err != nil {
+		t.Fatalf("SaveDLCs(300) failed: %v", err)
+	}
+	if err := store.AddToGameList(ctx, 1, list.ID, dlc301, now); err != nil {
+		t.Fatalf("AddToGameList(301) failed: %v", err)
+	}
+
+	deleted, err := store.DeleteUnusedGames(ctx)
+	if err != nil {
+		t.Fatalf("DeleteUnusedGames() failed: %v", err)
+	}
+	if deleted != 2 {
+		t.Errorf("DeleteUnusedGames() = %d, want 2", deleted)
+	}
+
+	got, err := store.ListCatalogIGDBIDs(ctx)
+	if err != nil {
+		t.Fatalf("ListCatalogIGDBIDs() failed: %v", err)
+	}
+	want := []int64{100, 101, 102, 201, 300, 301, 302}
+	if !slices.Equal(got, want) {
+		t.Errorf("ListCatalogIGDBIDs() = %v, want %v", got, want)
+	}
+
+	deleted, err = store.DeleteUnusedGames(ctx)
+	if err != nil {
+		t.Fatalf("DeleteUnusedGames() second call failed: %v", err)
+	}
+	if deleted != 0 {
+		t.Errorf("DeleteUnusedGames() second call = %d, want 0", deleted)
+	}
+}
+
+func TestDeleteUnusedGamesEmpty(t *testing.T) {
+	t.Parallel()
+	store := newTestStore(t)
+
+	deleted, err := store.DeleteUnusedGames(t.Context())
+	if err != nil {
+		t.Fatalf("DeleteUnusedGames() failed: %v", err)
+	}
+	if deleted != 0 {
+		t.Errorf("DeleteUnusedGames() = %d, want 0", deleted)
 	}
 }
 
@@ -536,5 +771,31 @@ func TestAddSavesCatalogData(t *testing.T) {
 				t.Errorf("Themes = %v, want one theme with IGDB ID 17", details.Themes)
 			}
 		})
+	}
+}
+
+func TestGetGameCompanyRoles(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	store := newTestStore(t)
+
+	game := newCatalogGame(100, "Test Game")
+	game.Companies = []CatalogCompany{
+		newCatalogCompany(908, "CD Projekt RED", true, false),
+		newCatalogCompany(4291, "CD Projekt", true, true),
+		newCatalogCompany(50, "WB Games", false, true),
+	}
+	if err := store.SaveGame(ctx, game, time.Now().UTC()); err != nil {
+		t.Fatalf("SaveGame() failed: %v", err)
+	}
+
+	details := getGame(t, store, 100)
+	wantDevelopers := []string{"CD Projekt", "CD Projekt RED"}
+	if got := companyNames(details.Developers); !slices.Equal(got, wantDevelopers) {
+		t.Errorf("Developers = %v, want %v", got, wantDevelopers)
+	}
+	wantPublishers := []string{"CD Projekt", "WB Games"}
+	if got := companyNames(details.Publishers); !slices.Equal(got, wantPublishers) {
+		t.Errorf("Publishers = %v, want %v", got, wantPublishers)
 	}
 }

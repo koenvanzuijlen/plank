@@ -9,6 +9,12 @@ import (
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 )
 
+// ErrInvalidTaskRunStatus is returned when a run is finished with a status other than succeeded or failed.
+var ErrInvalidTaskRunStatus = errors.New("invalid task run status")
+
+// ErrTaskRunNotFound is returned when a task run is finished that was never started.
+var ErrTaskRunNotFound = errors.New("task run not found")
+
 // TaskRunStatus is the result of a task run, stored as text in task_runs.status.
 type TaskRunStatus string
 
@@ -22,12 +28,6 @@ const (
 	// TaskRunStatusInterrupted means that Plank stopped before the run ended.
 	TaskRunStatusInterrupted TaskRunStatus = "interrupted"
 )
-
-// ErrInvalidTaskRunStatus is returned when a run is finished with a status other than succeeded or failed.
-var ErrInvalidTaskRunStatus = errors.New("invalid task run status")
-
-// ErrTaskRunNotFound is returned when a task run is finished that was never started.
-var ErrTaskRunNotFound = errors.New("task run not found")
 
 // StartTaskRun stores the start of a run of task: status running, startedAt, and no end. It replaces the last run of
 // task.
