@@ -2,12 +2,20 @@ package database
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 	"github.com/koenvanzuijlen/plank/internal/igdb"
 )
+
+// ErrPlatformNotFound is returned when a platform isn't in the catalog.
+var ErrPlatformNotFound = errors.New("platform not found")
+
+// ErrPlatformNotForGame is returned when adding a copy on a platform the game isn't released on.
+var ErrPlatformNotForGame = errors.New("game not available on this platform")
 
 // CatalogItem is a catalog record with only an IGDB ID and a name: a platform, a genre, a theme, a game mode, a
 // company, a series or a franchise.
@@ -58,12 +66,6 @@ type PlatformRelease struct {
 	EarlyAccess bool
 }
 
-// GameRelease is the release of a game on the platform with the name PlatformName.
-type GameRelease struct {
-	PlatformName string
-	PlatformRelease
-}
-
 // SaveGame caches game in the catalog, in one transaction. The game is saved as fetched at fetchedAt. Its catalog data
 // replaces the stored data; the cached DLC list (dlcs_fetched_at) is kept.
 func (s *Store) SaveGame(
@@ -78,6 +80,100 @@ func (s *Store) SaveGame(
 		}
 		return nil
 	})
+}
+
+// CatalogItems holds the full IGDB lists of genres, themes, game modes and platforms, as SaveCatalogItems saves them.
+type CatalogItems struct {
+	Genres    []CatalogItem
+	Themes    []CatalogItem
+	GameModes []CatalogItem
+	Platforms []CatalogItem
+}
+
+// SaveCatalogItems upserts every item of items in the catalog, in one transaction. Every item is saved as fetched at
+// fetchedAt. An item that exists gets the new name and fetch time, and keeps its links to games. Items that items
+// leaves out stay in the catalog. Returns an error if an item can't be saved; then nothing is saved.
+func (s *Store) SaveCatalogItems(ctx context.Context, items CatalogItems, fetchedAt time.Time) error {
+	return s.inTx(ctx, func(q *dbgen.Queries) error {
+		if err := upsertEach(ctx, items.Genres, upsertItem(q.UpsertGenre, fetchedAt)); err != nil {
+			return fmt.Errorf("upsert genres: %w", err)
+		}
+		if err := upsertEach(ctx, items.Themes, upsertItem(q.UpsertTheme, fetchedAt)); err != nil {
+			return fmt.Errorf("upsert themes: %w", err)
+		}
+		if err := upsertEach(ctx, items.GameModes, upsertItem(q.UpsertGameMode, fetchedAt)); err != nil {
+			return fmt.Errorf("upsert game modes: %w", err)
+		}
+		if err := upsertEach(ctx, items.Platforms, upsertItem(q.UpsertPlatform, fetchedAt)); err != nil {
+			return fmt.Errorf("upsert platforms: %w", err)
+		}
+		return nil
+	})
+}
+
+// ListGenres returns every genre in the catalog, by name.
+func (s *Store) ListGenres(ctx context.Context) ([]dbgen.Genre, error) {
+	genres, err := s.queries.ListGenres(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list genres: %w", err)
+	}
+	return genres, nil
+}
+
+// ListGameIDsWithGenre returns the internal IDs of the catalog games with the genre with the given IGDB ID, as a set.
+// An unknown genre gives an empty set.
+func (s *Store) ListGameIDsWithGenre(ctx context.Context, genreIGDBID int64) (map[int64]bool, error) {
+	ids, err := s.queries.ListGameIDsByGenreIGDBID(ctx, genreIGDBID)
+	if err != nil {
+		return nil, fmt.Errorf("list game ids by genre igdb id: %w", err)
+	}
+
+	result := make(map[int64]bool, len(ids))
+	for _, id := range ids {
+		result[id] = true
+	}
+
+	return result, nil
+}
+
+// ListGenresOfGames returns the genre names of each game in gameIDs, by internal game ID, each list sorted by name. A
+// game without genres is not in the map.
+func (s *Store) ListGenresOfGames(ctx context.Context, gameIDs []int64) (map[int64][]string, error) {
+	if len(gameIDs) == 0 {
+		return make(map[int64][]string), nil
+	}
+
+	rows, err := s.queries.ListGenreNamesForGameIDs(ctx, gameIDs)
+	if err != nil {
+		return nil, fmt.Errorf("list genre names for game ids: %w", err)
+	}
+
+	result := make(map[int64][]string, len(gameIDs))
+	for _, row := range rows {
+		result[row.GameID] = append(result[row.GameID], row.Name)
+	}
+
+	return result, nil
+}
+
+// ListCatalogIGDBIDs returns the IGDB IDs of every game in the catalog, from low to high.
+func (s *Store) ListCatalogIGDBIDs(ctx context.Context) ([]int64, error) {
+	igdbIDs, err := s.queries.ListGamesIGDBIDs(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list games igdb ids: %w", err)
+	}
+	return igdbIDs, nil
+}
+
+// DeleteUnusedGames deletes the games that nobody uses from the catalog, with their platform links, and returns how
+// many it deleted. A game stays when a user has it in the library, on the wishlist or in a list, or owns it as DLC.
+// The DLC of such a game, its base game and the other DLC of that base game also stay, so their pages stay complete.
+func (s *Store) DeleteUnusedGames(ctx context.Context) (int64, error) {
+	rows, err := s.queries.DeleteUnusedGames(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("delete unused games: %w", err)
+	}
+	return rows, nil
 }
 
 // saveCatalogGame upserts game, replaces its platforms and its other catalog data, and returns the stored game. The
@@ -239,22 +335,56 @@ func replaceGameLinks[P, R any](
 	return nil
 }
 
-// ListCatalogIGDBIDs returns the IGDB IDs of every game in the catalog, from low to high.
-func (s *Store) ListCatalogIGDBIDs(ctx context.Context) ([]int64, error) {
-	igdbIDs, err := s.queries.ListGamesIGDBIDs(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("list games igdb ids: %w", err)
+// upsertEach calls upsert for each item of items, in order, and ignores the returned rows. Returns the first error,
+// with the position of the item.
+func upsertEach[P, R any](ctx context.Context, items []P, upsert func(context.Context, P) (R, error)) error {
+	for i, item := range items {
+		if _, err := upsert(ctx, item); err != nil {
+			return fmt.Errorf("item %d: %w", i, err)
+		}
 	}
-	return igdbIDs, nil
+	return nil
 }
 
-// DeleteUnusedGames deletes the games that nobody uses from the catalog, with their platform links, and returns how
-// many it deleted. A game stays when a user has it in the library, on the wishlist or in a list, or owns it as DLC.
-// The DLC of such a game, its base game and the other DLC of that base game also stay, so their pages stay complete.
-func (s *Store) DeleteUnusedGames(ctx context.Context) (int64, error) {
-	rows, err := s.queries.DeleteUnusedGames(ctx)
-	if err != nil {
-		return 0, fmt.Errorf("delete unused games: %w", err)
+// catalogItemParams is the type set of the sqlc parameters that upsert a catalog item, such as
+// dbgen.UpsertPlatformParams. sqlc generates one struct per table, and these structs have the same fields.
+type catalogItemParams interface {
+	~struct {
+		IgdbID    int64
+		FetchedAt time.Time
+		Name      string
 	}
-	return rows, nil
+}
+
+// upsertItem returns a function that saves a catalog item with upsert, the query of its table, as fetched at
+// fetchedAt.
+func upsertItem[P catalogItemParams, R any](
+	upsert func(context.Context, P) (R, error),
+	fetchedAt time.Time,
+) func(context.Context, CatalogItem) (R, error) {
+	return func(ctx context.Context, item CatalogItem) (R, error) {
+		value := P{
+			IgdbID:    item.IGDBID,
+			FetchedAt: fetchedAt,
+			Name:      item.Name,
+		}
+		return upsert(ctx, value)
+	}
+}
+
+// platformIDFor returns the internal ID of the platform with the given IGDB ID, or nil if platformIGDBID is nil.
+// Returns ErrPlatformNotFound if the platform isn't in the catalog.
+func platformIDFor(ctx context.Context, q *dbgen.Queries, platformIGDBID *int64) (*int64, error) {
+	if platformIGDBID == nil {
+		return nil, nil
+	}
+
+	platform, err := q.GetPlatformByIGDBID(ctx, *platformIGDBID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrPlatformNotFound
+		}
+		return nil, fmt.Errorf("get platform by igdb id: %w", err)
+	}
+	return &platform.ID, nil
 }

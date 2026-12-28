@@ -13,6 +13,12 @@ import (
 // ErrGameNotInCatalog is returned when a game isn't in the catalog: it hasn't been fetched from IGDB yet.
 var ErrGameNotInCatalog = errors.New("game not in the catalog")
 
+// GameRelease is the release of a game on the platform with the name PlatformName.
+type GameRelease struct {
+	PlatformName string
+	PlatformRelease
+}
+
 // GameCatalogData is the data of a game that comes from IGDB. Platforms are the platforms the game is released on.
 // Releases are the release dates per platform, earliest first, with unknown dates last. Genres, Themes, GameModes,
 // Series and Franchises are sorted by name. Developers and Publishers are the companies with that role, sorted by
