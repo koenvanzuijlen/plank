@@ -1,7 +1,6 @@
 package server
 
 import (
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -49,10 +48,7 @@ func TestNewTimelineChart(t *testing.T) {
 		{"Label", chart.Label, "Timeline"},
 		{"Height", svgNumber(chart.Height), "152"},
 		{"AxisY", svgNumber(chart.AxisY), "128"},
-		{"A X", svgNumber(a.X), "230"},
-		{"A Width", svgNumber(a.Width), "202.5"},
-		{"A StartArrow", a.StartArrow, "230,14 224,23 230,32"},
-		{"A EndArrow", a.EndArrow, ""},
+		{"A BarPath", a.BarPath, "M230,14 H429.5 A3,3 0 0 1 432.5,17 V29 A3,3 0 0 1 429.5,32 H230 L224,23 Z"},
 		{"A RowY", svgNumber(a.RowY), "8"},
 		{"A description", aHit.Description, "A"},
 		{"A tooltip X", svgNumber(aHit.Tooltip.X), "230"},
@@ -62,10 +58,10 @@ func TestNewTimelineChart(t *testing.T) {
 		{"A tooltip size", svgNumber(aHit.Tooltip.Width) + "x" + svgNumber(aHit.Tooltip.Height), "320x96"},
 		{"A Item", a.Item.Label, "A"},
 		{"B Label", b.Label, strings.Repeat("B", 29) + "…"},
-		{"B X", svgNumber(b.X), "771.6"},
-		{"B Width", svgNumber(b.Width), "18.4"},
-		{"B StartArrow", b.StartArrow, ""},
-		{"B EndArrow", b.EndArrow, "790,44 796,53 790,62"},
+		{
+			"B BarPath", b.BarPath,
+			"M774.6,44 H790 L796,53 L790,62 H774.6 A3,3 0 0 1 771.6,59 V47 A3,3 0 0 1 774.6,44 Z",
+		},
 		{"B tooltip X", svgNumber(bHit.Tooltip.X), "470"},
 		{"B tooltip Y", svgNumber(bHit.Tooltip.Y), "56"},
 		{"B tooltip Align", string(bHit.Tooltip.Align), "end"},
@@ -77,8 +73,11 @@ func TestNewTimelineChart(t *testing.T) {
 		{"C tooltip Y", svgNumber(cHit.Tooltip.Y), "0"},
 		{"C tooltip Align", string(cHit.Tooltip.Align), "end"},
 		{"C tooltip Above", boolString(cHit.Tooltip.Above), "true"},
-		{"D X", svgNumber(d.X), "320.5"},
-		{"D Width", svgNumber(d.Width), "4"},
+		{
+			"D BarPath", d.BarPath,
+			"M322.5,104 H322.5 A2,2 0 0 1 324.5,106 V120 A2,2 0 0 1 322.5,122 " +
+				"H322.5 A2,2 0 0 1 320.5,120 V106 A2,2 0 0 1 322.5,104 Z",
+		},
 		{"D tooltip X", svgNumber(dHit.Tooltip.X), "320.5"},
 		{"D tooltip Y", svgNumber(dHit.Tooltip.Y), "2"},
 		{"D tooltip Align", string(dHit.Tooltip.Align), "start"},
@@ -132,13 +131,15 @@ func TestNewTimelineChartFullYear(t *testing.T) {
 		{2026, "2026-01-01", "2026-12-31"},
 		{2028, "2028-01-01", "2028-12-31"},
 	}
+	const wantPath = "M233,14 H787 A3,3 0 0 1 790,17 V29 A3,3 0 0 1 787,32 " +
+		"H233 A3,3 0 0 1 230,29 V17 A3,3 0 0 1 233,14 Z"
 	for _, tt := range tests {
 		chart := newTimelineChart("Timeline", tt.year, []timelineItem{timelineBar(t, "A", tt.start, tt.end)}, nil)
-		row := chart.Rows[0]
-		got := []string{svgNumber(row.X), svgNumber(row.Width), row.StartArrow, row.EndArrow, svgNumber(chart.Height)}
-		want := []string{"230", "560", "", "", "96"}
-		if !slices.Equal(got, want) {
-			t.Errorf("newTimelineChart(%d) X, Width, StartArrow, EndArrow, Height = %q, want %q", tt.year, got, want)
+		if got := chart.Rows[0].BarPath; got != wantPath {
+			t.Errorf("newTimelineChart(%d) BarPath = %q, want %q", tt.year, got, wantPath)
+		}
+		if got := svgNumber(chart.Height); got != "96" {
+			t.Errorf("newTimelineChart(%d) Height = %q, want %q", tt.year, got, "96")
 		}
 	}
 }
@@ -158,14 +159,15 @@ func TestNewTimelineChartArrows(t *testing.T) {
 		{"starts on 31 December of the year before", "2025-12-31", "2026-04-01", true, false},
 		{"ends on 31 December", "2026-03-01", "2026-12-31", false, false},
 		{"ends on 1 January of the next year", "2026-03-01", "2027-01-01", false, true},
+		{"longer than the year", "2025-12-31", "2027-01-01", true, true},
 	}
 	for _, tt := range tests {
 		chart := newTimelineChart("Timeline", 2026, []timelineItem{timelineBar(t, "A", tt.start, tt.end)}, nil)
-		row := chart.Rows[0]
-		if got := row.StartArrow != ""; got != tt.wantStart {
+		path := chart.Rows[0].BarPath
+		if got := strings.Contains(path, "L224,23"); got != tt.wantStart {
 			t.Errorf("newTimelineChart() %s: start arrow = %v, want %v", tt.name, got, tt.wantStart)
 		}
-		if got := row.EndArrow != ""; got != tt.wantEnd {
+		if got := strings.Contains(path, "L796,23"); got != tt.wantEnd {
 			t.Errorf("newTimelineChart() %s: end arrow = %v, want %v", tt.name, got, tt.wantEnd)
 		}
 	}

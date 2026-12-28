@@ -55,7 +55,7 @@ templ barChart(chart barChartLayout) {
 }
 
 // timelineChart renders the timeline from its layout: the month grid and labels, one row per playthrough with its label
-// and its bar or diamond in the color of its outcome, the arrows of clipped bars, and the line for today.
+// and its bar or diamond in the color of its outcome, and the line for today. A clipped bar ends in an arrow.
 templ timelineChart(chart timelineLayout) {
 	@chartFrame(chart.chartLayout) {
 		for _, month := range chart.Months {
@@ -91,20 +91,7 @@ templ timelineChart(chart timelineLayout) {
 			if row.Item.Marker {
 				<polygon class={ classes } points={ row.MarkerPoints }></polygon>
 			} else {
-				<rect
-					class={ classes }
-					x={ svgNumber(row.X) }
-					y={ svgNumber(row.Y) }
-					width={ svgNumber(row.Width) }
-					height={ svgNumber(timelineBarHeight) }
-					rx="3"
-				></rect>
-				if row.StartArrow != "" {
-					<polygon class={ classes } points={ row.StartArrow }></polygon>
-				}
-				if row.EndArrow != "" {
-					<polygon class={ classes } points={ row.EndArrow }></polygon>
-				}
+				<path class={ classes } d={ row.BarPath }></path>
 			}
 		}
 		if chart.ShowToday {
