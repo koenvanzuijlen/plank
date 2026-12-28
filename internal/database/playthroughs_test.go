@@ -160,6 +160,19 @@ func TestSetPlaythroughOutcome(t *testing.T) {
 		},
 		{"completed twice", false, "playing", []PlaythroughOutcome{completed, completed}, date(2026, 1, 2), "playing"},
 		{"completed, then playing", false, "playing", []PlaythroughOutcome{completed, playing}, nil, "playing"},
+		{"shelved, then playing", false, "shelved", []PlaythroughOutcome{shelved, playing}, nil, "playing"},
+		{
+			"shelved, then playing, game is completed", false, "completed",
+			[]PlaythroughOutcome{shelved, playing}, nil, "completed",
+		},
+		{
+			"completed, then playing, game is shelved", false, "shelved",
+			[]PlaythroughOutcome{completed, playing}, nil, "shelved",
+		},
+		{
+			"shelved, then completed, game is shelved", false, "shelved",
+			[]PlaythroughOutcome{shelved, completed}, date(2026, 1, 2), "shelved",
+		},
 		{"other playthrough in progress", true, "playing", []PlaythroughOutcome{completed}, date(2026, 1, 2), "playing"},
 		{"game is shelved", false, "shelved", []PlaythroughOutcome{completed}, date(2026, 1, 2), "shelved"},
 	}
