@@ -146,6 +146,65 @@ func TestHandleSignInPage(t *testing.T) {
 	}
 }
 
+// TestHandleSignInPageNext tests that the sign-in form keeps only a local next page in its hidden field.
+func TestHandleSignInPageNext(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		path string
+		want string
+	}{
+		{"next", "/sign-in?next=%2Fgames%2F1942", `name="next" value="/games/1942"`},
+		{"no next", "/sign-in", `name="next" value="/"`},
+		{"other site", "/sign-in?next=https%3A%2F%2Fevil.example%2F", `name="next" value="/"`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			w := sendRequest(t, newSignedOutTestServer(t), http.MethodGet, tt.path, "", nil)
+			if w.Code != http.StatusOK {
+				t.Fatalf("status = %d, want %d", w.Code, http.StatusOK)
+			}
+			assertBodyContains(t, w, tt.want)
+		})
+	}
+}
+
+// TestHandleSignInPageSignedIn tests that a signed-in user goes from the sign-in page to the next page, and that an
+// unknown session sees the form with a cleared cookie.
+func TestHandleSignInPageSignedIn(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name              string
+		newServer         func(*testing.T) *Server
+		cookie            *http.Cookie
+		path              string
+		wantStatus        int
+		wantLocation      string
+		wantClearedCookie bool
+	}{
+		{"next", newTestServer, nil, "/sign-in?next=%2Fgames%2F1942", http.StatusSeeOther, "/games/1942", false},
+		{"no next", newTestServer, nil, "/sign-in", http.StatusSeeOther, "/", false},
+		{"other site", newTestServer, nil, "/sign-in?next=%2F%2Fevil.example%2F", http.StatusSeeOther, "/", false},
+		{
+			"unknown session", newSignedOutTestServer, &http.Cookie{Name: sessionCookieName, Value: "bogus"},
+			"/sign-in", http.StatusOK, "", true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			w := sendRequest(t, tt.newServer(t), http.MethodGet, tt.path, "", tt.cookie)
+			if w.Code != tt.wantStatus {
+				t.Errorf("status = %d, want %d", w.Code, tt.wantStatus)
+			}
+			assertLocation(t, w, tt.wantLocation)
+			cookie := sessionCookie(w)
+			if cleared := cookie != nil && cookie.MaxAge < 0; cleared != tt.wantClearedCookie {
+				t.Errorf("session cookie cleared = %v, want %v (cookie %v)", cleared, tt.wantClearedCookie, cookie)
+			}
+		})
+	}
+}
+
 // TestHandleSignIn tests that sign-in starts a session only for a correct username and password.
 func TestHandleSignIn(t *testing.T) {
 	t.Parallel()
@@ -289,65 +348,6 @@ func repeatSignIn(n int, body string, want int) []signInStep {
 	return steps
 }
 
-// TestHandleSignInPageNext tests that the sign-in form keeps only a local next page in its hidden field.
-func TestHandleSignInPageNext(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name string
-		path string
-		want string
-	}{
-		{"next", "/sign-in?next=%2Fgames%2F1942", `name="next" value="/games/1942"`},
-		{"no next", "/sign-in", `name="next" value="/"`},
-		{"other site", "/sign-in?next=https%3A%2F%2Fevil.example%2F", `name="next" value="/"`},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			w := sendRequest(t, newSignedOutTestServer(t), http.MethodGet, tt.path, "", nil)
-			if w.Code != http.StatusOK {
-				t.Fatalf("status = %d, want %d", w.Code, http.StatusOK)
-			}
-			assertBodyContains(t, w, tt.want)
-		})
-	}
-}
-
-// TestHandleSignInPageSignedIn tests that a signed-in user goes from the sign-in page to the next page, and that an
-// unknown session sees the form with a cleared cookie.
-func TestHandleSignInPageSignedIn(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name              string
-		newServer         func(*testing.T) *Server
-		cookie            *http.Cookie
-		path              string
-		wantStatus        int
-		wantLocation      string
-		wantClearedCookie bool
-	}{
-		{"next", newTestServer, nil, "/sign-in?next=%2Fgames%2F1942", http.StatusSeeOther, "/games/1942", false},
-		{"no next", newTestServer, nil, "/sign-in", http.StatusSeeOther, "/", false},
-		{"other site", newTestServer, nil, "/sign-in?next=%2F%2Fevil.example%2F", http.StatusSeeOther, "/", false},
-		{
-			"unknown session", newSignedOutTestServer, &http.Cookie{Name: sessionCookieName, Value: "bogus"},
-			"/sign-in", http.StatusOK, "", true,
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			w := sendRequest(t, tt.newServer(t), http.MethodGet, tt.path, "", tt.cookie)
-			if w.Code != tt.wantStatus {
-				t.Errorf("status = %d, want %d", w.Code, tt.wantStatus)
-			}
-			assertLocation(t, w, tt.wantLocation)
-			cookie := sessionCookie(w)
-			if cleared := cookie != nil && cookie.MaxAge < 0; cleared != tt.wantClearedCookie {
-				t.Errorf("session cookie cleared = %v, want %v (cookie %v)", cleared, tt.wantClearedCookie, cookie)
-			}
-		})
-	}
-}
-
 // TestHandleSignInNext tests that sign-in redirects to a local next page, and that a failed attempt keeps next.
 func TestHandleSignInNext(t *testing.T) {
 	t.Parallel()
@@ -395,6 +395,25 @@ func TestHandleSignInBeforeSetup(t *testing.T) {
 	}
 }
 
+// TestSessionCookieSecure tests that the session cookie has the Secure attribute when secureCookies is set.
+func TestSessionCookieSecure(t *testing.T) {
+	t.Parallel()
+	for _, secure := range []bool{false, true} {
+		t.Run(map[bool]string{false: "insecure", true: "secure"}[secure], func(t *testing.T) {
+			server := newSignedOutTestServer(t)
+			server.secureCookies = secure
+			w := sendRequest(t, server, http.MethodPost, "/sign-in", validSignInBody, nil)
+			cookie := sessionCookie(w)
+			if cookie == nil {
+				t.Fatal("sign-in set no session cookie")
+			}
+			if cookie.Secure != secure {
+				t.Errorf("Secure = %v, want %v", cookie.Secure, secure)
+			}
+		})
+	}
+}
+
 // TestHandleSignOut tests that sign-out deletes the session, clears the cookie and also works without a cookie.
 func TestHandleSignOut(t *testing.T) {
 	t.Parallel()
@@ -422,24 +441,5 @@ func TestHandleSignOut(t *testing.T) {
 	w = sendRequest(t, server, http.MethodPost, "/sign-out", "", nil)
 	if w.Code != http.StatusSeeOther {
 		t.Errorf("status without cookie = %d, want %d", w.Code, http.StatusSeeOther)
-	}
-}
-
-// TestSessionCookieSecure tests that the session cookie has the Secure attribute when secureCookies is set.
-func TestSessionCookieSecure(t *testing.T) {
-	t.Parallel()
-	for _, secure := range []bool{false, true} {
-		t.Run(map[bool]string{false: "insecure", true: "secure"}[secure], func(t *testing.T) {
-			server := newSignedOutTestServer(t)
-			server.secureCookies = secure
-			w := sendRequest(t, server, http.MethodPost, "/sign-in", validSignInBody, nil)
-			cookie := sessionCookie(w)
-			if cookie == nil {
-				t.Fatal("sign-in set no session cookie")
-			}
-			if cookie.Secure != secure {
-				t.Errorf("Secure = %v, want %v", cookie.Secure, secure)
-			}
-		})
 	}
 }

@@ -84,6 +84,25 @@ func TestHandleCreateUser(t *testing.T) {
 	}
 }
 
+// TestResetPasswordEndsSessions checks that a password reset signs the user out: the old session cookie no longer
+// works.
+func TestResetPasswordEndsSessions(t *testing.T) {
+	t.Parallel()
+	server := newTestServer(t)
+	anna, cookie := addSignedInUser(t, server, "anna")
+
+	w := postForm(t, server, "/admin/users/"+strconv.FormatInt(anna.ID, 10)+"/password", "password=new+password+123")
+	if w.Code != http.StatusSeeOther {
+		t.Fatalf("POST password status = %d, want %d", w.Code, http.StatusSeeOther)
+	}
+
+	w = sendRequest(t, server, http.MethodGet, "/library", "", cookie)
+	if w.Code != http.StatusSeeOther {
+		t.Errorf("GET /library status = %d, want %d", w.Code, http.StatusSeeOther)
+	}
+	assertLocation(t, w, "/sign-in?next=%2Flibrary")
+}
+
 // TestAdminUserActions checks which admin actions on a user succeed, the protection of the own account and the
 // answers for unknown users. The admin has ID 1. "{anna}" in a path is the ID of the user anna.
 func TestAdminUserActions(t *testing.T) {
@@ -203,23 +222,4 @@ func TestAdminUserActionsState(t *testing.T) {
 			t.Errorf("GetUserByUsername() error = %v, want %v", err, database.ErrUserNotFound)
 		}
 	})
-}
-
-// TestResetPasswordEndsSessions checks that a password reset signs the user out: the old session cookie no longer
-// works.
-func TestResetPasswordEndsSessions(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	anna, cookie := addSignedInUser(t, server, "anna")
-
-	w := postForm(t, server, "/admin/users/"+strconv.FormatInt(anna.ID, 10)+"/password", "password=new+password+123")
-	if w.Code != http.StatusSeeOther {
-		t.Fatalf("POST password status = %d, want %d", w.Code, http.StatusSeeOther)
-	}
-
-	w = sendRequest(t, server, http.MethodGet, "/library", "", cookie)
-	if w.Code != http.StatusSeeOther {
-		t.Errorf("GET /library status = %d, want %d", w.Code, http.StatusSeeOther)
-	}
-	assertLocation(t, w, "/sign-in?next=%2Flibrary")
 }

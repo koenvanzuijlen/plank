@@ -8,6 +8,29 @@ import (
 
 var sessionT0 = time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 
+func TestCreateSessionDeletesExpired(t *testing.T) {
+	t.Parallel()
+	store := newTestStore(t)
+	ctx := t.Context()
+	if _, err := store.CompleteSetup(ctx, "koen", "hash"); err != nil {
+		t.Fatalf("CompleteSetup() failed: %v", err)
+	}
+	if _, err := store.CreateSession(ctx, 1, "old", sessionT0); err != nil {
+		t.Fatalf("CreateSession(old) failed: %v", err)
+	}
+	if _, err := store.CreateSession(ctx, 1, "new", sessionT0.Add(31*24*time.Hour)); err != nil {
+		t.Fatalf("CreateSession(new) failed: %v", err)
+	}
+
+	var count int
+	if err := store.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM sessions").Scan(&count); err != nil {
+		t.Fatalf("count sessions: %v", err)
+	}
+	if count != 1 {
+		t.Errorf("session count = %d, want %d", count, 1)
+	}
+}
+
 // TestGetSession checks expiry, renewal and lookup of sessions.
 func TestGetSession(t *testing.T) {
 	t.Parallel()
@@ -78,70 +101,6 @@ func newSessionStore(t *testing.T) *Store {
 	return store
 }
 
-func TestSessionRenewalDue(t *testing.T) {
-	t.Parallel()
-	now := sessionT0
-	tests := []struct {
-		name      string
-		expiresAt time.Time
-		want      bool
-	}{
-		{"full lifetime", now.Add(30 * 24 * time.Hour), false},
-		{"29 days left", now.Add(29 * 24 * time.Hour), false},
-		{"29 days left minus 1s", now.Add(29*24*time.Hour - time.Second), true},
-		{"1 hour left", now.Add(time.Hour), true},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := sessionRenewalDue(tt.expiresAt, now)
-			if got != tt.want {
-				t.Errorf("sessionRenewalDue() = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestCreateSessionDeletesExpired(t *testing.T) {
-	t.Parallel()
-	store := newTestStore(t)
-	ctx := t.Context()
-	if _, err := store.CompleteSetup(ctx, "koen", "hash"); err != nil {
-		t.Fatalf("CompleteSetup() failed: %v", err)
-	}
-	if _, err := store.CreateSession(ctx, 1, "old", sessionT0); err != nil {
-		t.Fatalf("CreateSession(old) failed: %v", err)
-	}
-	if _, err := store.CreateSession(ctx, 1, "new", sessionT0.Add(31*24*time.Hour)); err != nil {
-		t.Fatalf("CreateSession(new) failed: %v", err)
-	}
-
-	var count int
-	if err := store.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM sessions").Scan(&count); err != nil {
-		t.Fatalf("count sessions: %v", err)
-	}
-	if count != 1 {
-		t.Errorf("session count = %d, want %d", count, 1)
-	}
-}
-
-// TestDeleteSession checks that DeleteSession removes a session and that deleting again succeeds.
-func TestDeleteSession(t *testing.T) {
-	t.Parallel()
-	store := newSessionStore(t)
-	ctx := t.Context()
-
-	if err := store.DeleteSession(ctx, "token-a"); err != nil {
-		t.Fatalf("DeleteSession() failed: %v", err)
-	}
-	_, err := store.GetSession(ctx, "token-a", sessionT0.Add(time.Hour))
-	if !errors.Is(err, ErrSessionNotFound) {
-		t.Errorf("GetSession() error = %v, want %v", err, ErrSessionNotFound)
-	}
-	if err := store.DeleteSession(ctx, "token-a"); err != nil {
-		t.Errorf("second DeleteSession() error = %v, want nil", err)
-	}
-}
-
 // TestSessionNonUTC checks that session times in other zones compare by instant, not by text.
 func TestSessionNonUTC(t *testing.T) {
 	t.Parallel()
@@ -176,5 +135,46 @@ func TestSessionNonUTC(t *testing.T) {
 	}
 	if count != 1 {
 		t.Errorf("session count = %d, want %d", count, 1)
+	}
+}
+
+func TestSessionRenewalDue(t *testing.T) {
+	t.Parallel()
+	now := sessionT0
+	tests := []struct {
+		name      string
+		expiresAt time.Time
+		want      bool
+	}{
+		{"full lifetime", now.Add(30 * 24 * time.Hour), false},
+		{"29 days left", now.Add(29 * 24 * time.Hour), false},
+		{"29 days left minus 1s", now.Add(29*24*time.Hour - time.Second), true},
+		{"1 hour left", now.Add(time.Hour), true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := sessionRenewalDue(tt.expiresAt, now)
+			if got != tt.want {
+				t.Errorf("sessionRenewalDue() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestDeleteSession checks that DeleteSession removes a session and that deleting again succeeds.
+func TestDeleteSession(t *testing.T) {
+	t.Parallel()
+	store := newSessionStore(t)
+	ctx := t.Context()
+
+	if err := store.DeleteSession(ctx, "token-a"); err != nil {
+		t.Fatalf("DeleteSession() failed: %v", err)
+	}
+	_, err := store.GetSession(ctx, "token-a", sessionT0.Add(time.Hour))
+	if !errors.Is(err, ErrSessionNotFound) {
+		t.Errorf("GetSession() error = %v, want %v", err, ErrSessionNotFound)
+	}
+	if err := store.DeleteSession(ctx, "token-a"); err != nil {
+		t.Errorf("second DeleteSession() error = %v, want nil", err)
 	}
 }

@@ -147,89 +147,6 @@ func TestHandleGameUncachedIGDBError(t *testing.T) {
 	}
 }
 
-func TestHandleRefreshGame(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name         string
-		path         string
-		change       func(fake *fakeIGDB)
-		wantStatus   int
-		wantLocation string
-	}{
-		{"invalid ID", "/games/abc/refresh", func(*fakeIGDB) {}, http.StatusNotFound, ""},
-		{"unknown to IGDB", "/games/1942/refresh", func(f *fakeIGDB) { f.gameErr = igdb.ErrGameNotFound },
-			http.StatusNotFound, ""},
-		{"IGDB fails", "/games/1942/refresh", func(f *fakeIGDB) { f.gameErr = errors.New("down") },
-			http.StatusInternalServerError, ""},
-		{"DLC fail", "/games/1942/refresh", func(f *fakeIGDB) { f.dlcsErr = errors.New("down") },
-			http.StatusInternalServerError, ""},
-		{"success", "/games/1942/refresh", func(*fakeIGDB) {}, http.StatusSeeOther, "/games/1942"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			server := newTestServer(t)
-			fake := addStaleTestGame(t, server)
-			tt.change(fake)
-
-			w := postForm(t, server, tt.path, "")
-			if w.Code != tt.wantStatus {
-				t.Errorf("POST %s status = %d, want %d", tt.path, w.Code, tt.wantStatus)
-			}
-			if got := w.Header().Get("Location"); got != tt.wantLocation {
-				t.Errorf("POST %s Location = %q, want %q", tt.path, got, tt.wantLocation)
-			}
-		})
-	}
-}
-
-func TestHandleRefreshGameSaves(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	fake := addStaleTestGame(t, server)
-	fake.dlcs = loadIGDBGames(t, "dlcs.json")
-
-	if w := postForm(t, server, "/games/1942/refresh", ""); w.Code != http.StatusSeeOther {
-		t.Fatalf("POST /games/1942/refresh status = %d, want %d", w.Code, http.StatusSeeOther)
-	}
-
-	details := getTestGame(t, server)
-	if details.Game.Title != "The Witcher 3: Wild Hunt" {
-		t.Errorf("refresh title = %v, want %v", details.Game.Title, "The Witcher 3: Wild Hunt")
-	}
-	if !details.Game.FetchedAt.Equal(refreshTime) {
-		t.Errorf("refresh FetchedAt = %v, want %v", details.Game.FetchedAt, refreshTime)
-	}
-	if details.Game.DlcsFetchedAt == nil {
-		t.Fatalf("refresh DlcsFetchedAt = nil, want %v", refreshTime)
-	}
-	if !details.Game.DlcsFetchedAt.Equal(refreshTime) {
-		t.Errorf("refresh DlcsFetchedAt = %v, want %v", *details.Game.DlcsFetchedAt, refreshTime)
-	}
-	if len(details.DLCs) != 8 {
-		t.Errorf("refresh DLCs = %d, want %d", len(details.DLCs), 8)
-	}
-	if fake.dlcsCalls != 1 {
-		t.Errorf("refresh DLCs() calls = %d, want %d", fake.dlcsCalls, 1)
-	}
-}
-
-// TestHandleRefreshGameDLC checks that the refresh of a DLC does not request a list of DLC from IGDB.
-func TestHandleRefreshGameDLC(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	fake := addStaleTestGame(t, server)
-	fake.game = loadIGDBGame(t, "game_by_id_dlc.json")
-
-	w := postForm(t, server, "/games/13166/refresh", "")
-	if w.Code != http.StatusSeeOther {
-		t.Fatalf("POST /games/13166/refresh status = %d, want %d", w.Code, http.StatusSeeOther)
-	}
-	assertLocation(t, w, "/games/13166")
-	if fake.dlcsCalls != 0 {
-		t.Errorf("refresh DLCs() calls = %d, want %d", fake.dlcsCalls, 0)
-	}
-}
-
 // TestHandleGameUpdatedAt checks that the page shows the fetch time of the game in the time zone of the user.
 func TestHandleGameUpdatedAt(t *testing.T) {
 	t.Parallel()
@@ -315,55 +232,6 @@ func TestHandleGameNotInIGDB(t *testing.T) {
 
 	if w.Code != http.StatusNotFound {
 		t.Errorf("status = %d, want %d", w.Code, http.StatusNotFound)
-	}
-}
-
-// TestNewGamePage checks which add forms the game page offers for each kind of game and each place of the game.
-func TestNewGamePage(t *testing.T) {
-	t.Parallel()
-	mainGame := dbgen.Game{IgdbID: 100, GameType: int64(igdb.GameTypeMain)}
-	dlc := dbgen.Game{IgdbID: 201, GameType: int64(igdb.GameTypeDLCAddon)}
-
-	tests := []struct {
-		name          string
-		overview      database.GameOverview
-		wantLibrary   bool
-		wantWishlist  bool
-		wantDLCAdding bool
-	}{
-		{"standalone game, in neither", database.GameOverview{Game: mainGame}, true, true, false},
-		{"standalone game, wishlisted", database.GameOverview{Game: mainGame, Wishlisted: true}, true, false, false},
-		{"standalone game, in the library", database.GameOverview{Game: mainGame, InLibrary: true}, false, false, false},
-		{
-			"DLC, base game in the library",
-			database.GameOverview{Game: dlc, Parent: &mainGame, ParentInLibrary: true},
-			false, false, true,
-		},
-		{
-			"DLC, base game not in the library",
-			database.GameOverview{Game: dlc, Parent: &mainGame},
-			false, false, false,
-		},
-		{
-			"DLC in the library",
-			database.GameOverview{Game: dlc, InLibrary: true, Parent: &mainGame, ParentInLibrary: true},
-			false, false, false,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			page := newGamePage(tt.overview, nil, nil, time.UTC)
-			if page.CanAddToLibrary != tt.wantLibrary {
-				t.Errorf("CanAddToLibrary = %v, want %v", page.CanAddToLibrary, tt.wantLibrary)
-			}
-			if page.CanAddToWishlist != tt.wantWishlist {
-				t.Errorf("CanAddToWishlist = %v, want %v", page.CanAddToWishlist, tt.wantWishlist)
-			}
-			if page.CanAddDLC != tt.wantDLCAdding {
-				t.Errorf("CanAddDLC = %v, want %v", page.CanAddDLC, tt.wantDLCAdding)
-			}
-		})
 	}
 }
 
@@ -743,6 +611,138 @@ func TestHandleGameFacts(t *testing.T) {
 			}
 			for _, unwanted := range tt.wantNotContain {
 				assertBodyNotContains(t, w, unwanted)
+			}
+		})
+	}
+}
+
+func TestHandleRefreshGame(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name         string
+		path         string
+		change       func(fake *fakeIGDB)
+		wantStatus   int
+		wantLocation string
+	}{
+		{"invalid ID", "/games/abc/refresh", func(*fakeIGDB) {}, http.StatusNotFound, ""},
+		{"unknown to IGDB", "/games/1942/refresh", func(f *fakeIGDB) { f.gameErr = igdb.ErrGameNotFound },
+			http.StatusNotFound, ""},
+		{"IGDB fails", "/games/1942/refresh", func(f *fakeIGDB) { f.gameErr = errors.New("down") },
+			http.StatusInternalServerError, ""},
+		{"DLC fail", "/games/1942/refresh", func(f *fakeIGDB) { f.dlcsErr = errors.New("down") },
+			http.StatusInternalServerError, ""},
+		{"success", "/games/1942/refresh", func(*fakeIGDB) {}, http.StatusSeeOther, "/games/1942"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := newTestServer(t)
+			fake := addStaleTestGame(t, server)
+			tt.change(fake)
+
+			w := postForm(t, server, tt.path, "")
+			if w.Code != tt.wantStatus {
+				t.Errorf("POST %s status = %d, want %d", tt.path, w.Code, tt.wantStatus)
+			}
+			if got := w.Header().Get("Location"); got != tt.wantLocation {
+				t.Errorf("POST %s Location = %q, want %q", tt.path, got, tt.wantLocation)
+			}
+		})
+	}
+}
+
+func TestHandleRefreshGameSaves(t *testing.T) {
+	t.Parallel()
+	server := newTestServer(t)
+	fake := addStaleTestGame(t, server)
+	fake.dlcs = loadIGDBGames(t, "dlcs.json")
+
+	if w := postForm(t, server, "/games/1942/refresh", ""); w.Code != http.StatusSeeOther {
+		t.Fatalf("POST /games/1942/refresh status = %d, want %d", w.Code, http.StatusSeeOther)
+	}
+
+	details := getTestGame(t, server)
+	if details.Game.Title != "The Witcher 3: Wild Hunt" {
+		t.Errorf("refresh title = %v, want %v", details.Game.Title, "The Witcher 3: Wild Hunt")
+	}
+	if !details.Game.FetchedAt.Equal(refreshTime) {
+		t.Errorf("refresh FetchedAt = %v, want %v", details.Game.FetchedAt, refreshTime)
+	}
+	if details.Game.DlcsFetchedAt == nil {
+		t.Fatalf("refresh DlcsFetchedAt = nil, want %v", refreshTime)
+	}
+	if !details.Game.DlcsFetchedAt.Equal(refreshTime) {
+		t.Errorf("refresh DlcsFetchedAt = %v, want %v", *details.Game.DlcsFetchedAt, refreshTime)
+	}
+	if len(details.DLCs) != 8 {
+		t.Errorf("refresh DLCs = %d, want %d", len(details.DLCs), 8)
+	}
+	if fake.dlcsCalls != 1 {
+		t.Errorf("refresh DLCs() calls = %d, want %d", fake.dlcsCalls, 1)
+	}
+}
+
+// TestHandleRefreshGameDLC checks that the refresh of a DLC does not request a list of DLC from IGDB.
+func TestHandleRefreshGameDLC(t *testing.T) {
+	t.Parallel()
+	server := newTestServer(t)
+	fake := addStaleTestGame(t, server)
+	fake.game = loadIGDBGame(t, "game_by_id_dlc.json")
+
+	w := postForm(t, server, "/games/13166/refresh", "")
+	if w.Code != http.StatusSeeOther {
+		t.Fatalf("POST /games/13166/refresh status = %d, want %d", w.Code, http.StatusSeeOther)
+	}
+	assertLocation(t, w, "/games/13166")
+	if fake.dlcsCalls != 0 {
+		t.Errorf("refresh DLCs() calls = %d, want %d", fake.dlcsCalls, 0)
+	}
+}
+
+// TestNewGamePage checks which add forms the game page offers for each kind of game and each place of the game.
+func TestNewGamePage(t *testing.T) {
+	t.Parallel()
+	mainGame := dbgen.Game{IgdbID: 100, GameType: int64(igdb.GameTypeMain)}
+	dlc := dbgen.Game{IgdbID: 201, GameType: int64(igdb.GameTypeDLCAddon)}
+
+	tests := []struct {
+		name          string
+		overview      database.GameOverview
+		wantLibrary   bool
+		wantWishlist  bool
+		wantDLCAdding bool
+	}{
+		{"standalone game, in neither", database.GameOverview{Game: mainGame}, true, true, false},
+		{"standalone game, wishlisted", database.GameOverview{Game: mainGame, Wishlisted: true}, true, false, false},
+		{"standalone game, in the library", database.GameOverview{Game: mainGame, InLibrary: true}, false, false, false},
+		{
+			"DLC, base game in the library",
+			database.GameOverview{Game: dlc, Parent: &mainGame, ParentInLibrary: true},
+			false, false, true,
+		},
+		{
+			"DLC, base game not in the library",
+			database.GameOverview{Game: dlc, Parent: &mainGame},
+			false, false, false,
+		},
+		{
+			"DLC in the library",
+			database.GameOverview{Game: dlc, InLibrary: true, Parent: &mainGame, ParentInLibrary: true},
+			false, false, false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			page := newGamePage(tt.overview, nil, nil, time.UTC)
+			if page.CanAddToLibrary != tt.wantLibrary {
+				t.Errorf("CanAddToLibrary = %v, want %v", page.CanAddToLibrary, tt.wantLibrary)
+			}
+			if page.CanAddToWishlist != tt.wantWishlist {
+				t.Errorf("CanAddToWishlist = %v, want %v", page.CanAddToWishlist, tt.wantWishlist)
+			}
+			if page.CanAddDLC != tt.wantDLCAdding {
+				t.Errorf("CanAddDLC = %v, want %v", page.CanAddDLC, tt.wantDLCAdding)
 			}
 		})
 	}

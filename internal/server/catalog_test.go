@@ -390,79 +390,6 @@ func TestCatalogGameFromIGDBMissingFields(t *testing.T) {
 	}
 }
 
-func TestCatalogItemsFromIGDB(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name  string
-		items []igdb.NamedItem
-		want  []database.CatalogItem
-	}{
-		{
-			"two items",
-			[]igdb.NamedItem{{ID: 12, Name: "Role-playing (RPG)"}, {ID: 31, Name: "Adventure"}},
-			[]database.CatalogItem{{IGDBID: 12, Name: "Role-playing (RPG)"}, {IGDBID: 31, Name: "Adventure"}},
-		},
-		{"no items", nil, []database.CatalogItem{}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := catalogItemsFromIGDB(tt.items)
-			if got == nil || !slices.Equal(got, tt.want) {
-				t.Errorf("catalogItemsFromIGDB() = %#v, want %#v", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestCompaniesFromIGDB(t *testing.T) {
-	t.Parallel()
-	involved := func(id int64, name string, developer, publisher bool) igdb.InvolvedCompany {
-		return igdb.InvolvedCompany{Company: igdb.NamedItem{ID: id, Name: name}, Developer: developer, Publisher: publisher}
-	}
-	catalog := func(id int64, name string, developer, publisher bool) database.CatalogCompany {
-		return database.CatalogCompany{
-			IGDBID:    id,
-			Name:      name,
-			Developer: developer,
-			Publisher: publisher,
-		}
-	}
-	tests := []struct {
-		name     string
-		involved []igdb.InvolvedCompany
-		want     []database.CatalogCompany
-	}{
-		{"none", nil, []database.CatalogCompany{}},
-		{
-			"roles kept",
-			[]igdb.InvolvedCompany{involved(908, "CD Projekt RED", true, false), involved(4291, "CD Projekt", false, true)},
-			[]database.CatalogCompany{catalog(908, "CD Projekt RED", true, false), catalog(4291, "CD Projekt", false, true)},
-		},
-		{
-			"no role skipped",
-			[]igdb.InvolvedCompany{involved(946, "Saber Interactive", false, false)},
-			[]database.CatalogCompany{},
-		},
-		{
-			"roles merged",
-			[]igdb.InvolvedCompany{
-				involved(908, "CD Projekt RED", true, false),
-				involved(4291, "CD Projekt", false, true),
-				involved(908, "CD Projekt RED", false, true),
-			},
-			[]database.CatalogCompany{catalog(908, "CD Projekt RED", true, true), catalog(4291, "CD Projekt", false, true)},
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := companiesFromIGDB(tt.involved)
-			if got == nil || !slices.Equal(got, tt.want) {
-				t.Errorf("companiesFromIGDB() = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
 func TestCatalogGameFromIGDB(t *testing.T) {
 	t.Parallel()
 	game := igdb.Game{
@@ -594,5 +521,78 @@ func TestCatalogPlatformsFromIGDBFixture(t *testing.T) {
 		if releasedAt := derefOrNil(got[i].Release.ReleasedAt); releasedAt != tt.want {
 			t.Errorf("platform %d ReleasedAt = %v, want %v", tt.platform, releasedAt, tt.want)
 		}
+	}
+}
+
+func TestCompaniesFromIGDB(t *testing.T) {
+	t.Parallel()
+	involved := func(id int64, name string, developer, publisher bool) igdb.InvolvedCompany {
+		return igdb.InvolvedCompany{Company: igdb.NamedItem{ID: id, Name: name}, Developer: developer, Publisher: publisher}
+	}
+	catalog := func(id int64, name string, developer, publisher bool) database.CatalogCompany {
+		return database.CatalogCompany{
+			IGDBID:    id,
+			Name:      name,
+			Developer: developer,
+			Publisher: publisher,
+		}
+	}
+	tests := []struct {
+		name     string
+		involved []igdb.InvolvedCompany
+		want     []database.CatalogCompany
+	}{
+		{"none", nil, []database.CatalogCompany{}},
+		{
+			"roles kept",
+			[]igdb.InvolvedCompany{involved(908, "CD Projekt RED", true, false), involved(4291, "CD Projekt", false, true)},
+			[]database.CatalogCompany{catalog(908, "CD Projekt RED", true, false), catalog(4291, "CD Projekt", false, true)},
+		},
+		{
+			"no role skipped",
+			[]igdb.InvolvedCompany{involved(946, "Saber Interactive", false, false)},
+			[]database.CatalogCompany{},
+		},
+		{
+			"roles merged",
+			[]igdb.InvolvedCompany{
+				involved(908, "CD Projekt RED", true, false),
+				involved(4291, "CD Projekt", false, true),
+				involved(908, "CD Projekt RED", false, true),
+			},
+			[]database.CatalogCompany{catalog(908, "CD Projekt RED", true, true), catalog(4291, "CD Projekt", false, true)},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := companiesFromIGDB(tt.involved)
+			if got == nil || !slices.Equal(got, tt.want) {
+				t.Errorf("companiesFromIGDB() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestCatalogItemsFromIGDB(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name  string
+		items []igdb.NamedItem
+		want  []database.CatalogItem
+	}{
+		{
+			"two items",
+			[]igdb.NamedItem{{ID: 12, Name: "Role-playing (RPG)"}, {ID: 31, Name: "Adventure"}},
+			[]database.CatalogItem{{IGDBID: 12, Name: "Role-playing (RPG)"}, {IGDBID: 31, Name: "Adventure"}},
+		},
+		{"no items", nil, []database.CatalogItem{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := catalogItemsFromIGDB(tt.items)
+			if got == nil || !slices.Equal(got, tt.want) {
+				t.Errorf("catalogItemsFromIGDB() = %#v, want %#v", got, tt.want)
+			}
+		})
 	}
 }

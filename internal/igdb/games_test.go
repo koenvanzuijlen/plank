@@ -272,6 +272,61 @@ func TestGameByIDEmpty(t *testing.T) {
 	}
 }
 
+func TestGamesByIDs(t *testing.T) {
+	tests := []struct {
+		name         string
+		ids          []int64
+		response     string
+		wantRequests int
+		wantLastBody []string
+		wantGames    int
+	}{
+		{"one request", []int64{1942, 13166}, "game_by_id.json", 1, []string{"where id = (1942,13166)", "limit 500;"}, 1},
+		{"no IDs", nil, "game_by_id.json", 0, nil, 0},
+		{"two requests", numbers(501), "empty.json", 2, []string{"where id = (501)"}, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client, bodies := newRecordingClient(t, readFixture(t, tt.response))
+
+			games, err := client.GamesByIDs(t.Context(), tt.ids)
+			if err != nil {
+				t.Fatalf("GamesByIDs() failed: %v", err)
+			}
+			if len(*bodies) != tt.wantRequests {
+				t.Fatalf("GamesByIDs() requests = %v, want %v", len(*bodies), tt.wantRequests)
+			}
+			for _, want := range tt.wantLastBody {
+				last := (*bodies)[len(*bodies)-1]
+				if !strings.Contains(last, want) {
+					t.Errorf("GamesByIDs() last request body = %v, want it to contain %q", last, want)
+				}
+			}
+			if len(games) != tt.wantGames {
+				t.Errorf("GamesByIDs() returned %d games, want %d", len(games), tt.wantGames)
+			}
+		})
+	}
+}
+
+// numbers returns the integers 1 to n, in order.
+func numbers(n int) []int64 {
+	ids := make([]int64, n)
+	for i := range ids {
+		ids[i] = int64(i + 1)
+	}
+	return ids
+}
+
+func TestGamesByIDsError(t *testing.T) {
+	client := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "boom", http.StatusInternalServerError)
+	})
+	if _, err := client.GamesByIDs(t.Context(), []int64{1942}); err == nil {
+		t.Error("GamesByIDs() error = nil, want an error")
+	}
+}
+
 func TestDLCs(t *testing.T) {
 	client, bodies := newRecordingClient(t, readFixture(t, "dlcs.json"))
 
@@ -325,61 +380,6 @@ func TestDLCsEmpty(t *testing.T) {
 				t.Errorf("DLCs() requests = %v, want %v", len(*bodies), tt.wantRequests)
 			}
 		})
-	}
-}
-
-func TestGamesByIDs(t *testing.T) {
-	tests := []struct {
-		name         string
-		ids          []int64
-		response     string
-		wantRequests int
-		wantLastBody []string
-		wantGames    int
-	}{
-		{"one request", []int64{1942, 13166}, "game_by_id.json", 1, []string{"where id = (1942,13166)", "limit 500;"}, 1},
-		{"no IDs", nil, "game_by_id.json", 0, nil, 0},
-		{"two requests", numbers(501), "empty.json", 2, []string{"where id = (501)"}, 0},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			client, bodies := newRecordingClient(t, readFixture(t, tt.response))
-
-			games, err := client.GamesByIDs(t.Context(), tt.ids)
-			if err != nil {
-				t.Fatalf("GamesByIDs() failed: %v", err)
-			}
-			if len(*bodies) != tt.wantRequests {
-				t.Fatalf("GamesByIDs() requests = %v, want %v", len(*bodies), tt.wantRequests)
-			}
-			for _, want := range tt.wantLastBody {
-				last := (*bodies)[len(*bodies)-1]
-				if !strings.Contains(last, want) {
-					t.Errorf("GamesByIDs() last request body = %v, want it to contain %q", last, want)
-				}
-			}
-			if len(games) != tt.wantGames {
-				t.Errorf("GamesByIDs() returned %d games, want %d", len(games), tt.wantGames)
-			}
-		})
-	}
-}
-
-// numbers returns the integers 1 to n, in order.
-func numbers(n int) []int64 {
-	ids := make([]int64, n)
-	for i := range ids {
-		ids[i] = int64(i + 1)
-	}
-	return ids
-}
-
-func TestGamesByIDsError(t *testing.T) {
-	client := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
-		http.Error(w, "boom", http.StatusInternalServerError)
-	})
-	if _, err := client.GamesByIDs(t.Context(), []int64{1942}); err == nil {
-		t.Error("GamesByIDs() error = nil, want an error")
 	}
 }
 

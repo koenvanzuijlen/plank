@@ -12,6 +12,38 @@ import (
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 )
 
+// TestHandleSettingsExport checks that every signed-in user can open the export page of the settings, and that the
+// page links to the download of the own export.
+func TestHandleSettingsExport(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name       string
+		asUser     bool
+		wantStatus int
+	}{
+		{"admin", false, http.StatusOK},
+		{"user", true, http.StatusOK},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := newTestServer(t)
+			var w *httptest.ResponseRecorder
+			if tt.asUser {
+				_, cookie := addSignedInUser(t, server, "anna")
+				w = sendRequest(t, server, http.MethodGet, "/settings/export", "", cookie)
+			} else {
+				w = getPage(t, server, "/settings/export")
+			}
+
+			if w.Code != tt.wantStatus {
+				t.Fatalf("GET /settings/export status = %d, want %d", w.Code, tt.wantStatus)
+			}
+			assertBodyContains(t, w, `href="/settings/export.json"`)
+		})
+	}
+}
+
 // TestHandleExportJSON checks that the download contains the library, the wishlist and the lists of the user.
 func TestHandleExportJSON(t *testing.T) {
 	t.Parallel()
@@ -98,6 +130,17 @@ func TestHandleExportJSONDatabaseError(t *testing.T) {
 	}
 }
 
+// TestHandleAdminExport checks that the export page links to the download of all users.
+func TestHandleAdminExport(t *testing.T) {
+	t.Parallel()
+	w := getPage(t, newTestServer(t), "/admin/export")
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("GET /admin/export status = %d, want %d", w.Code, http.StatusOK)
+	}
+	assertBodyContains(t, w, `href="/admin/export.json"`)
+}
+
 // TestHandleExportAllJSON checks that the download of all users holds every user with the own data, and no password
 // hash.
 func TestHandleExportAllJSON(t *testing.T) {
@@ -151,49 +194,6 @@ func TestHandleExportAllJSON(t *testing.T) {
 	}
 }
 
-// TestHandleSettingsExport checks that every signed-in user can open the export page of the settings, and that the
-// page links to the download of the own export.
-func TestHandleSettingsExport(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name       string
-		asUser     bool
-		wantStatus int
-	}{
-		{"admin", false, http.StatusOK},
-		{"user", true, http.StatusOK},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			server := newTestServer(t)
-			var w *httptest.ResponseRecorder
-			if tt.asUser {
-				_, cookie := addSignedInUser(t, server, "anna")
-				w = sendRequest(t, server, http.MethodGet, "/settings/export", "", cookie)
-			} else {
-				w = getPage(t, server, "/settings/export")
-			}
-
-			if w.Code != tt.wantStatus {
-				t.Fatalf("GET /settings/export status = %d, want %d", w.Code, tt.wantStatus)
-			}
-			assertBodyContains(t, w, `href="/settings/export.json"`)
-		})
-	}
-}
-
-// TestHandleAdminExport checks that the export page links to the download of all users.
-func TestHandleAdminExport(t *testing.T) {
-	t.Parallel()
-	w := getPage(t, newTestServer(t), "/admin/export")
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("GET /admin/export status = %d, want %d", w.Code, http.StatusOK)
-	}
-	assertBodyContains(t, w, `href="/admin/export.json"`)
-}
-
 // TestAdminExportForbidden checks that a user who is not an admin gets a 403 on the export routes of the admin.
 func TestAdminExportForbidden(t *testing.T) {
 	t.Parallel()
@@ -215,6 +215,31 @@ func TestAdminExportForbidden(t *testing.T) {
 				t.Errorf("GET %s status = %d, want %d", tt.path, w.Code, tt.wantStatus)
 			}
 		})
+	}
+}
+
+// TestNewExportListsEmpty checks that a user without games gets empty lists, not nil lists, so the export file holds []
+// and not null.
+func TestNewExportListsEmpty(t *testing.T) {
+	t.Parallel()
+	library, wishlist := newExportLists(database.ExportData{})
+
+	if library == nil || len(library) != 0 {
+		t.Errorf("newExportLists() library = %#v, want empty and non-nil", library)
+	}
+	if wishlist == nil || len(wishlist) != 0 {
+		t.Errorf("newExportLists() wishlist = %#v, want empty and non-nil", wishlist)
+	}
+}
+
+// TestNewExportGameListsEmpty checks that a user without lists gets an empty list, not a nil list, so the export file
+// holds [] and not null.
+func TestNewExportGameListsEmpty(t *testing.T) {
+	t.Parallel()
+	got := newExportGameLists(nil)
+
+	if got == nil || len(got) != 0 {
+		t.Errorf("newExportGameLists(nil) = %#v, want empty and non-nil", got)
 	}
 }
 
@@ -419,31 +444,6 @@ func TestExportJSON(t *testing.T) {
 	}
 	if string(got) != want {
 		t.Errorf("marshalExportJSON() = %s, want %s", got, want)
-	}
-}
-
-// TestNewExportListsEmpty checks that a user without games gets empty lists, not nil lists, so the export file holds []
-// and not null.
-func TestNewExportListsEmpty(t *testing.T) {
-	t.Parallel()
-	library, wishlist := newExportLists(database.ExportData{})
-
-	if library == nil || len(library) != 0 {
-		t.Errorf("newExportLists() library = %#v, want empty and non-nil", library)
-	}
-	if wishlist == nil || len(wishlist) != 0 {
-		t.Errorf("newExportLists() wishlist = %#v, want empty and non-nil", wishlist)
-	}
-}
-
-// TestNewExportGameListsEmpty checks that a user without lists gets an empty list, not a nil list, so the export file
-// holds [] and not null.
-func TestNewExportGameListsEmpty(t *testing.T) {
-	t.Parallel()
-	got := newExportGameLists(nil)
-
-	if got == nil || len(got) != 0 {
-		t.Errorf("newExportGameLists(nil) = %#v, want empty and non-nil", got)
 	}
 }
 

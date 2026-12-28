@@ -137,6 +137,45 @@ func TestHandleWishlistSelectedOptions(t *testing.T) {
 	}
 }
 
+// TestHandleWishlistsGames checks that the wishlist page shows a wishlisted game.
+func TestHandleWishlistsGames(t *testing.T) {
+	t.Parallel()
+	server := newTestServer(t)
+	wishlistTestGame(t, server)
+	w := getPage(t, server, "/wishlist")
+
+	assertBodyContains(t, w, `href="/games/1942"`)
+}
+
+func TestHandleWishlistEmptyStates(t *testing.T) {
+	t.Parallel()
+	const (
+		empty   = `<p>Your wishlist is empty. <a href="/search">Search for a game</a></p>`
+		noMatch = "No games match the filter."
+	)
+
+	t.Run("empty wishlist", func(t *testing.T) {
+		server := newTestServer(t)
+
+		w := getPage(t, server, "/wishlist")
+		assertBodyContains(t, w, empty)
+		assertBodyNotContains(t, w, noMatch)
+	})
+
+	t.Run("filter without matches", func(t *testing.T) {
+		server := newTestServer(t)
+		fake := addTestGame(t, server)
+		fake.game = igdb.Game{ID: 2000, Name: "No Genre Game"}
+		if w := postForm(t, server, "/games/2000/wishlist", ""); w.Code != http.StatusSeeOther {
+			t.Fatalf("wishlist status = %d, want %d", w.Code, http.StatusSeeOther)
+		}
+
+		w := getPage(t, server, "/wishlist?genre=12")
+		assertBodyContains(t, w, noMatch)
+		assertBodyNotContains(t, w, empty)
+	})
+}
+
 func TestHandleAddToWishlistValidation(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -198,43 +237,25 @@ func TestHandleAddToWishlistNext(t *testing.T) {
 	}
 }
 
-// TestHandleWishlistsGames checks that the wishlist page shows a wishlisted game.
-func TestHandleWishlistsGames(t *testing.T) {
+// TestHandleAddToWishlistDLC checks that a DLC gets a 400 and is not added to the wishlist.
+func TestHandleAddToWishlistDLC(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
-	wishlistTestGame(t, server)
-	w := getPage(t, server, "/wishlist")
+	server.igdbClient = &fakeIGDB{game: loadIGDBGames(t, "game_by_id_dlc.json")[0]}
+	w := postForm(t, server, "/games/13166/wishlist", "")
 
-	assertBodyContains(t, w, `href="/games/1942"`)
-}
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("status = %d, want %d", w.Code, http.StatusBadRequest)
+	}
+	assertLocation(t, w, "")
 
-func TestHandleWishlistEmptyStates(t *testing.T) {
-	t.Parallel()
-	const (
-		empty   = `<p>Your wishlist is empty. <a href="/search">Search for a game</a></p>`
-		noMatch = "No games match the filter."
-	)
-
-	t.Run("empty wishlist", func(t *testing.T) {
-		server := newTestServer(t)
-
-		w := getPage(t, server, "/wishlist")
-		assertBodyContains(t, w, empty)
-		assertBodyNotContains(t, w, noMatch)
-	})
-
-	t.Run("filter without matches", func(t *testing.T) {
-		server := newTestServer(t)
-		fake := addTestGame(t, server)
-		fake.game = igdb.Game{ID: 2000, Name: "No Genre Game"}
-		if w := postForm(t, server, "/games/2000/wishlist", ""); w.Code != http.StatusSeeOther {
-			t.Fatalf("wishlist status = %d, want %d", w.Code, http.StatusSeeOther)
-		}
-
-		w := getPage(t, server, "/wishlist?genre=12")
-		assertBodyContains(t, w, noMatch)
-		assertBodyNotContains(t, w, empty)
-	})
+	wishlist, err := server.store.ListWishlist(t.Context(), testUserID)
+	if err != nil {
+		t.Fatalf("ListWishlist() failed: %v", err)
+	}
+	if len(wishlist) != 0 {
+		t.Errorf("number of wishlisted games = %d, want 0", len(wishlist))
+	}
 }
 
 func TestHandleRemoveFromWishlist(t *testing.T) {
@@ -264,27 +285,6 @@ func TestHandleRemoveFromWishlistKeepsLibraryGame(t *testing.T) {
 
 	w = getPage(t, server, "/library")
 	assertBodyContains(t, w, `href="/games/1942"`)
-}
-
-// TestHandleAddToWishlistDLC checks that a DLC gets a 400 and is not added to the wishlist.
-func TestHandleAddToWishlistDLC(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	server.igdbClient = &fakeIGDB{game: loadIGDBGames(t, "game_by_id_dlc.json")[0]}
-	w := postForm(t, server, "/games/13166/wishlist", "")
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("status = %d, want %d", w.Code, http.StatusBadRequest)
-	}
-	assertLocation(t, w, "")
-
-	wishlist, err := server.store.ListWishlist(t.Context(), testUserID)
-	if err != nil {
-		t.Fatalf("ListWishlist() failed: %v", err)
-	}
-	if len(wishlist) != 0 {
-		t.Errorf("number of wishlisted games = %d, want 0", len(wishlist))
-	}
 }
 
 // TestParseWishlistQuery checks the defaults of the wishlist query, and that unknown values are rejected.

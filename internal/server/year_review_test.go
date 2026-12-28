@@ -124,6 +124,29 @@ func TestHandleYearReviewCompletionsChart(t *testing.T) {
 	}
 }
 
+// playingTestPlaythrough returns the ID of the playthrough of The Witcher 3 (1942) with the outcome playing. It fails
+// the test if there is none.
+func playingTestPlaythrough(t *testing.T, server *Server) int64 {
+	t.Helper()
+	for _, row := range getTestGame(t, server).Playthroughs {
+		if row.Playthrough.Outcome == "playing" {
+			return row.Playthrough.ID
+		}
+	}
+	t.Fatal("no playthrough with the outcome playing")
+	return 0
+}
+
+// completeTestPlaythrough sets the outcome of the playthrough with playthroughID of The Witcher 3 (1942) to completed.
+// It fails the test if the response is not a redirect.
+func completeTestPlaythrough(t *testing.T, server *Server, playthroughID int64) {
+	t.Helper()
+	path := fmt.Sprintf("/games/1942/playthroughs/%d/outcome", playthroughID)
+	if w := postForm(t, server, path, "outcome=completed"); w.Code != http.StatusSeeOther {
+		t.Fatalf("POST %s status = %d, want %d", path, w.Code, http.StatusSeeOther)
+	}
+}
+
 // TestHandleYearReviewTopRated checks that the section "Highest rated" shows a rated game with a playthrough in the
 // year, and does not show without a rating.
 func TestHandleYearReviewTopRated(t *testing.T) {
@@ -151,83 +174,6 @@ func TestHandleYearReviewTopRated(t *testing.T) {
 			}
 			for _, unwanted := range tt.wantNot {
 				assertBodyNotContains(t, w, unwanted)
-			}
-		})
-	}
-}
-
-// playingTestPlaythrough returns the ID of the playthrough of The Witcher 3 (1942) with the outcome playing. It fails
-// the test if there is none.
-func playingTestPlaythrough(t *testing.T, server *Server) int64 {
-	t.Helper()
-	for _, row := range getTestGame(t, server).Playthroughs {
-		if row.Playthrough.Outcome == "playing" {
-			return row.Playthrough.ID
-		}
-	}
-	t.Fatal("no playthrough with the outcome playing")
-	return 0
-}
-
-// completeTestPlaythrough sets the outcome of the playthrough with playthroughID of The Witcher 3 (1942) to completed.
-// It fails the test if the response is not a redirect.
-func completeTestPlaythrough(t *testing.T, server *Server, playthroughID int64) {
-	t.Helper()
-	path := fmt.Sprintf("/games/1942/playthroughs/%d/outcome", playthroughID)
-	if w := postForm(t, server, path, "outcome=completed"); w.Code != http.StatusSeeOther {
-		t.Fatalf("POST %s status = %d, want %d", path, w.Code, http.StatusSeeOther)
-	}
-}
-
-// TestNewYearReviewPage checks which links and sections the page has on 14 December 2026: for a year without data, for
-// the first year, for a playthrough in progress, for a completed playthrough, and for an added game.
-func TestNewYearReviewPage(t *testing.T) {
-	t.Parallel()
-	inProgress := yearReviewData{
-		Playthroughs: []database.YearPlaythrough{timelineTestRow(t, "Hades II", nil, "playing", "2026-12-01", "", "")},
-	}
-	completed := yearReviewData{
-		Playthroughs: []database.YearPlaythrough{
-			timelineTestRow(t, "Celeste", nil, "completed", "2026-03-01", "2026-03-05", ""),
-		},
-		CompletionDates: []time.Time{timelineDate(t, "2026-03-05")},
-	}
-	type summary struct {
-		PreviousURL, NextURL                                string
-		Empty, HasPlaythroughs, HasMonthsChart, HasFinishes bool
-	}
-	tests := []struct {
-		name string
-		data yearReviewData
-		year int
-		want summary
-	}{
-		{
-			"past year without data", yearReviewData{}, 2025,
-			summary{PreviousURL: "/stats/2024", NextURL: "/stats/2026", Empty: true},
-		},
-		{"current year without data", yearReviewData{}, 2026, summary{PreviousURL: "/stats/2025", Empty: true}},
-		{"first year", yearReviewData{}, 1000, summary{NextURL: "/stats/1001", Empty: true}},
-		{"in progress", inProgress, 2026, summary{PreviousURL: "/stats/2025", HasPlaythroughs: true}},
-		{
-			"completed", completed, 2026,
-			summary{PreviousURL: "/stats/2025", HasPlaythroughs: true, HasMonthsChart: true, HasFinishes: true},
-		},
-		{"only an added game", yearReviewData{GamesAdded: 1}, 2026, summary{PreviousURL: "/stats/2025"}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			page := newYearReviewPage(tt.data, tt.year, timelineDate(t, "2026-12-14"))
-			got := summary{
-				PreviousURL:     page.PreviousURL,
-				NextURL:         page.NextURL,
-				Empty:           page.Empty,
-				HasPlaythroughs: page.HasPlaythroughs,
-				HasMonthsChart:  page.MonthsChart != nil,
-				HasFinishes:     page.FinishTimes != nil,
-			}
-			if got != tt.want {
-				t.Errorf("newYearReviewPage() = %+v, want %+v", got, tt.want)
 			}
 		})
 	}
@@ -483,6 +429,60 @@ func TestParseYear(t *testing.T) {
 	}
 }
 
+// TestNewYearReviewPage checks which links and sections the page has on 14 December 2026: for a year without data, for
+// the first year, for a playthrough in progress, for a completed playthrough, and for an added game.
+func TestNewYearReviewPage(t *testing.T) {
+	t.Parallel()
+	inProgress := yearReviewData{
+		Playthroughs: []database.YearPlaythrough{timelineTestRow(t, "Hades II", nil, "playing", "2026-12-01", "", "")},
+	}
+	completed := yearReviewData{
+		Playthroughs: []database.YearPlaythrough{
+			timelineTestRow(t, "Celeste", nil, "completed", "2026-03-01", "2026-03-05", ""),
+		},
+		CompletionDates: []time.Time{timelineDate(t, "2026-03-05")},
+	}
+	type summary struct {
+		PreviousURL, NextURL                                string
+		Empty, HasPlaythroughs, HasMonthsChart, HasFinishes bool
+	}
+	tests := []struct {
+		name string
+		data yearReviewData
+		year int
+		want summary
+	}{
+		{
+			"past year without data", yearReviewData{}, 2025,
+			summary{PreviousURL: "/stats/2024", NextURL: "/stats/2026", Empty: true},
+		},
+		{"current year without data", yearReviewData{}, 2026, summary{PreviousURL: "/stats/2025", Empty: true}},
+		{"first year", yearReviewData{}, 1000, summary{NextURL: "/stats/1001", Empty: true}},
+		{"in progress", inProgress, 2026, summary{PreviousURL: "/stats/2025", HasPlaythroughs: true}},
+		{
+			"completed", completed, 2026,
+			summary{PreviousURL: "/stats/2025", HasPlaythroughs: true, HasMonthsChart: true, HasFinishes: true},
+		},
+		{"only an added game", yearReviewData{GamesAdded: 1}, 2026, summary{PreviousURL: "/stats/2025"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			page := newYearReviewPage(tt.data, tt.year, timelineDate(t, "2026-12-14"))
+			got := summary{
+				PreviousURL:     page.PreviousURL,
+				NextURL:         page.NextURL,
+				Empty:           page.Empty,
+				HasPlaythroughs: page.HasPlaythroughs,
+				HasMonthsChart:  page.MonthsChart != nil,
+				HasFinishes:     page.FinishTimes != nil,
+			}
+			if got != tt.want {
+				t.Errorf("newYearReviewPage() = %+v, want %+v", got, tt.want)
+			}
+		})
+	}
+}
+
 // TestCompletedIn checks that completedIn returns only the completed playthroughs with a finish date in the year, in the
 // order of the rows.
 func TestCompletedIn(t *testing.T) {
@@ -537,54 +537,6 @@ func TestStatChange(t *testing.T) {
 		if got := change.Label(); got != tt.wantLabel {
 			t.Errorf("statChange{%d}.Label() = %q, want %q", tt.diff, got, tt.wantLabel)
 		}
-	}
-}
-
-// TestStatChangeTextRenders checks that an increase and a decrease render a colored trend arrow, the amount without a
-// sign and the label for screen readers, and that no change renders as plain text.
-func TestStatChangeTextRenders(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name    string
-		diff    int
-		want    []string
-		wantNot []string
-	}{
-		{
-			"increase", 5,
-			[]string{
-				`class="stat-change stat-change--up"`,
-				`lucide-trending-up`,
-				`<span class="visually-hidden">Up 5 from 2024</span>`,
-				` from 2024`,
-			},
-			nil,
-		},
-		{
-			"decrease", -3,
-			[]string{`class="stat-change stat-change--down"`, `lucide-trending-down`, `Down 3 from 2024`},
-			[]string{"−", "-3"},
-		},
-		{"no change", 0, []string{"Same as 2024"}, []string{"stat-change", "lucide"}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			var buf bytes.Buffer
-			if err := statChangeText(statChange{Diff: tt.diff, Previous: "2024"}).Render(t.Context(), &buf); err != nil {
-				t.Fatalf("statChangeText() Render failed: %v", err)
-			}
-			html := buf.String()
-			for _, want := range tt.want {
-				if !strings.Contains(html, want) {
-					t.Errorf("statChangeText() output does not contain %s", want)
-				}
-			}
-			for _, unwanted := range tt.wantNot {
-				if strings.Contains(html, unwanted) {
-					t.Errorf("statChangeText() output contains %s", unwanted)
-				}
-			}
-		})
 	}
 }
 
@@ -838,5 +790,53 @@ func TestPlaythroughLabel(t *testing.T) {
 		if got := playthroughLabel(tt.title, tt.name); got != tt.want {
 			t.Errorf("playthroughLabel(%q) = %q, want %q", tt.title, got, tt.want)
 		}
+	}
+}
+
+// TestStatChangeTextRenders checks that an increase and a decrease render a colored trend arrow, the amount without a
+// sign and the label for screen readers, and that no change renders as plain text.
+func TestStatChangeTextRenders(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name    string
+		diff    int
+		want    []string
+		wantNot []string
+	}{
+		{
+			"increase", 5,
+			[]string{
+				`class="stat-change stat-change--up"`,
+				`lucide-trending-up`,
+				`<span class="visually-hidden">Up 5 from 2024</span>`,
+				` from 2024`,
+			},
+			nil,
+		},
+		{
+			"decrease", -3,
+			[]string{`class="stat-change stat-change--down"`, `lucide-trending-down`, `Down 3 from 2024`},
+			[]string{"−", "-3"},
+		},
+		{"no change", 0, []string{"Same as 2024"}, []string{"stat-change", "lucide"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			if err := statChangeText(statChange{Diff: tt.diff, Previous: "2024"}).Render(t.Context(), &buf); err != nil {
+				t.Fatalf("statChangeText() Render failed: %v", err)
+			}
+			html := buf.String()
+			for _, want := range tt.want {
+				if !strings.Contains(html, want) {
+					t.Errorf("statChangeText() output does not contain %s", want)
+				}
+			}
+			for _, unwanted := range tt.wantNot {
+				if strings.Contains(html, unwanted) {
+					t.Errorf("statChangeText() output contains %s", unwanted)
+				}
+			}
+		})
 	}
 }

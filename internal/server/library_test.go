@@ -14,240 +14,6 @@ import (
 	"github.com/koenvanzuijlen/plank/internal/igdb"
 )
 
-func TestHandleAddToLibraryValidation(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name       string
-		path       string
-		body       string
-		wantStatus int
-	}{
-		{"invalid id", "/games/abc/library", "platform_id=6", http.StatusNotFound},
-		{"negative id", "/games/-1/library", "platform_id=6", http.StatusNotFound},
-		{"invalid platform", "/games/1942/library", "platform_id=abc", http.StatusBadRequest},
-		{"negative platform", "/games/1942/library", "platform_id=-1", http.StatusBadRequest},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			server := newTestServer(t)
-			w := postForm(t, server, tt.path, tt.body)
-
-			if w.Code != tt.wantStatus {
-				t.Errorf("status = %d, want %d", w.Code, tt.wantStatus)
-			}
-		})
-	}
-}
-
-func TestHandleAddToLibrary(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name          string
-		path          string
-		body          string
-		fake          *fakeIGDB
-		wantStatus    int
-		wantLocation  string
-		wantPlatforms []int64
-	}{
-		{"owned", "/games/1942/library", "platform_id=6", &fakeIGDB{game: loadIGDBGames(t, "game_by_id.json")[0]}, http.StatusSeeOther, "/games/1942", []int64{6}},
-		{"not owned", "/games/1942/library", "platform_id=", &fakeIGDB{game: loadIGDBGames(t, "game_by_id.json")[0]}, http.StatusSeeOther, "/games/1942", nil},
-		{"no platform field", "/games/1942/library", "", &fakeIGDB{game: loadIGDBGames(t, "game_by_id.json")[0]}, http.StatusSeeOther, "/games/1942", nil},
-		{"game not on platform", "/games/1942/library", "platform_id=999", &fakeIGDB{game: loadIGDBGames(t, "game_by_id.json")[0]}, http.StatusBadRequest, "", nil},
-		{"not found", "/games/1942/library", "platform_id=6", &fakeIGDB{gameErr: igdb.ErrGameNotFound}, http.StatusNotFound, "", nil},
-		{"igdb error", "/games/1942/library", "platform_id=6", &fakeIGDB{gameErr: errors.New("IGDB failure")}, http.StatusInternalServerError, "", nil},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			server := newTestServer(t)
-			server.igdbClient = tt.fake
-			w := postForm(t, server, tt.path, tt.body)
-
-			if w.Code != tt.wantStatus {
-				t.Errorf("status = %d, want %d", w.Code, tt.wantStatus)
-			}
-			assertLocation(t, w, tt.wantLocation)
-
-			games, err := server.store.ListLibrary(t.Context(), testUserID)
-			if err != nil {
-				t.Fatalf("ListLibrary() failed: %v", err)
-			}
-			if tt.wantStatus != http.StatusSeeOther {
-				if len(games) != 0 {
-					t.Errorf("number of games = %d, want 0", len(games))
-				}
-				return
-			}
-
-			details := getTestGame(t, server)
-			if len(details.OwnedPlatforms) != len(tt.wantPlatforms) {
-				t.Fatalf("len(Platforms) = %d, want %d", len(details.OwnedPlatforms), len(tt.wantPlatforms))
-			}
-			for i, want := range tt.wantPlatforms {
-				if got := details.OwnedPlatforms[i].IgdbID; got != want {
-					t.Errorf("Platforms[%d].IgdbID = %d, want %d", i, got, want)
-				}
-			}
-		})
-	}
-}
-
-// TestHandleAddToLibraryNext checks that adding to the library redirects to form value next when it is a local path,
-// to the home page when it is not, and to the game page without next.
-func TestHandleAddToLibraryNext(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name         string
-		body         string
-		wantLocation string
-	}{
-		{"no next", "platform_id=6", "/games/1942"},
-		{"search page", "platform_id=6&next=%2Fsearch%3Fq%3Dwitcher%23result-1942", "/search?q=witcher#result-1942"},
-		{"other site", "platform_id=6&next=https%3A%2F%2Fexample.com", "/"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			server := newTestServer(t)
-			server.igdbClient = &fakeIGDB{game: loadIGDBGames(t, "game_by_id.json")[0]}
-			w := postForm(t, server, "/games/1942/library", tt.body)
-
-			if w.Code != http.StatusSeeOther {
-				t.Errorf("status = %d, want %d", w.Code, http.StatusSeeOther)
-			}
-			assertLocation(t, w, tt.wantLocation)
-		})
-	}
-}
-
-func TestHandleAddToLibraryDLC(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	fake := addTestGameWithDLCs(t, server)
-
-	previous := fake.game
-	fake.game = testDLCGame(t)
-	w := getGamePage(t, server, 12503)
-	fake.game = previous
-	assertBodyContains(t, w, `action="`+testAddDLCPath+`"`)
-	assertBodyNotContains(t, w, "Not in your library.")
-
-	w = postAddTestDLC(t, server, fake)
-	if w.Code != http.StatusSeeOther {
-		t.Fatalf("status = %d, want %d", w.Code, http.StatusSeeOther)
-	}
-	assertLocation(t, w, "/games/12503")
-
-	callsBefore := fake.dlcsCalls
-	w = getGamePage(t, server, 12503)
-	assertBodyContains(t, w, `DLC of <a href="/games/1942">`)
-	assertBodyContains(t, w, "Not owned on any platform.")
-	assertBodyContains(t, w, `Ownership of this DLC is managed on the page of <a href="/games/1942">`)
-	if fake.dlcsCalls != callsBefore {
-		t.Errorf("dlcsCalls = %d, want %d", fake.dlcsCalls, callsBefore)
-	}
-
-	w = getTestGamePage(t, server)
-	assertBodyContains(t, w, `<a href="/games/12503" class="game-card">`)
-	assertBodyContains(t, w, `<span class="badge badge--backlog" role="img"`)
-	assertBodyNotContains(t, w, `action="`+testAddDLCPath+`"`)
-}
-
-// TestHandleAddToLibraryDLCWithPlatform checks that an add of a DLC with a platform gets a 400.
-func TestHandleAddToLibraryDLCWithPlatform(t *testing.T) {
-	t.Parallel()
-	w := postAddDLCVariant(t, testDLCGame(t), "platform_id=6")
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("status = %d, want %d", w.Code, http.StatusBadRequest)
-	}
-}
-
-// postAddDLCVariant adds Hearts of Stone to a library that has The Witcher 3 and its DLCs, with IGDB serving dlc and
-// the form body given, and returns the response.
-func postAddDLCVariant(t *testing.T, dlc igdb.Game, body string) *httptest.ResponseRecorder {
-	t.Helper()
-	server := newTestServer(t)
-	fake := addTestGameWithDLCs(t, server)
-	fake.game = dlc
-	return postForm(t, server, "/games/"+strconv.FormatInt(dlc.ID, 10)+"/library", body)
-}
-
-// TestHandleAddToLibraryDLCWithoutParent checks that a DLC for which IGDB has no base game gets a 400.
-func TestHandleAddToLibraryDLCWithoutParent(t *testing.T) {
-	t.Parallel()
-	dlc := testDLCGame(t)
-	dlc.ParentGameID = 0
-
-	w := postAddDLCVariant(t, dlc, "")
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("status = %d, want %d", w.Code, http.StatusBadRequest)
-	}
-}
-
-// TestHandleAddToLibraryDLCNotOfBase checks that a DLC that is not in the stored DLC of its base game gets a 404.
-func TestHandleAddToLibraryDLCNotOfBase(t *testing.T) {
-	t.Parallel()
-	dlc := testDLCGame(t)
-	dlc.ID = 999999
-
-	w := postAddDLCVariant(t, dlc, "")
-	if w.Code != http.StatusNotFound {
-		t.Errorf("status = %d, want %d", w.Code, http.StatusNotFound)
-	}
-}
-
-func TestHandleAddToLibraryDLCBaseNotInLibrary(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	server.igdbClient = &fakeIGDB{game: testDLCGame(t)}
-
-	w := postForm(t, server, testAddDLCPath, "")
-	if w.Code != http.StatusNotFound {
-		t.Errorf("status = %d, want %d", w.Code, http.StatusNotFound)
-	}
-	assertBodyContains(t, w, "Base game not in library")
-}
-
-func TestHandleAddToLibraryTwice(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	server.igdbClient = &fakeIGDB{game: loadIGDBGames(t, "game_by_id.json")[0]}
-
-	for i := range 2 {
-		if w := postForm(t, server, "/games/1942/library", "platform_id=6"); w.Code != http.StatusSeeOther {
-			t.Errorf("call %d status = %d, want %d", i+1, w.Code, http.StatusSeeOther)
-		}
-	}
-
-	games, err := server.store.ListLibrary(t.Context(), testUserID)
-	if err != nil {
-		t.Fatalf("ListLibrary() failed: %v", err)
-	}
-	if len(games) != 1 {
-		t.Fatalf("number of games = %d, want %d", len(games), 1)
-	}
-	if games[0].Game.Title != "The Witcher 3: Wild Hunt" {
-		t.Errorf("game title = %q, want %q", games[0].Game.Title, "The Witcher 3: Wild Hunt")
-	}
-}
-
-func TestHandleAddToLibraryDatabaseFailure(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	server.igdbClient = &fakeIGDB{game: loadIGDBGames(t, "game_by_id.json")[0]}
-
-	// Simulate a database failure by closing the database connection.
-	_ = server.store.Close()
-
-	w := postForm(t, server, "/games/1942/library", "platform_id=6")
-
-	if w.Code != http.StatusInternalServerError {
-		t.Errorf("status = %d, want %d", w.Code, http.StatusInternalServerError)
-	}
-	assertLocation(t, w, "")
-}
-
 // TestHandleLibraryShowsStatusAndRating checks that the cards of the library show the status and the rating of a game,
 // and that select mode shows only the status.
 func TestHandleLibraryShowsStatusAndRating(t *testing.T) {
@@ -566,6 +332,93 @@ func TestHandleLibraryEmptyStates(t *testing.T) {
 	}
 }
 
+// TestHandleLibrarySelectModeGameLists checks that the list select shows only in select mode, and only for a user with
+// lists.
+func TestHandleLibrarySelectModeGameLists(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name    string
+		lists   []string
+		path    string
+		want    []string
+		wantNot []string
+	}{
+		{
+			name:  "select mode with a list",
+			lists: []string{"RPGs"},
+			path:  "/library?select=true",
+			want:  []string{`name="list_id"`, `<option value="">No list</option>`, `<option value="1">RPGs</option>`},
+		},
+		{
+			name:    "select mode without lists",
+			path:    "/library?select=true",
+			wantNot: []string{`name="list_id"`},
+		},
+		{
+			name:    "normal mode",
+			lists:   []string{"RPGs"},
+			path:    "/library",
+			wantNot: []string{`name="list_id"`},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := newTestServer(t)
+			addBacklogAndCompletedGames(t, server)
+			for _, name := range tt.lists {
+				createTestGameList(t, server, name)
+			}
+
+			w := getPage(t, server, tt.path)
+
+			for _, want := range tt.want {
+				assertBodyContains(t, w, want)
+			}
+			for _, unwanted := range tt.wantNot {
+				assertBodyNotContains(t, w, unwanted)
+			}
+		})
+	}
+}
+
+// TestLibraryPerUser checks that a user does not see the library of another user. The admin has The Witcher 3 in the
+// library; anna has an empty library. The admin rows show that the checked texts appear for a library game.
+func TestLibraryPerUser(t *testing.T) {
+	t.Parallel()
+	server := newTestServer(t)
+	addTestGame(t, server)
+	_, annaCookie := addSignedInUser(t, server, "anna")
+
+	const libraryLink = `href="/games/1942"`
+	tests := []struct {
+		name    string
+		cookie  *http.Cookie
+		path    string
+		want    string
+		wantNot string
+	}{
+		{name: "admin library", cookie: nil, path: "/library", want: libraryLink},
+		{name: "anna library", cookie: annaCookie, path: "/library", wantNot: libraryLink},
+		{name: "admin game page", cookie: nil, path: "/games/1942", want: "Remove from library", wantNot: "Not in your library."},
+		{name: "anna game page", cookie: annaCookie, path: "/games/1942", want: "Not in your library.", wantNot: "Remove from library"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			w := sendRequest(t, server, http.MethodGet, tt.path, "", tt.cookie)
+			if w.Code != http.StatusOK {
+				t.Fatalf("GET %s status = %d, want %d", tt.path, w.Code, http.StatusOK)
+			}
+			if tt.want != "" {
+				assertBodyContains(t, w, tt.want)
+			}
+			if tt.wantNot != "" {
+				assertBodyNotContains(t, w, tt.wantNot)
+			}
+		})
+	}
+}
+
 func TestHandleEditLibrary(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -715,56 +568,6 @@ func TestHandleEditLibraryOtherUser(t *testing.T) {
 	assertStatus(t, server, 1942, "backlog")
 }
 
-// TestHandleLibrarySelectModeGameLists checks that the list select shows only in select mode, and only for a user with
-// lists.
-func TestHandleLibrarySelectModeGameLists(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name    string
-		lists   []string
-		path    string
-		want    []string
-		wantNot []string
-	}{
-		{
-			name:  "select mode with a list",
-			lists: []string{"RPGs"},
-			path:  "/library?select=true",
-			want:  []string{`name="list_id"`, `<option value="">No list</option>`, `<option value="1">RPGs</option>`},
-		},
-		{
-			name:    "select mode without lists",
-			path:    "/library?select=true",
-			wantNot: []string{`name="list_id"`},
-		},
-		{
-			name:    "normal mode",
-			lists:   []string{"RPGs"},
-			path:    "/library",
-			wantNot: []string{`name="list_id"`},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			server := newTestServer(t)
-			addBacklogAndCompletedGames(t, server)
-			for _, name := range tt.lists {
-				createTestGameList(t, server, name)
-			}
-
-			w := getPage(t, server, tt.path)
-
-			for _, want := range tt.want {
-				assertBodyContains(t, w, want)
-			}
-			for _, unwanted := range tt.wantNot {
-				assertBodyNotContains(t, w, unwanted)
-			}
-		})
-	}
-}
-
 // TestHandleEditLibraryGameList checks the status codes, the redirects, the entries of list 1 and the status of 1942
 // for a mass edit with a list, a status or both.
 func TestHandleEditLibraryGameList(t *testing.T) {
@@ -830,115 +633,238 @@ func TestHandleEditLibraryDatabaseFailure(t *testing.T) {
 	assertLocation(t, w, "")
 }
 
-func TestHandleRemoveFromLibrary(t *testing.T) {
+func TestHandleAddToLibraryValidation(t *testing.T) {
 	t.Parallel()
-	server := newTestServer(t)
-	addTestGame(t, server)
-
-	w := postForm(t, server, "/games/1942/library/remove", "")
-	if w.Code != http.StatusSeeOther {
-		t.Fatalf("status = %d, want %d", w.Code, http.StatusSeeOther)
-	}
-	assertLocation(t, w, "/")
-
-	w = getTestGamePage(t, server)
-	assertBodyContains(t, w, "Add to library")
-}
-
-func TestHandleRemoveFromLibraryTwice(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	addTestGame(t, server)
-
-	for i := range 2 {
-		w := postForm(t, server, "/games/1942/library/remove", "")
-		if w.Code != http.StatusSeeOther {
-			t.Errorf("call %d status = %d, want %d", i+1, w.Code, http.StatusSeeOther)
-		}
-	}
-}
-
-func TestHandleRemoveFromLibraryNonNumericID(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-
-	w := postForm(t, server, "/games/abc/library/remove", "")
-	if w.Code != http.StatusNotFound {
-		t.Errorf("status = %d, want %d", w.Code, http.StatusNotFound)
-	}
-}
-
-func TestGamePageRemoveLabel(t *testing.T) {
-	t.Parallel()
-	labels := []string{"Remove from library", "Remove from wishlist"}
 	tests := []struct {
-		name   string
-		setup  func(t *testing.T, server *Server)
-		igdbID int64
-		want   string
+		name       string
+		path       string
+		body       string
+		wantStatus int
 	}{
-		{"library game", func(t *testing.T, server *Server) { addTestGame(t, server) }, 1942, "Remove from library"},
-		{"library dlc", func(t *testing.T, server *Server) {
-			fake := addTestGameWithDLCs(t, server)
-			if w := postAddTestDLC(t, server, fake); w.Code != http.StatusSeeOther {
-				t.Fatalf("add dlc to library status = %d, want %d", w.Code, http.StatusSeeOther)
-			}
-		}, 12503, "Remove from library"},
-		{"wishlisted game", func(t *testing.T, server *Server) { wishlistTestGame(t, server) }, 1942, "Remove from wishlist"},
+		{"invalid id", "/games/abc/library", "platform_id=6", http.StatusNotFound},
+		{"negative id", "/games/-1/library", "platform_id=6", http.StatusNotFound},
+		{"invalid platform", "/games/1942/library", "platform_id=abc", http.StatusBadRequest},
+		{"negative platform", "/games/1942/library", "platform_id=-1", http.StatusBadRequest},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			server := newTestServer(t)
-			tt.setup(t, server)
+			w := postForm(t, server, tt.path, tt.body)
 
-			w := getGamePage(t, server, tt.igdbID)
-			for _, label := range labels {
-				if label == tt.want {
-					assertBodyContains(t, w, label)
-				} else {
-					assertBodyNotContains(t, w, label)
+			if w.Code != tt.wantStatus {
+				t.Errorf("status = %d, want %d", w.Code, tt.wantStatus)
+			}
+		})
+	}
+}
+
+func TestHandleAddToLibrary(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name          string
+		path          string
+		body          string
+		fake          *fakeIGDB
+		wantStatus    int
+		wantLocation  string
+		wantPlatforms []int64
+	}{
+		{"owned", "/games/1942/library", "platform_id=6", &fakeIGDB{game: loadIGDBGames(t, "game_by_id.json")[0]}, http.StatusSeeOther, "/games/1942", []int64{6}},
+		{"not owned", "/games/1942/library", "platform_id=", &fakeIGDB{game: loadIGDBGames(t, "game_by_id.json")[0]}, http.StatusSeeOther, "/games/1942", nil},
+		{"no platform field", "/games/1942/library", "", &fakeIGDB{game: loadIGDBGames(t, "game_by_id.json")[0]}, http.StatusSeeOther, "/games/1942", nil},
+		{"game not on platform", "/games/1942/library", "platform_id=999", &fakeIGDB{game: loadIGDBGames(t, "game_by_id.json")[0]}, http.StatusBadRequest, "", nil},
+		{"not found", "/games/1942/library", "platform_id=6", &fakeIGDB{gameErr: igdb.ErrGameNotFound}, http.StatusNotFound, "", nil},
+		{"igdb error", "/games/1942/library", "platform_id=6", &fakeIGDB{gameErr: errors.New("IGDB failure")}, http.StatusInternalServerError, "", nil},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := newTestServer(t)
+			server.igdbClient = tt.fake
+			w := postForm(t, server, tt.path, tt.body)
+
+			if w.Code != tt.wantStatus {
+				t.Errorf("status = %d, want %d", w.Code, tt.wantStatus)
+			}
+			assertLocation(t, w, tt.wantLocation)
+
+			games, err := server.store.ListLibrary(t.Context(), testUserID)
+			if err != nil {
+				t.Fatalf("ListLibrary() failed: %v", err)
+			}
+			if tt.wantStatus != http.StatusSeeOther {
+				if len(games) != 0 {
+					t.Errorf("number of games = %d, want 0", len(games))
+				}
+				return
+			}
+
+			details := getTestGame(t, server)
+			if len(details.OwnedPlatforms) != len(tt.wantPlatforms) {
+				t.Fatalf("len(Platforms) = %d, want %d", len(details.OwnedPlatforms), len(tt.wantPlatforms))
+			}
+			for i, want := range tt.wantPlatforms {
+				if got := details.OwnedPlatforms[i].IgdbID; got != want {
+					t.Errorf("Platforms[%d].IgdbID = %d, want %d", i, got, want)
 				}
 			}
 		})
 	}
 }
 
-// TestLibraryPerUser checks that a user does not see the library of another user. The admin has The Witcher 3 in the
-// library; anna has an empty library. The admin rows show that the checked texts appear for a library game.
-func TestLibraryPerUser(t *testing.T) {
+// TestHandleAddToLibraryNext checks that adding to the library redirects to form value next when it is a local path,
+// to the home page when it is not, and to the game page without next.
+func TestHandleAddToLibraryNext(t *testing.T) {
 	t.Parallel()
-	server := newTestServer(t)
-	addTestGame(t, server)
-	_, annaCookie := addSignedInUser(t, server, "anna")
-
-	const libraryLink = `href="/games/1942"`
 	tests := []struct {
-		name    string
-		cookie  *http.Cookie
-		path    string
-		want    string
-		wantNot string
+		name         string
+		body         string
+		wantLocation string
 	}{
-		{name: "admin library", cookie: nil, path: "/library", want: libraryLink},
-		{name: "anna library", cookie: annaCookie, path: "/library", wantNot: libraryLink},
-		{name: "admin game page", cookie: nil, path: "/games/1942", want: "Remove from library", wantNot: "Not in your library."},
-		{name: "anna game page", cookie: annaCookie, path: "/games/1942", want: "Not in your library.", wantNot: "Remove from library"},
+		{"no next", "platform_id=6", "/games/1942"},
+		{"search page", "platform_id=6&next=%2Fsearch%3Fq%3Dwitcher%23result-1942", "/search?q=witcher#result-1942"},
+		{"other site", "platform_id=6&next=https%3A%2F%2Fexample.com", "/"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			w := sendRequest(t, server, http.MethodGet, tt.path, "", tt.cookie)
-			if w.Code != http.StatusOK {
-				t.Fatalf("GET %s status = %d, want %d", tt.path, w.Code, http.StatusOK)
+			server := newTestServer(t)
+			server.igdbClient = &fakeIGDB{game: loadIGDBGames(t, "game_by_id.json")[0]}
+			w := postForm(t, server, "/games/1942/library", tt.body)
+
+			if w.Code != http.StatusSeeOther {
+				t.Errorf("status = %d, want %d", w.Code, http.StatusSeeOther)
 			}
-			if tt.want != "" {
-				assertBodyContains(t, w, tt.want)
-			}
-			if tt.wantNot != "" {
-				assertBodyNotContains(t, w, tt.wantNot)
-			}
+			assertLocation(t, w, tt.wantLocation)
 		})
 	}
+}
+
+func TestHandleAddToLibraryDLC(t *testing.T) {
+	t.Parallel()
+	server := newTestServer(t)
+	fake := addTestGameWithDLCs(t, server)
+
+	previous := fake.game
+	fake.game = testDLCGame(t)
+	w := getGamePage(t, server, 12503)
+	fake.game = previous
+	assertBodyContains(t, w, `action="`+testAddDLCPath+`"`)
+	assertBodyNotContains(t, w, "Not in your library.")
+
+	w = postAddTestDLC(t, server, fake)
+	if w.Code != http.StatusSeeOther {
+		t.Fatalf("status = %d, want %d", w.Code, http.StatusSeeOther)
+	}
+	assertLocation(t, w, "/games/12503")
+
+	callsBefore := fake.dlcsCalls
+	w = getGamePage(t, server, 12503)
+	assertBodyContains(t, w, `DLC of <a href="/games/1942">`)
+	assertBodyContains(t, w, "Not owned on any platform.")
+	assertBodyContains(t, w, `Ownership of this DLC is managed on the page of <a href="/games/1942">`)
+	if fake.dlcsCalls != callsBefore {
+		t.Errorf("dlcsCalls = %d, want %d", fake.dlcsCalls, callsBefore)
+	}
+
+	w = getTestGamePage(t, server)
+	assertBodyContains(t, w, `<a href="/games/12503" class="game-card">`)
+	assertBodyContains(t, w, `<span class="badge badge--backlog" role="img"`)
+	assertBodyNotContains(t, w, `action="`+testAddDLCPath+`"`)
+}
+
+// TestHandleAddToLibraryDLCWithPlatform checks that an add of a DLC with a platform gets a 400.
+func TestHandleAddToLibraryDLCWithPlatform(t *testing.T) {
+	t.Parallel()
+	w := postAddDLCVariant(t, testDLCGame(t), "platform_id=6")
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("status = %d, want %d", w.Code, http.StatusBadRequest)
+	}
+}
+
+// postAddDLCVariant adds Hearts of Stone to a library that has The Witcher 3 and its DLCs, with IGDB serving dlc and
+// the form body given, and returns the response.
+func postAddDLCVariant(t *testing.T, dlc igdb.Game, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	server := newTestServer(t)
+	fake := addTestGameWithDLCs(t, server)
+	fake.game = dlc
+	return postForm(t, server, "/games/"+strconv.FormatInt(dlc.ID, 10)+"/library", body)
+}
+
+// TestHandleAddToLibraryDLCWithoutParent checks that a DLC for which IGDB has no base game gets a 400.
+func TestHandleAddToLibraryDLCWithoutParent(t *testing.T) {
+	t.Parallel()
+	dlc := testDLCGame(t)
+	dlc.ParentGameID = 0
+
+	w := postAddDLCVariant(t, dlc, "")
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("status = %d, want %d", w.Code, http.StatusBadRequest)
+	}
+}
+
+// TestHandleAddToLibraryDLCNotOfBase checks that a DLC that is not in the stored DLC of its base game gets a 404.
+func TestHandleAddToLibraryDLCNotOfBase(t *testing.T) {
+	t.Parallel()
+	dlc := testDLCGame(t)
+	dlc.ID = 999999
+
+	w := postAddDLCVariant(t, dlc, "")
+	if w.Code != http.StatusNotFound {
+		t.Errorf("status = %d, want %d", w.Code, http.StatusNotFound)
+	}
+}
+
+func TestHandleAddToLibraryDLCBaseNotInLibrary(t *testing.T) {
+	t.Parallel()
+	server := newTestServer(t)
+	server.igdbClient = &fakeIGDB{game: testDLCGame(t)}
+
+	w := postForm(t, server, testAddDLCPath, "")
+	if w.Code != http.StatusNotFound {
+		t.Errorf("status = %d, want %d", w.Code, http.StatusNotFound)
+	}
+	assertBodyContains(t, w, "Base game not in library")
+}
+
+func TestHandleAddToLibraryTwice(t *testing.T) {
+	t.Parallel()
+	server := newTestServer(t)
+	server.igdbClient = &fakeIGDB{game: loadIGDBGames(t, "game_by_id.json")[0]}
+
+	for i := range 2 {
+		if w := postForm(t, server, "/games/1942/library", "platform_id=6"); w.Code != http.StatusSeeOther {
+			t.Errorf("call %d status = %d, want %d", i+1, w.Code, http.StatusSeeOther)
+		}
+	}
+
+	games, err := server.store.ListLibrary(t.Context(), testUserID)
+	if err != nil {
+		t.Fatalf("ListLibrary() failed: %v", err)
+	}
+	if len(games) != 1 {
+		t.Fatalf("number of games = %d, want %d", len(games), 1)
+	}
+	if games[0].Game.Title != "The Witcher 3: Wild Hunt" {
+		t.Errorf("game title = %q, want %q", games[0].Game.Title, "The Witcher 3: Wild Hunt")
+	}
+}
+
+func TestHandleAddToLibraryDatabaseFailure(t *testing.T) {
+	t.Parallel()
+	server := newTestServer(t)
+	server.igdbClient = &fakeIGDB{game: loadIGDBGames(t, "game_by_id.json")[0]}
+
+	// Simulate a database failure by closing the database connection.
+	_ = server.store.Close()
+
+	w := postForm(t, server, "/games/1942/library", "platform_id=6")
+
+	if w.Code != http.StatusInternalServerError {
+		t.Errorf("status = %d, want %d", w.Code, http.StatusInternalServerError)
+	}
+	assertLocation(t, w, "")
 }
 
 // TestHandleAddSavesPlatforms checks that an add to the library, to the wishlist and to a list each save all 7
@@ -974,6 +900,44 @@ func TestHandleAddSavesPlatforms(t *testing.T) {
 				t.Errorf("POST %s platforms = %d, want %d", tt.path, len(details.Platforms), 7)
 			}
 		})
+	}
+}
+
+func TestHandleRemoveFromLibrary(t *testing.T) {
+	t.Parallel()
+	server := newTestServer(t)
+	addTestGame(t, server)
+
+	w := postForm(t, server, "/games/1942/library/remove", "")
+	if w.Code != http.StatusSeeOther {
+		t.Fatalf("status = %d, want %d", w.Code, http.StatusSeeOther)
+	}
+	assertLocation(t, w, "/")
+
+	w = getTestGamePage(t, server)
+	assertBodyContains(t, w, "Add to library")
+}
+
+func TestHandleRemoveFromLibraryTwice(t *testing.T) {
+	t.Parallel()
+	server := newTestServer(t)
+	addTestGame(t, server)
+
+	for i := range 2 {
+		w := postForm(t, server, "/games/1942/library/remove", "")
+		if w.Code != http.StatusSeeOther {
+			t.Errorf("call %d status = %d, want %d", i+1, w.Code, http.StatusSeeOther)
+		}
+	}
+}
+
+func TestHandleRemoveFromLibraryNonNumericID(t *testing.T) {
+	t.Parallel()
+	server := newTestServer(t)
+
+	w := postForm(t, server, "/games/abc/library/remove", "")
+	if w.Code != http.StatusNotFound {
+		t.Errorf("status = %d, want %d", w.Code, http.StatusNotFound)
 	}
 }
 
@@ -1342,5 +1306,41 @@ func TestLibraryGenreURL(t *testing.T) {
 	want := "/library?genre=12&order=asc&sort=title"
 	if got := libraryGenreURL(12); got != want {
 		t.Errorf("libraryGenreURL(12) = %q, want %q", got, want)
+	}
+}
+
+func TestGamePageRemoveLabel(t *testing.T) {
+	t.Parallel()
+	labels := []string{"Remove from library", "Remove from wishlist"}
+	tests := []struct {
+		name   string
+		setup  func(t *testing.T, server *Server)
+		igdbID int64
+		want   string
+	}{
+		{"library game", func(t *testing.T, server *Server) { addTestGame(t, server) }, 1942, "Remove from library"},
+		{"library dlc", func(t *testing.T, server *Server) {
+			fake := addTestGameWithDLCs(t, server)
+			if w := postAddTestDLC(t, server, fake); w.Code != http.StatusSeeOther {
+				t.Fatalf("add dlc to library status = %d, want %d", w.Code, http.StatusSeeOther)
+			}
+		}, 12503, "Remove from library"},
+		{"wishlisted game", func(t *testing.T, server *Server) { wishlistTestGame(t, server) }, 1942, "Remove from wishlist"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := newTestServer(t)
+			tt.setup(t, server)
+
+			w := getGamePage(t, server, tt.igdbID)
+			for _, label := range labels {
+				if label == tt.want {
+					assertBodyContains(t, w, label)
+				} else {
+					assertBodyNotContains(t, w, label)
+				}
+			}
+		})
 	}
 }

@@ -34,6 +34,32 @@ func TestSignInURL(t *testing.T) {
 	}
 }
 
+// TestFormNextPath tests which form values next give the fallback, a local path or the home page.
+func TestFormNextPath(t *testing.T) {
+	t.Parallel()
+	const fallback = "/games/1942#lists"
+	tests := []struct {
+		name string
+		body string
+		want string
+	}{
+		{"no next", "", fallback},
+		{"empty next", "next=", fallback},
+		{"local path", "next=%2Fsearch%3Fq%3Dwitcher%23result-1942", "/search?q=witcher#result-1942"},
+		{"other site", "next=https%3A%2F%2Fexample.com", "/"},
+		{"protocol-relative", "next=%2F%2Fexample.com", "/"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(tt.body))
+			r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			if got := formNextPath(r, fallback); got != tt.want {
+				t.Errorf("formNextPath(%q) = %q, want %q", tt.body, got, tt.want)
+			}
+		})
+	}
+}
+
 // TestNextPath tests which next values are accepted as local paths.
 func TestNextPath(t *testing.T) {
 	t.Parallel()
@@ -57,32 +83,6 @@ func TestNextPath(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := nextPath(tt.raw); got != tt.want {
 				t.Errorf("nextPath(%q) = %q, want %q", tt.raw, got, tt.want)
-			}
-		})
-	}
-}
-
-// TestFormNextPath tests which form values next give the fallback, a local path or the home page.
-func TestFormNextPath(t *testing.T) {
-	t.Parallel()
-	const fallback = "/games/1942#lists"
-	tests := []struct {
-		name string
-		body string
-		want string
-	}{
-		{"no next", "", fallback},
-		{"empty next", "next=", fallback},
-		{"local path", "next=%2Fsearch%3Fq%3Dwitcher%23result-1942", "/search?q=witcher#result-1942"},
-		{"other site", "next=https%3A%2F%2Fexample.com", "/"},
-		{"protocol-relative", "next=%2F%2Fexample.com", "/"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(tt.body))
-			r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-			if got := formNextPath(r, fallback); got != tt.want {
-				t.Errorf("formNextPath(%q) = %q, want %q", tt.body, got, tt.want)
 			}
 		})
 	}

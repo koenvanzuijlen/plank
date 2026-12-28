@@ -125,37 +125,6 @@ func TestNewColumnChartDescription(t *testing.T) {
 	}
 }
 
-// TestColumnChartRenders checks that columnChart renders the accessible name, the highlight, the tooltip classes, the
-// focusable bars and the change in the tooltip, and that a bar without tooltip lines renders without a panic.
-func TestColumnChartRenders(t *testing.T) {
-	t.Parallel()
-	items := []columnChartItem{
-		{Label: "2024", Value: 9, Tooltip: []string{"2024", "9 playthroughs completed"}},
-		{
-			Label: "2025", Value: 14, Highlight: true, Tooltip: []string{"2025", "14 playthroughs completed"},
-			Change: &statChange{Diff: 5, Previous: "2024"},
-		},
-		{Label: "2026", Value: 0},
-	}
-	var buf bytes.Buffer
-	if err := columnChart(newColumnChart("Test chart", items)).Render(t.Context(), &buf); err != nil {
-		t.Fatalf("columnChart() Render failed: %v", err)
-	}
-	html := buf.String()
-	for _, want := range []string{
-		`aria-label="Test chart"`,
-		`class="chart__bar chart__bar--highlight"`,
-		`<foreignObject class="chart__tooltip chart__tooltip--center chart__tooltip--above"`,
-		`<line class="chart__axis" x1="0" x2="600" y1="190" y2="190"></line>`,
-		`tabindex="0"`,
-		`class="stat-change stat-change--up"`,
-	} {
-		if !strings.Contains(html, want) {
-			t.Errorf("columnChart() output does not contain %s", want)
-		}
-	}
-}
-
 // TestNewBarChart checks the placement of the rows and their tooltips in a chart with four values. The highest value
 // fills the plot, and the tooltips open below the row, or above it near the bottom of the chart.
 func TestNewBarChart(t *testing.T) {
@@ -289,36 +258,6 @@ func TestBarChartBarClass(t *testing.T) {
 				t.Errorf("barChartBarClass() = %q, want %q", got, tt.want)
 			}
 		})
-	}
-}
-
-// TestBarChartRenders checks that barChart renders the accessible name, the shapes hidden from screen readers, the cut
-// label, the value of an empty bar, the tooltips, and one focusable hit area over the full width of each row.
-func TestBarChartRenders(t *testing.T) {
-	t.Parallel()
-	items := []barChartItem{
-		{Label: strings.Repeat("a", 30), Value: 2, Tooltip: []string{"Long name", "2 playthroughs"}},
-		{Label: "b", Value: 0, Muted: true, Tooltip: []string{"b", "0 playthroughs"}},
-	}
-	var buf bytes.Buffer
-	if err := barChart(newBarChart("Test chart", items)).Render(t.Context(), &buf); err != nil {
-		t.Fatalf("barChart() Render failed: %v", err)
-	}
-	html := strings.Join(strings.Fields(buf.String()), " ")
-	for _, want := range []string{
-		`viewBox="0 0 600 80" role="group" aria-label="Test chart"`,
-		`<g aria-hidden="true">`,
-		`<text class="chart__row-label" text-anchor="end" x="150" y="27">` + strings.Repeat("a", 21) + `…</text>`,
-		`<rect class="chart__bar chart__bar--highlight" x="160" y="11" width="380" height="22" rx="3">`,
-		`<rect class="chart__bar" x="160" y="47" width="0" height="22" rx="3">`,
-		`<text class="chart__value" x="166" y="63">0</text>`,
-		`<g class="chart__hit" tabindex="0" role="img" aria-label="b, 0 playthroughs">`,
-		`<rect class="chart__hit-area" x="0" y="40" width="600" height="36" rx="4">`,
-		`<foreignObject class="chart__tooltip chart__tooltip--start`,
-	} {
-		if !strings.Contains(html, want) {
-			t.Errorf("barChart() output does not contain %s", want)
-		}
 	}
 }
 
@@ -457,6 +396,67 @@ func TestSvgPoints(t *testing.T) {
 	for _, tt := range tests {
 		if got := svgPoints(tt.points...); got != tt.want {
 			t.Errorf("svgPoints() with %s = %q, want %q", tt.name, got, tt.want)
+		}
+	}
+}
+
+// TestColumnChartRenders checks that columnChart renders the accessible name, the highlight, the tooltip classes, the
+// focusable bars and the change in the tooltip, and that a bar without tooltip lines renders without a panic.
+func TestColumnChartRenders(t *testing.T) {
+	t.Parallel()
+	items := []columnChartItem{
+		{Label: "2024", Value: 9, Tooltip: []string{"2024", "9 playthroughs completed"}},
+		{
+			Label: "2025", Value: 14, Highlight: true, Tooltip: []string{"2025", "14 playthroughs completed"},
+			Change: &statChange{Diff: 5, Previous: "2024"},
+		},
+		{Label: "2026", Value: 0},
+	}
+	var buf bytes.Buffer
+	if err := columnChart(newColumnChart("Test chart", items)).Render(t.Context(), &buf); err != nil {
+		t.Fatalf("columnChart() Render failed: %v", err)
+	}
+	html := buf.String()
+	for _, want := range []string{
+		`aria-label="Test chart"`,
+		`class="chart__bar chart__bar--highlight"`,
+		`<foreignObject class="chart__tooltip chart__tooltip--center chart__tooltip--above"`,
+		`<line class="chart__axis" x1="0" x2="600" y1="190" y2="190"></line>`,
+		`tabindex="0"`,
+		`class="stat-change stat-change--up"`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("columnChart() output does not contain %s", want)
+		}
+	}
+}
+
+// TestBarChartRenders checks that barChart renders the accessible name, the shapes hidden from screen readers, the cut
+// label, the value of an empty bar, the tooltips, and one focusable hit area over the full width of each row.
+func TestBarChartRenders(t *testing.T) {
+	t.Parallel()
+	items := []barChartItem{
+		{Label: strings.Repeat("a", 30), Value: 2, Tooltip: []string{"Long name", "2 playthroughs"}},
+		{Label: "b", Value: 0, Muted: true, Tooltip: []string{"b", "0 playthroughs"}},
+	}
+	var buf bytes.Buffer
+	if err := barChart(newBarChart("Test chart", items)).Render(t.Context(), &buf); err != nil {
+		t.Fatalf("barChart() Render failed: %v", err)
+	}
+	html := strings.Join(strings.Fields(buf.String()), " ")
+	for _, want := range []string{
+		`viewBox="0 0 600 80" role="group" aria-label="Test chart"`,
+		`<g aria-hidden="true">`,
+		`<text class="chart__row-label" text-anchor="end" x="150" y="27">` + strings.Repeat("a", 21) + `…</text>`,
+		`<rect class="chart__bar chart__bar--highlight" x="160" y="11" width="380" height="22" rx="3">`,
+		`<rect class="chart__bar" x="160" y="47" width="0" height="22" rx="3">`,
+		`<text class="chart__value" x="166" y="63">0</text>`,
+		`<g class="chart__hit" tabindex="0" role="img" aria-label="b, 0 playthroughs">`,
+		`<rect class="chart__hit-area" x="0" y="40" width="600" height="36" rx="4">`,
+		`<foreignObject class="chart__tooltip chart__tooltip--start`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("barChart() output does not contain %s", want)
 		}
 	}
 }

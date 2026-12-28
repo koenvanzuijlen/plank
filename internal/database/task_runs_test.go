@@ -12,6 +12,93 @@ var (
 	taskRunT1 = taskRunT0.Add(72 * time.Second)
 )
 
+func TestFinishTaskRunErrors(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name    string
+		start   bool
+		status  TaskRunStatus
+		wantErr error
+	}{
+		{name: "never started", start: false, status: TaskRunStatusSucceeded, wantErr: ErrTaskRunNotFound},
+		{name: "running as end status", start: true, status: TaskRunStatusRunning, wantErr: ErrInvalidTaskRunStatus},
+		{
+			name:    "interrupted as end status",
+			start:   true,
+			status:  TaskRunStatusInterrupted,
+			wantErr: ErrInvalidTaskRunStatus,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store := newTestStore(t)
+			ctx := t.Context()
+			const task = "refresh-game-data"
+
+			if tt.start {
+				if err := store.StartTaskRun(ctx, task, taskRunT0); err != nil {
+					t.Fatalf("StartTaskRun() failed: %v", err)
+				}
+			}
+
+			err := store.FinishTaskRun(ctx, task, tt.status, taskRunT1)
+			if !errors.Is(err, tt.wantErr) {
+				t.Errorf("FinishTaskRun() = %v, want %v", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+// TestInterruptTaskRuns checks that InterruptTaskRuns marks only running runs as interrupted, and leaves their end
+// empty.
+func TestInterruptTaskRuns(t *testing.T) {
+	t.Parallel()
+	store := newTestStore(t)
+	ctx := t.Context()
+
+	if err := store.StartTaskRun(ctx, "a", taskRunT0); err != nil {
+		t.Fatalf("StartTaskRun(a) failed: %v", err)
+	}
+	if err := store.StartTaskRun(ctx, "b", taskRunT0); err != nil {
+		t.Fatalf("StartTaskRun(b) failed: %v", err)
+	}
+	if err := store.FinishTaskRun(ctx, "b", TaskRunStatusSucceeded, taskRunT1); err != nil {
+		t.Fatalf("FinishTaskRun(b) failed: %v", err)
+	}
+
+	if err := store.InterruptTaskRuns(ctx); err != nil {
+		t.Fatalf("InterruptTaskRuns() failed: %v", err)
+	}
+
+	runs, err := store.ListTaskRuns(ctx)
+	if err != nil {
+		t.Fatalf("ListTaskRuns() failed: %v", err)
+	}
+	if got := runs["a"].Status; got != "interrupted" {
+		t.Errorf("runs[a].Status = %q, want %q", got, "interrupted")
+	}
+	if got := runs["a"].FinishedAt; got != nil {
+		t.Errorf("runs[a].FinishedAt = %v, want nil", *got)
+	}
+	if got := runs["b"].Status; got != "succeeded" {
+		t.Errorf("runs[b].Status = %q, want %q", got, "succeeded")
+	}
+}
+
+func TestListTaskRunsEmpty(t *testing.T) {
+	t.Parallel()
+	store := newTestStore(t)
+
+	runs, err := store.ListTaskRuns(t.Context())
+	if err != nil {
+		t.Fatalf("ListTaskRuns() failed: %v", err)
+	}
+	if len(runs) != 0 {
+		t.Errorf("len(ListTaskRuns()) = %d, want 0", len(runs))
+	}
+}
+
 // TestTaskRunLifecycle checks what ListTaskRuns returns after each start and finish of one task. A new start replaces
 // the last run and clears its end.
 func TestTaskRunLifecycle(t *testing.T) {
@@ -80,92 +167,5 @@ func TestTaskRunLifecycle(t *testing.T) {
 			t.Errorf("%s: FinishedAt = %v, want %v",
 				step.name, derefOrNil(run.FinishedAt), derefOrNil(step.wantFinishedAt))
 		}
-	}
-}
-
-// TestInterruptTaskRuns checks that InterruptTaskRuns marks only running runs as interrupted, and leaves their end
-// empty.
-func TestInterruptTaskRuns(t *testing.T) {
-	t.Parallel()
-	store := newTestStore(t)
-	ctx := t.Context()
-
-	if err := store.StartTaskRun(ctx, "a", taskRunT0); err != nil {
-		t.Fatalf("StartTaskRun(a) failed: %v", err)
-	}
-	if err := store.StartTaskRun(ctx, "b", taskRunT0); err != nil {
-		t.Fatalf("StartTaskRun(b) failed: %v", err)
-	}
-	if err := store.FinishTaskRun(ctx, "b", TaskRunStatusSucceeded, taskRunT1); err != nil {
-		t.Fatalf("FinishTaskRun(b) failed: %v", err)
-	}
-
-	if err := store.InterruptTaskRuns(ctx); err != nil {
-		t.Fatalf("InterruptTaskRuns() failed: %v", err)
-	}
-
-	runs, err := store.ListTaskRuns(ctx)
-	if err != nil {
-		t.Fatalf("ListTaskRuns() failed: %v", err)
-	}
-	if got := runs["a"].Status; got != "interrupted" {
-		t.Errorf("runs[a].Status = %q, want %q", got, "interrupted")
-	}
-	if got := runs["a"].FinishedAt; got != nil {
-		t.Errorf("runs[a].FinishedAt = %v, want nil", *got)
-	}
-	if got := runs["b"].Status; got != "succeeded" {
-		t.Errorf("runs[b].Status = %q, want %q", got, "succeeded")
-	}
-}
-
-func TestFinishTaskRunErrors(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name    string
-		start   bool
-		status  TaskRunStatus
-		wantErr error
-	}{
-		{name: "never started", start: false, status: TaskRunStatusSucceeded, wantErr: ErrTaskRunNotFound},
-		{name: "running as end status", start: true, status: TaskRunStatusRunning, wantErr: ErrInvalidTaskRunStatus},
-		{
-			name:    "interrupted as end status",
-			start:   true,
-			status:  TaskRunStatusInterrupted,
-			wantErr: ErrInvalidTaskRunStatus,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			store := newTestStore(t)
-			ctx := t.Context()
-			const task = "refresh-game-data"
-
-			if tt.start {
-				if err := store.StartTaskRun(ctx, task, taskRunT0); err != nil {
-					t.Fatalf("StartTaskRun() failed: %v", err)
-				}
-			}
-
-			err := store.FinishTaskRun(ctx, task, tt.status, taskRunT1)
-			if !errors.Is(err, tt.wantErr) {
-				t.Errorf("FinishTaskRun() = %v, want %v", err, tt.wantErr)
-			}
-		})
-	}
-}
-
-func TestListTaskRunsEmpty(t *testing.T) {
-	t.Parallel()
-	store := newTestStore(t)
-
-	runs, err := store.ListTaskRuns(t.Context())
-	if err != nil {
-		t.Fatalf("ListTaskRuns() failed: %v", err)
-	}
-	if len(runs) != 0 {
-		t.Errorf("len(ListTaskRuns()) = %d, want 0", len(runs))
 	}
 }

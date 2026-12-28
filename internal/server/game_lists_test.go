@@ -14,6 +14,142 @@ import (
 	"github.com/koenvanzuijlen/plank/internal/igdb"
 )
 
+// TestHandleGameListsRendersCards checks that the overview shows a card per list with its link and its game count.
+func TestHandleGameListsRendersCards(t *testing.T) {
+	t.Parallel()
+	server := newTestServer(t)
+	rpgs := createTestGameList(t, server, "RPGs")
+	addToTestGameList(t, server, rpgs)
+	createTestGameList(t, server, "Co-op")
+
+	w := getPage(t, server, "/lists")
+	assertBodyContains(t, w, `href="/lists/1"`)
+	assertBodyContains(t, w, `RPGs`)
+	assertBodyContains(t, w, `1 game`)
+	assertBodyContains(t, w, `href="/lists/2"`)
+	assertBodyContains(t, w, `0 games`)
+}
+
+func TestHandleGameListsEmpty(t *testing.T) {
+	t.Parallel()
+	w := getPage(t, newTestServer(t), "/lists")
+	assertBodyContains(t, w, `You have no lists yet.`)
+}
+
+// TestHandleCreateGameList checks which new lists are created, and that a failed create adds no list.
+func TestHandleCreateGameList(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name         string
+		existing     string
+		body         string
+		wantStatus   int
+		wantLocation string
+		wantNames    []string
+	}{
+		{
+			name:         "name only",
+			body:         "name=RPGs",
+			wantStatus:   http.StatusSeeOther,
+			wantLocation: "/lists/1",
+			wantNames:    []string{"RPGs"},
+		},
+		{
+			name:         "with description",
+			body:         "name=RPGs&description=Long+games",
+			wantStatus:   http.StatusSeeOther,
+			wantLocation: "/lists/1",
+			wantNames:    []string{"RPGs"},
+		},
+		{
+			name:         "spaces",
+			body:         "name=+RPGs+",
+			wantStatus:   http.StatusSeeOther,
+			wantLocation: "/lists/1",
+			wantNames:    []string{"RPGs"},
+		},
+		{name: "empty name", body: "name=+", wantStatus: http.StatusBadRequest, wantNames: []string{}},
+		{
+			name:       "name too long",
+			body:       "name=" + strings.Repeat("a", 101),
+			wantStatus: http.StatusBadRequest,
+			wantNames:  []string{},
+		},
+		{
+			name:       "description too long",
+			body:       "name=RPGs&description=" + strings.Repeat("a", 1001),
+			wantStatus: http.StatusBadRequest,
+			wantNames:  []string{},
+		},
+		{
+			name:       "name taken",
+			existing:   "RPGs",
+			body:       "name=rpgs",
+			wantStatus: http.StatusBadRequest,
+			wantNames:  []string{"RPGs"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := newTestServer(t)
+			if tt.existing != "" {
+				createTestGameList(t, server, tt.existing)
+			}
+
+			w := postForm(t, server, "/lists", tt.body)
+			if w.Code != tt.wantStatus {
+				t.Errorf("POST /lists status = %d, want %d", w.Code, tt.wantStatus)
+			}
+			assertLocation(t, w, tt.wantLocation)
+
+			summaries, err := server.store.ListGameLists(t.Context(), testUserID)
+			if err != nil {
+				t.Fatalf("ListGameLists() failed: %v", err)
+			}
+			names := []string{}
+			for _, s := range summaries {
+				names = append(names, s.List.Name)
+			}
+			if !slices.Equal(names, tt.wantNames) {
+				t.Errorf("ListGameLists() names = %v, want %v", names, tt.wantNames)
+			}
+		})
+	}
+}
+
+func TestHandleCreateGameListDescription(t *testing.T) {
+	t.Parallel()
+	server := newTestServer(t)
+
+	w := postForm(t, server, "/lists", "name=RPGs&description=Long+games")
+	if w.Code != http.StatusSeeOther {
+		t.Fatalf("POST /lists status = %d, want %d", w.Code, http.StatusSeeOther)
+	}
+
+	list, err := server.store.GetGameList(t.Context(), testUserID, 1)
+	if err != nil {
+		t.Fatalf("GetGameList() failed: %v", err)
+	}
+	if got := derefOrNil(list.Description); got != "Long games" {
+		t.Errorf("GetGameList() Description = %v, want %q", got, "Long games")
+	}
+}
+
+// TestHandleCreateGameListNameTaken checks that a name of another list shows the message and the typed name.
+func TestHandleCreateGameListNameTaken(t *testing.T) {
+	t.Parallel()
+	server := newTestServer(t)
+	createTestGameList(t, server, "RPGs")
+
+	w := postForm(t, server, "/lists", "name=rpgs")
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("POST /lists status = %d, want %d", w.Code, http.StatusBadRequest)
+	}
+	assertBodyContains(t, w, `You already have a list with this name`)
+	assertBodyContains(t, w, `value="rpgs"`)
+}
+
 // TestHandleGameList checks the status of the list page for valid and invalid requests.
 func TestHandleGameList(t *testing.T) {
 	t.Parallel()
@@ -92,6 +228,96 @@ func TestHandleGameListShowsStatusAndRating(t *testing.T) {
 	w = getPage(t, server, "/lists/1?select=true")
 	assertBodyContains(t, w, badge)
 	assertBodyNotContains(t, w, stars)
+}
+
+// TestHandleGameListSelectMode checks that the list page links to select mode, and that select mode shows the
+// checkboxes in the remove form, keeps select mode in the sort form, and returns to the same sort on Cancel.
+func TestHandleGameListSelectMode(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name    string
+		path    string
+		want    []string
+		wantNot []string
+	}{
+		{
+			name: "normal mode",
+			path: "/lists/1",
+			want: []string{
+				`<a class="button" href="/lists/1?order=desc&amp;select=true&amp;sort=added">Select</a>`,
+				`href="/games/1942"`,
+			},
+			wantNot: []string{`class="select-form"`, `name="igdb_id"`},
+		},
+		{
+			name: "select mode",
+			path: "/lists/1?select=true&sort=title",
+			want: []string{
+				`action="/lists/1/remove?order=asc&amp;sort=title"`,
+				`name="igdb_id" value="1942"`,
+				`<input type="hidden" name="select" value="true">`,
+				`<a class="text-muted" href="/lists/1?order=asc&amp;sort=title">Cancel</a>`,
+				`data-selection-tools hidden`,
+			},
+			wantNot: []string{`href="/games/1942"`, `>Select</a>`},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := newTestServer(t)
+			listID := createTestGameList(t, server, "RPGs")
+			addToTestGameList(t, server, listID)
+
+			w := getPage(t, server, tt.path)
+			if w.Code != http.StatusOK {
+				t.Fatalf("GET %s status = %d, want %d", tt.path, w.Code, http.StatusOK)
+			}
+			for _, want := range tt.want {
+				assertBodyContains(t, w, want)
+			}
+			for _, unwanted := range tt.wantNot {
+				assertBodyNotContains(t, w, unwanted)
+			}
+		})
+	}
+}
+
+// TestHandleGameListSelectModeEmpty checks that an empty list has no "Select" link, and that select mode of an empty
+// list shows the empty message without the remove form.
+func TestHandleGameListSelectModeEmpty(t *testing.T) {
+	t.Parallel()
+	server := newTestServer(t)
+	createTestGameList(t, server, "RPGs")
+
+	w := getPage(t, server, "/lists/1")
+	if w.Code != http.StatusOK {
+		t.Fatalf("GET /lists/1 status = %d, want %d", w.Code, http.StatusOK)
+	}
+	assertBodyNotContains(t, w, `>Select</a>`)
+
+	w = getPage(t, server, "/lists/1?select=true")
+	if w.Code != http.StatusOK {
+		t.Fatalf("GET /lists/1?select=true status = %d, want %d", w.Code, http.StatusOK)
+	}
+	assertBodyContains(t, w, `This list is empty.`)
+	assertBodyNotContains(t, w, `class="select-form"`)
+}
+
+// TestHandleGameListRemoveForm checks that the remove form of a card sends the URL of the page with its sort as next.
+func TestHandleGameListRemoveForm(t *testing.T) {
+	t.Parallel()
+	server := newTestServer(t)
+	listID := createTestGameList(t, server, "RPGs")
+	addToTestGameList(t, server, listID)
+
+	w := getPage(t, server, "/lists/1?sort=title")
+	form := formByAction(t, w, "/games/1942/lists/1/remove")
+	for _, want := range []string{`name="next"`, `value="/lists/1?order=asc&amp;sort=title"`} {
+		if !strings.Contains(form, want) {
+			t.Errorf("remove form = %q, want it to contain %q", form, want)
+		}
+	}
 }
 
 // TestHandleUpdateGameList checks which edits of a list succeed, and that a failed edit keeps the stored name.
@@ -218,140 +444,125 @@ func TestHandleDeleteGameList(t *testing.T) {
 	}
 }
 
-// TestHandleCreateGameList checks which new lists are created, and that a failed create adds no list.
-func TestHandleCreateGameList(t *testing.T) {
+// TestHandleRemoveGamesFromGameList checks the remove of the selected games: the status, the redirect to the list
+// page with the same sort outside select mode, and the games that stay in the list.
+func TestHandleRemoveGamesFromGameList(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name         string
-		existing     string
+		otherUser    bool
+		path         string
 		body         string
 		wantStatus   int
 		wantLocation string
-		wantNames    []string
+		wantIGDBIDs  []int64
 	}{
 		{
-			name:         "name only",
-			body:         "name=RPGs",
+			name:         "two games",
+			path:         "/lists/1/remove?sort=title&order=asc",
+			body:         "igdb_id=1942&igdb_id=194662",
 			wantStatus:   http.StatusSeeOther,
-			wantLocation: "/lists/1",
-			wantNames:    []string{"RPGs"},
+			wantLocation: "/lists/1?order=asc&sort=title",
+			wantIGDBIDs:  []int64{},
 		},
 		{
-			name:         "with description",
-			body:         "name=RPGs&description=Long+games",
+			name:         "one game",
+			path:         "/lists/1/remove",
+			body:         "igdb_id=1942",
 			wantStatus:   http.StatusSeeOther,
-			wantLocation: "/lists/1",
-			wantNames:    []string{"RPGs"},
+			wantLocation: "/lists/1?order=desc&sort=added",
+			wantIGDBIDs:  []int64{194662},
 		},
 		{
-			name:         "spaces",
-			body:         "name=+RPGs+",
+			name:         "select mode dropped",
+			path:         "/lists/1/remove?select=true",
+			body:         "igdb_id=1942",
 			wantStatus:   http.StatusSeeOther,
-			wantLocation: "/lists/1",
-			wantNames:    []string{"RPGs"},
-		},
-		{name: "empty name", body: "name=+", wantStatus: http.StatusBadRequest, wantNames: []string{}},
-		{
-			name:       "name too long",
-			body:       "name=" + strings.Repeat("a", 101),
-			wantStatus: http.StatusBadRequest,
-			wantNames:  []string{},
+			wantLocation: "/lists/1?order=desc&sort=added",
+			wantIGDBIDs:  []int64{194662},
 		},
 		{
-			name:       "description too long",
-			body:       "name=RPGs&description=" + strings.Repeat("a", 1001),
-			wantStatus: http.StatusBadRequest,
-			wantNames:  []string{},
+			name:         "unknown game",
+			path:         "/lists/1/remove",
+			body:         "igdb_id=999",
+			wantStatus:   http.StatusSeeOther,
+			wantLocation: "/lists/1?order=desc&sort=added",
+			wantIGDBIDs:  []int64{1942, 194662},
 		},
 		{
-			name:       "name taken",
-			existing:   "RPGs",
-			body:       "name=rpgs",
-			wantStatus: http.StatusBadRequest,
-			wantNames:  []string{"RPGs"},
+			name:         "other user",
+			otherUser:    true,
+			path:         "/lists/1/remove",
+			body:         "igdb_id=1942",
+			wantStatus:   http.StatusSeeOther,
+			wantLocation: "/lists/1?order=desc&sort=added",
+			wantIGDBIDs:  []int64{1942, 194662},
+		},
+		{
+			name:        "no games",
+			path:        "/lists/1/remove",
+			body:        "",
+			wantStatus:  http.StatusBadRequest,
+			wantIGDBIDs: []int64{1942, 194662},
+		},
+		{
+			name:        "invalid IGDB ID",
+			path:        "/lists/1/remove",
+			body:        "igdb_id=abc",
+			wantStatus:  http.StatusBadRequest,
+			wantIGDBIDs: []int64{1942, 194662},
+		},
+		{
+			name:        "invalid sort",
+			path:        "/lists/1/remove?sort=bogus",
+			body:        "igdb_id=1942",
+			wantStatus:  http.StatusBadRequest,
+			wantIGDBIDs: []int64{1942, 194662},
+		},
+		{
+			name:        "invalid list ID",
+			path:        "/lists/abc/remove",
+			body:        "igdb_id=1942",
+			wantStatus:  http.StatusNotFound,
+			wantIGDBIDs: []int64{1942, 194662},
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			server := newTestServer(t)
-			if tt.existing != "" {
-				createTestGameList(t, server, tt.existing)
+			listID := createTestGameList(t, server, "RPGs")
+			addToTestGameList(t, server, listID)
+			witcherIV := catalogGameFromIGDB(loadIGDBGames(t, "games_search.json")[0])
+			if err := server.store.AddToGameList(t.Context(), testUserID, listID, witcherIV, time.Now().UTC()); err != nil {
+				t.Fatalf("AddToGameList(%d) failed: %v", listID, err)
 			}
 
-			w := postForm(t, server, "/lists", tt.body)
+			var w *httptest.ResponseRecorder
+			if tt.otherUser {
+				_, cookie := addSignedInUser(t, server, "anna")
+				w = sendRequest(t, server, http.MethodPost, tt.path, tt.body, cookie)
+			} else {
+				w = postForm(t, server, tt.path, tt.body)
+			}
 			if w.Code != tt.wantStatus {
-				t.Errorf("POST /lists status = %d, want %d", w.Code, tt.wantStatus)
+				t.Errorf("POST %s status = %d, want %d", tt.path, w.Code, tt.wantStatus)
 			}
 			assertLocation(t, w, tt.wantLocation)
 
-			summaries, err := server.store.ListGameLists(t.Context(), testUserID)
+			entries, err := server.store.ListGameListEntries(t.Context(), testUserID, listID)
 			if err != nil {
-				t.Fatalf("ListGameLists() failed: %v", err)
+				t.Fatalf("ListGameListEntries() failed: %v", err)
 			}
-			names := []string{}
-			for _, s := range summaries {
-				names = append(names, s.List.Name)
+			got := []int64{}
+			for _, entry := range entries {
+				got = append(got, entry.Game.IgdbID)
 			}
-			if !slices.Equal(names, tt.wantNames) {
-				t.Errorf("ListGameLists() names = %v, want %v", names, tt.wantNames)
+			if !slices.Equal(got, tt.wantIGDBIDs) {
+				t.Errorf("games in list = %v, want %v", got, tt.wantIGDBIDs)
 			}
 		})
 	}
-}
-
-func TestHandleCreateGameListDescription(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-
-	w := postForm(t, server, "/lists", "name=RPGs&description=Long+games")
-	if w.Code != http.StatusSeeOther {
-		t.Fatalf("POST /lists status = %d, want %d", w.Code, http.StatusSeeOther)
-	}
-
-	list, err := server.store.GetGameList(t.Context(), testUserID, 1)
-	if err != nil {
-		t.Fatalf("GetGameList() failed: %v", err)
-	}
-	if got := derefOrNil(list.Description); got != "Long games" {
-		t.Errorf("GetGameList() Description = %v, want %q", got, "Long games")
-	}
-}
-
-// TestHandleCreateGameListNameTaken checks that a name of another list shows the message and the typed name.
-func TestHandleCreateGameListNameTaken(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	createTestGameList(t, server, "RPGs")
-
-	w := postForm(t, server, "/lists", "name=rpgs")
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("POST /lists status = %d, want %d", w.Code, http.StatusBadRequest)
-	}
-	assertBodyContains(t, w, `You already have a list with this name`)
-	assertBodyContains(t, w, `value="rpgs"`)
-}
-
-// TestHandleGameListsRendersCards checks that the overview shows a card per list with its link and its game count.
-func TestHandleGameListsRendersCards(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	rpgs := createTestGameList(t, server, "RPGs")
-	addToTestGameList(t, server, rpgs)
-	createTestGameList(t, server, "Co-op")
-
-	w := getPage(t, server, "/lists")
-	assertBodyContains(t, w, `href="/lists/1"`)
-	assertBodyContains(t, w, `RPGs`)
-	assertBodyContains(t, w, `1 game`)
-	assertBodyContains(t, w, `href="/lists/2"`)
-	assertBodyContains(t, w, `0 games`)
-}
-
-func TestHandleGameListsEmpty(t *testing.T) {
-	t.Parallel()
-	w := getPage(t, newTestServer(t), "/lists")
-	assertBodyContains(t, w, `You have no lists yet.`)
 }
 
 // TestHandleAddToGameList checks which adds succeed, that a failed add puts no game in the list, and the redirect
@@ -527,217 +738,6 @@ func TestHandleRemoveFromGameList(t *testing.T) {
 				t.Errorf("entries in list = %d, want %d", got, tt.wantEntries)
 			}
 		})
-	}
-}
-
-// TestHandleRemoveGamesFromGameList checks the remove of the selected games: the status, the redirect to the list
-// page with the same sort outside select mode, and the games that stay in the list.
-func TestHandleRemoveGamesFromGameList(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name         string
-		otherUser    bool
-		path         string
-		body         string
-		wantStatus   int
-		wantLocation string
-		wantIGDBIDs  []int64
-	}{
-		{
-			name:         "two games",
-			path:         "/lists/1/remove?sort=title&order=asc",
-			body:         "igdb_id=1942&igdb_id=194662",
-			wantStatus:   http.StatusSeeOther,
-			wantLocation: "/lists/1?order=asc&sort=title",
-			wantIGDBIDs:  []int64{},
-		},
-		{
-			name:         "one game",
-			path:         "/lists/1/remove",
-			body:         "igdb_id=1942",
-			wantStatus:   http.StatusSeeOther,
-			wantLocation: "/lists/1?order=desc&sort=added",
-			wantIGDBIDs:  []int64{194662},
-		},
-		{
-			name:         "select mode dropped",
-			path:         "/lists/1/remove?select=true",
-			body:         "igdb_id=1942",
-			wantStatus:   http.StatusSeeOther,
-			wantLocation: "/lists/1?order=desc&sort=added",
-			wantIGDBIDs:  []int64{194662},
-		},
-		{
-			name:         "unknown game",
-			path:         "/lists/1/remove",
-			body:         "igdb_id=999",
-			wantStatus:   http.StatusSeeOther,
-			wantLocation: "/lists/1?order=desc&sort=added",
-			wantIGDBIDs:  []int64{1942, 194662},
-		},
-		{
-			name:         "other user",
-			otherUser:    true,
-			path:         "/lists/1/remove",
-			body:         "igdb_id=1942",
-			wantStatus:   http.StatusSeeOther,
-			wantLocation: "/lists/1?order=desc&sort=added",
-			wantIGDBIDs:  []int64{1942, 194662},
-		},
-		{
-			name:        "no games",
-			path:        "/lists/1/remove",
-			body:        "",
-			wantStatus:  http.StatusBadRequest,
-			wantIGDBIDs: []int64{1942, 194662},
-		},
-		{
-			name:        "invalid IGDB ID",
-			path:        "/lists/1/remove",
-			body:        "igdb_id=abc",
-			wantStatus:  http.StatusBadRequest,
-			wantIGDBIDs: []int64{1942, 194662},
-		},
-		{
-			name:        "invalid sort",
-			path:        "/lists/1/remove?sort=bogus",
-			body:        "igdb_id=1942",
-			wantStatus:  http.StatusBadRequest,
-			wantIGDBIDs: []int64{1942, 194662},
-		},
-		{
-			name:        "invalid list ID",
-			path:        "/lists/abc/remove",
-			body:        "igdb_id=1942",
-			wantStatus:  http.StatusNotFound,
-			wantIGDBIDs: []int64{1942, 194662},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			server := newTestServer(t)
-			listID := createTestGameList(t, server, "RPGs")
-			addToTestGameList(t, server, listID)
-			witcherIV := catalogGameFromIGDB(loadIGDBGames(t, "games_search.json")[0])
-			if err := server.store.AddToGameList(t.Context(), testUserID, listID, witcherIV, time.Now().UTC()); err != nil {
-				t.Fatalf("AddToGameList(%d) failed: %v", listID, err)
-			}
-
-			var w *httptest.ResponseRecorder
-			if tt.otherUser {
-				_, cookie := addSignedInUser(t, server, "anna")
-				w = sendRequest(t, server, http.MethodPost, tt.path, tt.body, cookie)
-			} else {
-				w = postForm(t, server, tt.path, tt.body)
-			}
-			if w.Code != tt.wantStatus {
-				t.Errorf("POST %s status = %d, want %d", tt.path, w.Code, tt.wantStatus)
-			}
-			assertLocation(t, w, tt.wantLocation)
-
-			entries, err := server.store.ListGameListEntries(t.Context(), testUserID, listID)
-			if err != nil {
-				t.Fatalf("ListGameListEntries() failed: %v", err)
-			}
-			got := []int64{}
-			for _, entry := range entries {
-				got = append(got, entry.Game.IgdbID)
-			}
-			if !slices.Equal(got, tt.wantIGDBIDs) {
-				t.Errorf("games in list = %v, want %v", got, tt.wantIGDBIDs)
-			}
-		})
-	}
-}
-
-// TestHandleGameListSelectMode checks that the list page links to select mode, and that select mode shows the
-// checkboxes in the remove form, keeps select mode in the sort form, and returns to the same sort on Cancel.
-func TestHandleGameListSelectMode(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name    string
-		path    string
-		want    []string
-		wantNot []string
-	}{
-		{
-			name: "normal mode",
-			path: "/lists/1",
-			want: []string{
-				`<a class="button" href="/lists/1?order=desc&amp;select=true&amp;sort=added">Select</a>`,
-				`href="/games/1942"`,
-			},
-			wantNot: []string{`class="select-form"`, `name="igdb_id"`},
-		},
-		{
-			name: "select mode",
-			path: "/lists/1?select=true&sort=title",
-			want: []string{
-				`action="/lists/1/remove?order=asc&amp;sort=title"`,
-				`name="igdb_id" value="1942"`,
-				`<input type="hidden" name="select" value="true">`,
-				`<a class="text-muted" href="/lists/1?order=asc&amp;sort=title">Cancel</a>`,
-				`data-selection-tools hidden`,
-			},
-			wantNot: []string{`href="/games/1942"`, `>Select</a>`},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			server := newTestServer(t)
-			listID := createTestGameList(t, server, "RPGs")
-			addToTestGameList(t, server, listID)
-
-			w := getPage(t, server, tt.path)
-			if w.Code != http.StatusOK {
-				t.Fatalf("GET %s status = %d, want %d", tt.path, w.Code, http.StatusOK)
-			}
-			for _, want := range tt.want {
-				assertBodyContains(t, w, want)
-			}
-			for _, unwanted := range tt.wantNot {
-				assertBodyNotContains(t, w, unwanted)
-			}
-		})
-	}
-}
-
-// TestHandleGameListSelectModeEmpty checks that an empty list has no "Select" link, and that select mode of an empty
-// list shows the empty message without the remove form.
-func TestHandleGameListSelectModeEmpty(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	createTestGameList(t, server, "RPGs")
-
-	w := getPage(t, server, "/lists/1")
-	if w.Code != http.StatusOK {
-		t.Fatalf("GET /lists/1 status = %d, want %d", w.Code, http.StatusOK)
-	}
-	assertBodyNotContains(t, w, `>Select</a>`)
-
-	w = getPage(t, server, "/lists/1?select=true")
-	if w.Code != http.StatusOK {
-		t.Fatalf("GET /lists/1?select=true status = %d, want %d", w.Code, http.StatusOK)
-	}
-	assertBodyContains(t, w, `This list is empty.`)
-	assertBodyNotContains(t, w, `class="select-form"`)
-}
-
-// TestHandleGameListRemoveForm checks that the remove form of a card sends the URL of the page with its sort as next.
-func TestHandleGameListRemoveForm(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	listID := createTestGameList(t, server, "RPGs")
-	addToTestGameList(t, server, listID)
-
-	w := getPage(t, server, "/lists/1?sort=title")
-	form := formByAction(t, w, "/games/1942/lists/1/remove")
-	for _, want := range []string{`name="next"`, `value="/lists/1?order=asc&amp;sort=title"`} {
-		if !strings.Contains(form, want) {
-			t.Errorf("remove form = %q, want it to contain %q", form, want)
-		}
 	}
 }
 
