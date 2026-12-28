@@ -35,35 +35,5 @@ func TestEnvBool(t *testing.T) {
 	}
 }
 
-// TestParseRefreshSchedule checks which values parseRefreshSchedule accepts as the schedule of the IGDB refresh.
-func TestParseRefreshSchedule(t *testing.T) {
-	tests := []struct {
-		value        string
-		wantSchedule string
-		wantErr      bool
-	}{
-		{"0 4 * * *", "0 4 * * *", false},
-		{"30 3 * * 1", "30 3 * * 1", false},
-		{"@daily", "@daily", false},
-		{" 0 4 * * * ", "0 4 * * *", false},
-		{"off", "", false},
-		{"", "", true},
-		{"61 4 * * *", "", true},
-		{"every day", "", true},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.value, func(t *testing.T) {
-			schedule, err := parseRefreshSchedule(tt.value)
-			if (err != nil) != tt.wantErr {
-				t.Fatalf("parseRefreshSchedule(%q) error = %v, want error %v", tt.value, err, tt.wantErr)
-			}
-			if schedule != tt.wantSchedule {
-				t.Errorf("parseRefreshSchedule(%q) schedule = %q, want %q", tt.value, schedule, tt.wantSchedule)
-			}
-		})
-	}
-}
-
 // ptr returns a pointer to s.
 func ptr(s string) *string { return &s }

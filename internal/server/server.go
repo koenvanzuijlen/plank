@@ -10,6 +10,7 @@ import (
 
 	"github.com/koenvanzuijlen/plank/internal/database"
 	"github.com/koenvanzuijlen/plank/internal/igdb"
+	"github.com/koenvanzuijlen/plank/internal/schedule"
 )
 
 // IGDBClient is the subset of the IGDB API the server uses. *igdb.Client implements it.
@@ -22,13 +23,13 @@ type IGDBClient interface {
 }
 
 // Config holds the settings of a Server. Version is shown in the footer of every page. SecureCookies sets the Secure
-// flag on the session cookie, so the browser sends it only over HTTPS. RefreshSchedule is the cron expression of the
-// refreshes from IGDB: the game data, and the genres, themes, game modes and platforms. An empty RefreshSchedule turns
-// the schedule off.
+// flag on the session cookie, so the browser sends it only over HTTPS. RefreshSchedule has the times of the
+// refreshes from IGDB: the game data, and the genres, themes, game modes and platforms. The zero Schedule turns the
+// schedule off.
 type Config struct {
 	Version         string
 	SecureCookies   bool
-	RefreshSchedule string
+	RefreshSchedule schedule.Schedule
 }
 
 // Server holds the dependencies shared by all HTTP handlers and routes requests to them. It implements http.Handler.

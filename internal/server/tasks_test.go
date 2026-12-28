@@ -8,20 +8,23 @@ import (
 	"time"
 
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
+	"github.com/koenvanzuijlen/plank/internal/schedule"
 )
 
 // TestRunOnSchedule checks that runOnSchedule calls the job at each time of the schedule and not before, and returns
-// nil when the context ends.
+// when the context ends.
 func TestRunOnSchedule(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		// In the bubble of synctest, the clock starts at 2000-01-01 00:00:00 UTC.
 		ctx, cancel := context.WithCancel(t.Context())
 		runs := make(chan time.Time, 3)
-		done := make(chan error)
+		done := make(chan struct{})
+		sched := mustParse(t, "0 4 * * *")
 		go func() {
+			defer close(done)
 			now := func() time.Time { return time.Now().UTC() }
-			done <- runOnSchedule(ctx, "0 4 * * *", now, nil, func(context.Context) {
+			runOnSchedule(ctx, sched, now, nil, func(context.Context) {
 				runs <- time.Now().UTC()
 			})
 		}()
@@ -60,27 +63,11 @@ func TestRunOnSchedule(t *testing.T) {
 		}
 
 		cancel()
-		if err := <-done; err != nil {
-			t.Errorf("runOnSchedule() = %v, want nil", err)
-		}
+		<-done
 	})
 }
 
-// TestRunOnScheduleInvalid checks that runOnSchedule returns an error for a schedule that gronx rejects, and never
-// calls the job.
-func TestRunOnScheduleInvalid(t *testing.T) {
-	t.Parallel()
-	var runs int
-	err := runOnSchedule(t.Context(), "61 4 * * *", time.Now, nil, func(context.Context) { runs++ })
-	if err == nil {
-		t.Error("runOnSchedule() error = nil, want an error")
-	}
-	if runs != 0 {
-		t.Errorf("runOnSchedule() runs = %d, want 0", runs)
-	}
-}
-
-// TestRunOnScheduleRunNow checks that runOnSchedule with an empty schedule runs the job once for each value on runNow,
+// TestRunOnScheduleRunNow checks that runOnSchedule with the zero Schedule runs the job once for each value on runNow,
 // and never on its own.
 func TestRunOnScheduleRunNow(t *testing.T) {
 	t.Parallel()
@@ -89,10 +76,11 @@ func TestRunOnScheduleRunNow(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		runNow := make(chan struct{})
 		var runs []time.Time
-		done := make(chan error)
+		done := make(chan struct{})
 		go func() {
+			defer close(done)
 			now := func() time.Time { return time.Now().UTC() }
-			done <- runOnSchedule(ctx, "", now, runNow, func(context.Context) {
+			runOnSchedule(ctx, schedule.Schedule{}, now, runNow, func(context.Context) {
 				runs = append(runs, time.Now().UTC())
 			})
 		}()
@@ -111,9 +99,7 @@ func TestRunOnScheduleRunNow(t *testing.T) {
 		}
 
 		cancel()
-		if err := <-done; err != nil {
-			t.Errorf("runOnSchedule() = %v, want nil", err)
-		}
+		<-done
 	})
 }
 

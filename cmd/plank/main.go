@@ -11,16 +11,15 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
-	"strings"
 	"sync"
 	"syscall"
 	"time"
 
 	_ "time/tzdata"
 
-	"github.com/adhocore/gronx"
 	"github.com/koenvanzuijlen/plank/internal/database"
 	"github.com/koenvanzuijlen/plank/internal/igdb"
+	"github.com/koenvanzuijlen/plank/internal/schedule"
 	"github.com/koenvanzuijlen/plank/internal/server"
 )
 
@@ -83,11 +82,11 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 
-	refreshSchedule, err := parseRefreshSchedule(
+	refreshSchedule, err := schedule.Parse(
 		envOrDefault("IGDB_REFRESH_SCHEDULE", defaultRefreshSchedule),
 	)
 	if err != nil {
-		return err
+		return fmt.Errorf("IGDB_REFRESH_SCHEDULE must be a cron expression or \"off\": %w", err)
 	}
 
 	app := server.New(logger, store, client, server.Config{
@@ -168,18 +167,4 @@ func envBool(key string, defaultValue bool) (bool, error) {
 		return false, fmt.Errorf("%s must be true or false: %w", key, err)
 	}
 	return b, nil
-}
-
-// parseRefreshSchedule returns the cron expression of the IGDB refreshes from value, without leading and trailing
-// spaces. The value "off" gives an empty expression, which turns the schedule off. Returns an error if value is not a
-// cron expression that gronx accepts.
-func parseRefreshSchedule(value string) (schedule string, err error) {
-	value = strings.TrimSpace(value)
-	if value == "off" {
-		return "", nil
-	}
-	if !gronx.IsValid(value) {
-		return "", fmt.Errorf("IGDB_REFRESH_SCHEDULE must be a cron expression or \"off\", got %q", value)
-	}
-	return value, nil
 }
