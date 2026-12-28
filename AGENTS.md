@@ -41,7 +41,8 @@ Never run a server that keeps running. Never run `git stash` or other commands t
 
 ### Doc comments
 
-Every function, type, handler and templ component has a doc comment, exported or not.
+Every function, type, handler, templ component and test helper has a doc comment, exported or not. A test function has
+one only when its name does not say what the test checks.
 
 - Write full sentences in the form `Name <verb>s …`. Write rules as short sentences.
 - Write errors last: "Returns ErrA if …, or ErrB if …".
@@ -55,6 +56,8 @@ Every function, type, handler and templ component has a doc comment, exported or
 - Test what can fail silently. Skip plumbing and markup that changes often.
 - Use one table per question. Write expected values as literals.
 - Name failure messages `X() = %v, want %v`. Use `Fatal` for setup and `Errorf` for assertions.
+- Write `X() failed: %v` for an error during the setup, and `X() error = %v, want %v` for an error that the test checks.
+  Start the fields for expected values with `want`.
 - Send test requests through `server.ServeHTTP`, not by calling a handler directly.
 - Handler tests check the status and the `Location` header.
 - Start each top-level test in `internal/server` and `internal/database` with `t.Parallel()`. Do not change

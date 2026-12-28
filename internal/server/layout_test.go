@@ -32,7 +32,7 @@ func TestLayoutTheme(t *testing.T) {
 			}
 			if tt.stored != "" {
 				if err := server.store.SetUserTheme(t.Context(), testUserID, tt.stored); err != nil {
-					t.Fatalf("SetUserTheme() error = %v", err)
+					t.Fatalf("SetUserTheme() failed: %v", err)
 				}
 			}
 

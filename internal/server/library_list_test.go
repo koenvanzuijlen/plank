@@ -4,46 +4,9 @@ import (
 	"net/url"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/koenvanzuijlen/plank/internal/database"
-	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 )
-
-// entryBuilder returns a function that builds library entries with IGDB IDs counting up from 1.
-func entryBuilder() func(title string, status database.GameStatus, started, finished *time.Time) database.LibraryEntry {
-	var nextID int64
-	return func(title string, status database.GameStatus, started, finished *time.Time) database.LibraryEntry {
-		nextID++
-		return database.LibraryEntry{
-			Game:           dbgen.Game{Title: title, IgdbID: nextID},
-			Status:         status,
-			LastStartedAt:  started,
-			LastFinishedAt: finished,
-		}
-	}
-}
-
-// day returns a pointer to the given date in 2026.
-func day(month time.Month, d int) *time.Time {
-	t := time.Date(2026, month, d, 0, 0, 0, 0, time.UTC)
-	return &t
-}
-
-// addedOn sets the added date of entry to added and returns it.
-func addedOn(entry database.LibraryEntry, added *time.Time) database.LibraryEntry {
-	entry.AddedAt = *added
-	return entry
-}
-
-// titles returns the titles of entries in order.
-func titles(entries []database.LibraryEntry) []string {
-	out := make([]string, 0, len(entries))
-	for _, e := range entries {
-		out = append(out, e.Game.Title)
-	}
-	return out
-}
 
 func TestFilterLibrary(t *testing.T) {
 	t.Parallel()
@@ -305,6 +268,7 @@ func TestLibraryQueryEditURL(t *testing.T) {
 	}
 }
 
+// TestLibraryQueryStatusTogglesKeepsQuery checks that StatusToggles does not change the statuses of the query.
 func TestLibraryQueryStatusTogglesKeepsQuery(t *testing.T) {
 	t.Parallel()
 	// The query slice has room for one more status, so an append without a copy writes into backing[1].
@@ -378,7 +342,7 @@ func TestParseLibraryQuery(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			values, err := url.ParseQuery(tt.query)
 			if err != nil {
-				t.Fatalf("url.ParseQuery(%q) error = %v", tt.query, err)
+				t.Fatalf("url.ParseQuery(%q) failed: %v", tt.query, err)
 			}
 
 			got, ok := parseLibraryQuery(values)

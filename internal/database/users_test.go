@@ -16,19 +16,19 @@ func TestSetupNeeded(t *testing.T) {
 
 	got, err := store.SetupNeeded(ctx)
 	if err != nil {
-		t.Fatalf("SetupNeeded() error = %v", err)
+		t.Fatalf("SetupNeeded() failed: %v", err)
 	}
 	if !got {
 		t.Errorf("SetupNeeded() = %v, want %v", got, true)
 	}
 
 	if _, err := store.CompleteSetup(ctx, "koen", "hash"); err != nil {
-		t.Fatalf("CompleteSetup() error = %v", err)
+		t.Fatalf("CompleteSetup() failed: %v", err)
 	}
 
 	got, err = store.SetupNeeded(ctx)
 	if err != nil {
-		t.Fatalf("SetupNeeded() error = %v", err)
+		t.Fatalf("SetupNeeded() failed: %v", err)
 	}
 	if got {
 		t.Errorf("SetupNeeded() = %v, want %v", got, false)
@@ -46,7 +46,7 @@ func TestCompleteSetup(t *testing.T) {
 
 	user, err := store.CompleteSetup(ctx, "koen", "hash")
 	if err != nil {
-		t.Fatalf("CompleteSetup() error = %v", err)
+		t.Fatalf("CompleteSetup() failed: %v", err)
 	}
 	if user != want {
 		t.Errorf("CompleteSetup() = %v, want %v", user, want)
@@ -54,7 +54,7 @@ func TestCompleteSetup(t *testing.T) {
 
 	found, hash, err := store.GetUserByUsername(ctx, "koen")
 	if err != nil {
-		t.Fatalf("GetUserByUsername() error = %v", err)
+		t.Fatalf("GetUserByUsername() failed: %v", err)
 	}
 	if found != wantStored {
 		t.Errorf("GetUserByUsername() user = %v, want %v", found, wantStored)
@@ -74,7 +74,6 @@ func TestCompleteSetup(t *testing.T) {
 	}
 }
 
-// TestCompleteSetupKeepsLibrary checks that setup keeps the library of the seeded user.
 func TestCompleteSetupKeepsLibrary(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)
@@ -82,15 +81,15 @@ func TestCompleteSetupKeepsLibrary(t *testing.T) {
 
 	err := store.AddToLibrary(ctx, 1, newCatalogGame(100, "Test Game"), nil, time.Now().UTC())
 	if err != nil {
-		t.Fatalf("AddToLibrary() error = %v", err)
+		t.Fatalf("AddToLibrary() failed: %v", err)
 	}
 	if _, err := store.CompleteSetup(ctx, "koen", "hash"); err != nil {
-		t.Fatalf("CompleteSetup() error = %v", err)
+		t.Fatalf("CompleteSetup() failed: %v", err)
 	}
 
 	entries, err := store.ListLibrary(ctx, 1)
 	if err != nil {
-		t.Fatalf("ListLibrary() error = %v", err)
+		t.Fatalf("ListLibrary() failed: %v", err)
 	}
 	if len(entries) != 1 {
 		t.Fatalf("ListLibrary() length = %d, want %d", len(entries), 1)
@@ -100,7 +99,6 @@ func TestCompleteSetupKeepsLibrary(t *testing.T) {
 	}
 }
 
-// TestGetUserByUsernameNotFound checks that an unknown username returns ErrUserNotFound.
 func TestGetUserByUsernameNotFound(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)
@@ -109,22 +107,6 @@ func TestGetUserByUsernameNotFound(t *testing.T) {
 	if !errors.Is(err, ErrUserNotFound) {
 		t.Errorf("GetUserByUsername() error = %v, want %v", err, ErrUserNotFound)
 	}
-}
-
-// newTwoUserStore returns a store with the admin "koen" (ID 1) and the user "anna" (ID 2).
-func newTwoUserStore(t *testing.T) *Store {
-	t.Helper()
-	store := newTestStore(t)
-	ctx := t.Context()
-
-	if _, err := store.CompleteSetup(ctx, "koen", "hash"); err != nil {
-		t.Fatalf("CompleteSetup() error = %v", err)
-	}
-	_, err := store.db.ExecContext(ctx, "INSERT INTO users(id, username, password_hash) VALUES (2, 'anna', '!')")
-	if err != nil {
-		t.Fatalf("insert user anna: %v", err)
-	}
-	return store
 }
 
 // TestRenameUser checks which renames succeed. The own username counts as success.
@@ -154,19 +136,18 @@ func TestRenameUser(t *testing.T) {
 	}
 }
 
-// TestRenameUserStoresUsername checks that the user has the new username after a rename.
 func TestRenameUserStoresUsername(t *testing.T) {
 	t.Parallel()
 	store := newTwoUserStore(t)
 	ctx := t.Context()
 
 	if err := store.RenameUser(ctx, 1, "koen2"); err != nil {
-		t.Fatalf("RenameUser() error = %v", err)
+		t.Fatalf("RenameUser() failed: %v", err)
 	}
 
 	user, _, err := store.GetUserByUsername(ctx, "koen2")
 	if err != nil {
-		t.Fatalf("GetUserByUsername() error = %v", err)
+		t.Fatalf("GetUserByUsername() failed: %v", err)
 	}
 	if user.ID != 1 {
 		t.Errorf("GetUserByUsername() ID = %d, want %d", user.ID, 1)
@@ -191,17 +172,17 @@ func TestChangePassword(t *testing.T) {
 	}
 	for _, s := range sessions {
 		if _, err := store.CreateSession(ctx, s.userID, s.tokenHash, t0); err != nil {
-			t.Fatalf("CreateSession(%q) error = %v", s.tokenHash, err)
+			t.Fatalf("CreateSession(%q) failed: %v", s.tokenHash, err)
 		}
 	}
 
 	if err := store.ChangePassword(ctx, 1, "new-hash", "keep"); err != nil {
-		t.Fatalf("ChangePassword() error = %v", err)
+		t.Fatalf("ChangePassword() failed: %v", err)
 	}
 
 	hash, err := store.GetPasswordHash(ctx, 1)
 	if err != nil {
-		t.Fatalf("GetPasswordHash() error = %v", err)
+		t.Fatalf("GetPasswordHash() failed: %v", err)
 	}
 	if hash != "new-hash" {
 		t.Errorf("GetPasswordHash() = %q, want %q", hash, "new-hash")
@@ -233,10 +214,10 @@ func TestChangePasswordAllSessions(t *testing.T) {
 	t0 := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 
 	if _, err := store.CreateSession(ctx, 1, "keep", t0); err != nil {
-		t.Fatalf("CreateSession() error = %v", err)
+		t.Fatalf("CreateSession() failed: %v", err)
 	}
 	if err := store.ChangePassword(ctx, 1, "new-hash", ""); err != nil {
-		t.Fatalf("ChangePassword() error = %v", err)
+		t.Fatalf("ChangePassword() failed: %v", err)
 	}
 
 	_, err := store.GetSession(ctx, "keep", t0.Add(time.Hour))
@@ -245,7 +226,6 @@ func TestChangePasswordAllSessions(t *testing.T) {
 	}
 }
 
-// TestChangePasswordUnknownUser checks that a password change of an unknown user returns ErrUserNotFound.
 func TestChangePasswordUnknownUser(t *testing.T) {
 	t.Parallel()
 	store := newTwoUserStore(t)
@@ -256,7 +236,6 @@ func TestChangePasswordUnknownUser(t *testing.T) {
 	}
 }
 
-// TestGetPasswordHashUnknownUser checks that the password hash of an unknown user returns ErrUserNotFound.
 func TestGetPasswordHashUnknownUser(t *testing.T) {
 	t.Parallel()
 	store := newTwoUserStore(t)
@@ -273,7 +252,7 @@ func TestCreateUser(t *testing.T) {
 	store := newTestStore(t)
 	ctx := t.Context()
 	if _, err := store.CompleteSetup(ctx, "koen", "hash"); err != nil {
-		t.Fatalf("CompleteSetup() error = %v", err)
+		t.Fatalf("CompleteSetup() failed: %v", err)
 	}
 
 	tests := []struct {
@@ -300,7 +279,7 @@ func TestCreateUser(t *testing.T) {
 
 			found, hash, err := store.GetUserByUsername(ctx, tt.username)
 			if err != nil {
-				t.Fatalf("GetUserByUsername() error = %v", err)
+				t.Fatalf("GetUserByUsername() failed: %v", err)
 			}
 			if found != created {
 				t.Errorf("GetUserByUsername() user = %v, want %v", found, created)
@@ -321,17 +300,17 @@ func TestListUsers(t *testing.T) {
 	store := newTestStore(t)
 	ctx := t.Context()
 	if _, err := store.CompleteSetup(ctx, "koen", "hash"); err != nil {
-		t.Fatalf("CompleteSetup() error = %v", err)
+		t.Fatalf("CompleteSetup() failed: %v", err)
 	}
 	for _, username := range []string{"zoe", "anna"} {
 		if _, err := store.CreateUser(ctx, username, "hash2", UserRoleUser); err != nil {
-			t.Fatalf("CreateUser(%q) error = %v", username, err)
+			t.Fatalf("CreateUser(%q) failed: %v", username, err)
 		}
 	}
 
 	users, err := store.ListUsers(ctx)
 	if err != nil {
-		t.Fatalf("ListUsers() error = %v", err)
+		t.Fatalf("ListUsers() failed: %v", err)
 	}
 	got := make([]string, 0, len(users))
 	for _, user := range users {
@@ -343,7 +322,6 @@ func TestListUsers(t *testing.T) {
 	}
 }
 
-// TestSetUserRole checks which role changes succeed.
 func TestSetUserRole(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -373,7 +351,7 @@ func TestSetUserRole(t *testing.T) {
 
 			user, _, err := store.GetUserByUsername(ctx, "anna")
 			if err != nil {
-				t.Fatalf("GetUserByUsername() error = %v", err)
+				t.Fatalf("GetUserByUsername() failed: %v", err)
 			}
 			if user.Role != tt.role {
 				t.Errorf("GetUserByUsername() role = %q, want %q", user.Role, tt.role)
@@ -388,7 +366,7 @@ func TestSetUserTimeZone(t *testing.T) {
 	store := newTestStore(t)
 	ctx := t.Context()
 	if _, err := store.CompleteSetup(ctx, "koen", "hash"); err != nil {
-		t.Fatalf("CompleteSetup() error = %v", err)
+		t.Fatalf("CompleteSetup() failed: %v", err)
 	}
 
 	steps := []struct {
@@ -406,13 +384,13 @@ func TestSetUserTimeZone(t *testing.T) {
 	for _, step := range steps {
 		if step.set {
 			if err := store.SetUserTimeZone(ctx, 1, step.timeZone); err != nil {
-				t.Fatalf("%s: SetUserTimeZone() error = %v", step.name, err)
+				t.Fatalf("%s: SetUserTimeZone() failed: %v", step.name, err)
 			}
 		}
 
 		user, _, err := store.GetUserByUsername(ctx, "koen")
 		if err != nil {
-			t.Fatalf("%s: GetUserByUsername() error = %v", step.name, err)
+			t.Fatalf("%s: GetUserByUsername() failed: %v", step.name, err)
 		}
 		got := user.TimeZone
 		if (got == nil) != (step.want == nil) || (got != nil && *got != *step.want) {
@@ -429,7 +407,6 @@ func timeZoneText(timeZone *string) string {
 	return fmt.Sprintf("%q", *timeZone)
 }
 
-// TestSetUserTimeZoneUnknownUser checks that an unknown user ID returns ErrUserNotFound.
 func TestSetUserTimeZoneUnknownUser(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)
@@ -467,7 +444,7 @@ func TestSetUserTheme(t *testing.T) {
 	store := newTestStore(t)
 	ctx := t.Context()
 	if _, err := store.CompleteSetup(ctx, "koen", "hash"); err != nil {
-		t.Fatalf("CompleteSetup() error = %v", err)
+		t.Fatalf("CompleteSetup() failed: %v", err)
 	}
 
 	steps := []struct {
@@ -486,13 +463,13 @@ func TestSetUserTheme(t *testing.T) {
 	for _, step := range steps {
 		if step.set {
 			if err := store.SetUserTheme(ctx, 1, step.theme); err != nil {
-				t.Fatalf("%s: SetUserTheme() error = %v", step.name, err)
+				t.Fatalf("%s: SetUserTheme() failed: %v", step.name, err)
 			}
 		}
 
 		user, _, err := store.GetUserByUsername(ctx, "koen")
 		if err != nil {
-			t.Fatalf("%s: GetUserByUsername() error = %v", step.name, err)
+			t.Fatalf("%s: GetUserByUsername() failed: %v", step.name, err)
 		}
 		if user.Theme != step.want {
 			t.Errorf("%s: GetUserByUsername() theme = %q, want %q", step.name, user.Theme, step.want)
@@ -518,7 +495,7 @@ func TestSetUserThemeErrors(t *testing.T) {
 			store := newTestStore(t)
 			ctx := t.Context()
 			if _, err := store.CompleteSetup(ctx, "koen", "hash"); err != nil {
-				t.Fatalf("CompleteSetup() error = %v", err)
+				t.Fatalf("CompleteSetup() failed: %v", err)
 			}
 
 			err := store.SetUserTheme(ctx, tt.userID, tt.theme)
@@ -528,7 +505,7 @@ func TestSetUserThemeErrors(t *testing.T) {
 
 			user, _, err := store.GetUserByUsername(ctx, "koen")
 			if err != nil {
-				t.Fatalf("GetUserByUsername() error = %v", err)
+				t.Fatalf("GetUserByUsername() failed: %v", err)
 			}
 			if user.Theme != tt.wantStored {
 				t.Errorf("GetUserByUsername() theme = %q, want %q", user.Theme, tt.wantStored)
@@ -545,30 +522,30 @@ func TestDeleteUser(t *testing.T) {
 	ctx := t.Context()
 	now := time.Now().UTC()
 	if _, err := store.CompleteSetup(ctx, "koen", "hash"); err != nil {
-		t.Fatalf("CompleteSetup() error = %v", err)
+		t.Fatalf("CompleteSetup() failed: %v", err)
 	}
 	anna, err := store.CreateUser(ctx, "anna", "hash2", UserRoleUser)
 	if err != nil {
-		t.Fatalf("CreateUser() error = %v", err)
+		t.Fatalf("CreateUser() failed: %v", err)
 	}
 
 	game := newCatalogGame(100, "Test Game", newCatalogPlatform(11, "Xbox"))
 	err = store.AddToLibrary(ctx, anna.ID, game, new(int64(11)), now)
 	if err != nil {
-		t.Fatalf("AddToLibrary(anna) error = %v", err)
+		t.Fatalf("AddToLibrary(anna) failed: %v", err)
 	}
 	if err := store.AddToLibrary(ctx, 1, newCatalogGame(100, "Test Game"), nil, now); err != nil {
-		t.Fatalf("AddToLibrary(koen) error = %v", err)
+		t.Fatalf("AddToLibrary(koen) failed: %v", err)
 	}
 	if _, err := store.StartPlaythrough(ctx, anna.ID, 100, nil, nil, now); err != nil {
-		t.Fatalf("StartPlaythrough() error = %v", err)
+		t.Fatalf("StartPlaythrough() failed: %v", err)
 	}
 	if _, err := store.CreateSession(ctx, anna.ID, "anna-token", now); err != nil {
-		t.Fatalf("CreateSession() error = %v", err)
+		t.Fatalf("CreateSession() failed: %v", err)
 	}
 
 	if err := store.DeleteUser(ctx, anna.ID); err != nil {
-		t.Fatalf("DeleteUser() error = %v", err)
+		t.Fatalf("DeleteUser() failed: %v", err)
 	}
 
 	tests := []struct {
@@ -586,7 +563,7 @@ func TestDeleteUser(t *testing.T) {
 		t.Run(tt.query, func(t *testing.T) {
 			var got int
 			if err := store.db.QueryRowContext(ctx, tt.query).Scan(&got); err != nil {
-				t.Fatalf("QueryRowContext() error = %v", err)
+				t.Fatalf("QueryRowContext() failed: %v", err)
 			}
 			if got != tt.want {
 				t.Errorf("%s = %d, want %d", tt.query, got, tt.want)
@@ -606,20 +583,20 @@ func TestDeleteUserDeletesGameLists(t *testing.T) {
 	store := newTestStore(t)
 	ctx := t.Context()
 	if _, err := store.CompleteSetup(ctx, "koen", "hash"); err != nil {
-		t.Fatalf("CompleteSetup() error = %v", err)
+		t.Fatalf("CompleteSetup() failed: %v", err)
 	}
 	anna, err := store.CreateUser(ctx, "anna", "hash", UserRoleUser)
 	if err != nil {
-		t.Fatalf("CreateUser(anna) error = %v", err)
+		t.Fatalf("CreateUser(anna) failed: %v", err)
 	}
 	list := createGameList(t, store, anna.ID, "RPGs")
 
 	if err := store.DeleteUser(ctx, anna.ID); err != nil {
-		t.Fatalf("DeleteUser() error = %v", err)
+		t.Fatalf("DeleteUser() failed: %v", err)
 	}
 	bert, err := store.CreateUser(ctx, "bert", "hash", UserRoleUser)
 	if err != nil {
-		t.Fatalf("CreateUser(bert) error = %v", err)
+		t.Fatalf("CreateUser(bert) failed: %v", err)
 	}
 	if bert.ID != anna.ID {
 		t.Fatalf("bert.ID = %d, want %d", bert.ID, anna.ID)

@@ -2,7 +2,6 @@ package server
 
 import (
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -64,8 +63,7 @@ func TestHandleWishlistInvalidQuery(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			server := newTestServer(t)
-			w := httptest.NewRecorder()
-			server.ServeHTTP(w, httptest.NewRequest(http.MethodGet, tt.path, nil))
+			w := sendRequest(t, server, http.MethodGet, tt.path, "")
 
 			if w.Code != http.StatusBadRequest {
 				t.Errorf("status = %d, want %d", w.Code, http.StatusBadRequest)
@@ -113,6 +111,8 @@ func TestHandleWishlistFiltersByGenre(t *testing.T) {
 	}
 }
 
+// TestHandleWishlistSelectedOptions checks that the page marks the sort of the URL, and that its order link keeps the
+// sort.
 func TestHandleWishlistSelectedOptions(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -175,9 +175,9 @@ func TestHandleAddToWishlist(t *testing.T) {
 func TestHandleAddToWishlistNext(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name     string
-		body     string
-		location string
+		name         string
+		body         string
+		wantLocation string
 	}{
 		{"no next", "", "/games/1942"},
 		{"search page", "next=%2Fsearch%3Fq%3Dwitcher%23result-1942", "/search?q=witcher#result-1942"},
@@ -192,11 +192,12 @@ func TestHandleAddToWishlistNext(t *testing.T) {
 			if w.Code != http.StatusSeeOther {
 				t.Errorf("status = %d, want %d", w.Code, http.StatusSeeOther)
 			}
-			assertLocation(t, w, tt.location)
+			assertLocation(t, w, tt.wantLocation)
 		})
 	}
 }
 
+// TestHandleWishlistsGames checks that the wishlist page shows a wishlisted game.
 func TestHandleWishlistsGames(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
@@ -264,6 +265,7 @@ func TestHandleRemoveFromWishlistKeepsLibraryGame(t *testing.T) {
 	assertBodyContains(t, w, `href="/games/1942"`)
 }
 
+// TestHandleAddToWishlistDLC checks that a DLC gets a 400 and is not added to the wishlist.
 func TestHandleAddToWishlistDLC(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)

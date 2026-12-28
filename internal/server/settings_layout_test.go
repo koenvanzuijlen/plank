@@ -11,8 +11,8 @@ func TestSettingsNav(t *testing.T) {
 	tabs := []string{"/settings/account", "/settings/preferences", "/settings/export"}
 
 	tests := []struct {
-		path   string
-		active string
+		path       string
+		wantActive string
 	}{
 		{"/settings/account", "/settings/account"},
 		{"/settings/preferences", "/settings/preferences"},
@@ -26,7 +26,7 @@ func TestSettingsNav(t *testing.T) {
 				t.Fatalf("GET %s status = %d, want %d", tt.path, w.Code, http.StatusOK)
 			}
 			for _, tab := range tabs {
-				if tab == tt.active {
+				if tab == tt.wantActive {
 					assertBodyContains(t, w, `href="`+tab+`" aria-current="page"`)
 				} else {
 					assertBodyNotContains(t, w, `href="`+tab+`" aria-current`)

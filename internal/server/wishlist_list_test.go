@@ -28,7 +28,7 @@ func TestParseWishlistQuery(t *testing.T) {
 		t.Run(tt.query, func(t *testing.T) {
 			values, err := url.ParseQuery(tt.query)
 			if err != nil {
-				t.Fatalf("url.ParseQuery(%q) error = %v", tt.query, err)
+				t.Fatalf("url.ParseQuery(%q) failed: %v", tt.query, err)
 			}
 
 			got, ok := parseWishlistQuery(values)

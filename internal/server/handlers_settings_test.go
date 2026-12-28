@@ -13,18 +13,18 @@ import (
 func TestHandleSettingsSaved(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		path       string
-		query      string
-		wantBody   string
-		unwantBody string
+		path        string
+		query       string
+		wantBody    string
+		wantNotBody string
 	}{
 		{path: "/settings/account", query: "?saved=username", wantBody: "Username saved."},
 		{path: "/settings/account", query: "?saved=password", wantBody: "Password changed."},
-		{path: "/settings/account", query: "?saved=time-zone", unwantBody: `role="status"`},
-		{path: "/settings/account", query: "?saved=bogus", unwantBody: `role="status"`},
+		{path: "/settings/account", query: "?saved=time-zone", wantNotBody: `role="status"`},
+		{path: "/settings/account", query: "?saved=bogus", wantNotBody: `role="status"`},
 		{path: "/settings/preferences", query: "?saved=time-zone", wantBody: "Time zone saved."},
 		{path: "/settings/preferences", query: "?saved=theme", wantBody: "Theme saved."},
-		{path: "/settings/preferences", query: "?saved=username", unwantBody: `role="status"`},
+		{path: "/settings/preferences", query: "?saved=username", wantNotBody: `role="status"`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.path+tt.query, func(t *testing.T) {
@@ -34,8 +34,8 @@ func TestHandleSettingsSaved(t *testing.T) {
 			if tt.wantBody != "" {
 				assertBodyContains(t, w, tt.wantBody)
 			}
-			if tt.unwantBody != "" {
-				assertBodyNotContains(t, w, tt.unwantBody)
+			if tt.wantNotBody != "" {
+				assertBodyNotContains(t, w, tt.wantNotBody)
 			}
 		})
 	}
@@ -101,7 +101,7 @@ func TestHandleSetTimeZone(t *testing.T) {
 
 			user, _, err := server.store.GetUserByUsername(t.Context(), "admin")
 			if err != nil {
-				t.Fatalf("GetUserByUsername() error = %v", err)
+				t.Fatalf("GetUserByUsername() failed: %v", err)
 			}
 			got := user.TimeZone
 			if (got == nil) != (tt.wantStored == nil) || (got != nil && *got != *tt.wantStored) {
@@ -129,7 +129,7 @@ func TestHandleSettingsPreferencesTimeZone(t *testing.T) {
 			if tt.stored != nil {
 				err := server.store.SetUserTimeZone(t.Context(), testUserID, tt.stored)
 				if err != nil {
-					t.Fatalf("SetUserTimeZone() error = %v", err)
+					t.Fatalf("SetUserTimeZone() failed: %v", err)
 				}
 			}
 
@@ -174,7 +174,7 @@ func TestHandleSetTheme(t *testing.T) {
 
 			user, _, err := server.store.GetUserByUsername(t.Context(), "admin")
 			if err != nil {
-				t.Fatalf("GetUserByUsername() error = %v", err)
+				t.Fatalf("GetUserByUsername() failed: %v", err)
 			}
 			if user.Theme != tt.wantStored {
 				t.Errorf("GetUserByUsername() theme = %q, want %q", user.Theme, tt.wantStored)
@@ -191,7 +191,7 @@ func TestHandleSettingsPreferencesTheme(t *testing.T) {
 		name        string
 		stored      database.Theme
 		wantChecked string
-		unwanted    string
+		wantNot     string
 	}{
 		{"default", "", `value="system" checked`, `value="dark" checked`},
 		{"dark", database.ThemeDark, `value="dark" checked`, `value="system" checked`},
@@ -201,18 +201,17 @@ func TestHandleSettingsPreferencesTheme(t *testing.T) {
 			server := newTestServer(t)
 			if tt.stored != "" {
 				if err := server.store.SetUserTheme(t.Context(), testUserID, tt.stored); err != nil {
-					t.Fatalf("SetUserTheme() error = %v", err)
+					t.Fatalf("SetUserTheme() failed: %v", err)
 				}
 			}
 
 			w := getPage(t, server, "/settings/preferences")
 			assertBodyContains(t, w, tt.wantChecked)
-			assertBodyNotContains(t, w, tt.unwanted)
+			assertBodyNotContains(t, w, tt.wantNot)
 		})
 	}
 }
 
-// TestHandleChangeUsernameStoresNormalized checks that a username change stores the normalized username.
 func TestHandleChangeUsernameStoresNormalized(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
@@ -224,7 +223,7 @@ func TestHandleChangeUsernameStoresNormalized(t *testing.T) {
 
 	user, _, err := server.store.GetUserByUsername(t.Context(), "admin2")
 	if err != nil {
-		t.Fatalf("GetUserByUsername() error = %v", err)
+		t.Fatalf("GetUserByUsername() failed: %v", err)
 	}
 	if user.ID != testUserID {
 		t.Errorf("GetUserByUsername() ID = %d, want %d", user.ID, testUserID)
@@ -288,7 +287,7 @@ func TestHandleChangePasswordKeepsSession(t *testing.T) {
 
 	hash, err := server.store.GetPasswordHash(t.Context(), testUserID)
 	if err != nil {
-		t.Fatalf("GetPasswordHash() error = %v", err)
+		t.Fatalf("GetPasswordHash() failed: %v", err)
 	}
 	ok, err := auth.VerifyPassword(hash, "new password 123")
 	if err != nil || !ok {

@@ -5,9 +5,8 @@ import (
 	"testing"
 )
 
-// testDLCPath is the ownership toggle for Hearts of Stone (12503) on The Witcher 3's PC copy (6).
-const testDLCPath = "/games/1942/copies/6/dlcs/12503"
-
+// TestHandleSetDLCOwnedStatus checks that the ownership toggle redirects to the game page, and that the page then shows
+// the DLC as owned.
 func TestHandleSetDLCOwnedStatus(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)

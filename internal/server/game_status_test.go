@@ -18,7 +18,6 @@ func TestGameStatusIconFiles(t *testing.T) {
 	}
 }
 
-// TestGameStatusIconUnknown checks that an unknown status has no icon.
 func TestGameStatusIconUnknown(t *testing.T) {
 	t.Parallel()
 	if got := gameStatusIcon(database.GameStatus("unknown")); got != "" {

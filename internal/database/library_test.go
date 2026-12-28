@@ -417,6 +417,8 @@ func TestRemoveFromLibrary(t *testing.T) {
 	}
 }
 
+// TestRemoveFromLibraryReAdd checks that a game that is removed and added again starts without its old playthroughs and
+// without the data of its DLC.
 func TestRemoveFromLibraryReAdd(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -447,6 +449,7 @@ func TestRemoveFromLibraryReAdd(t *testing.T) {
 	assertCopyDLCs(t, details.CopyDLCs[6], map[int64]bool{201: false, 202: false})
 }
 
+// TestRemoveFromLibraryDLC checks that a DLC that is removed from the library stays owned.
 func TestRemoveFromLibraryDLC(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -640,6 +643,8 @@ func TestListLibraryStatusAndRating(t *testing.T) {
 	}
 }
 
+// TestListLibraryEntry checks the platforms of a library entry, and the latest start date and the latest finish date of
+// its playthroughs.
 func TestListLibraryEntry(t *testing.T) {
 	t.Parallel()
 	date := func(month time.Month, day int) time.Time { return time.Date(2026, month, day, 0, 0, 0, 0, time.UTC) }
@@ -773,6 +778,8 @@ func TestAddToLibraryClearsWishlist(t *testing.T) {
 	assertPlatformIDs(t, getGame(t, store, 100).OwnedPlatforms, 6)
 }
 
+// TestAddToLibraryNotOwned checks that an add without a platform puts the game in the library without an owned copy,
+// and that a repeated add changes nothing.
 func TestAddToLibraryNotOwned(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

@@ -119,7 +119,6 @@ func TestInterruptTaskRuns(t *testing.T) {
 	}
 }
 
-// TestFinishTaskRunErrors checks which finishes FinishTaskRun refuses.
 func TestFinishTaskRunErrors(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -158,7 +157,6 @@ func TestFinishTaskRunErrors(t *testing.T) {
 	}
 }
 
-// TestListTaskRunsEmpty checks that a new store has no task runs.
 func TestListTaskRunsEmpty(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)

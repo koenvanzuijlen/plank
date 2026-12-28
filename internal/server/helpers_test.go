@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -19,6 +18,8 @@ import (
 
 	"github.com/koenvanzuijlen/plank/internal/auth"
 	"github.com/koenvanzuijlen/plank/internal/database"
+	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
+	"github.com/koenvanzuijlen/plank/internal/database/dbtest"
 	"github.com/koenvanzuijlen/plank/internal/igdb"
 	"github.com/koenvanzuijlen/plank/internal/schedule"
 )
@@ -133,29 +134,14 @@ func newTestServer(t *testing.T) *Server {
 	return server
 }
 
-// migratedDatabase returns the content of a database file with all migrations applied and no other data. It runs the
-// migrations once per test run. Returns an error if the database cannot be created or read.
-var migratedDatabase = sync.OnceValues(func() ([]byte, error) {
-	dir, err := os.MkdirTemp("", "plank-test")
-	if err != nil {
-		return nil, fmt.Errorf("create directory: %w", err)
-	}
-	defer func() { _ = os.RemoveAll(dir) }()
-
-	path := filepath.Join(dir, "migrated.db")
+// migratedDatabase is a database file with all migrations applied and no other data.
+var migratedDatabase = dbtest.NewTemplate(func(path string) error {
 	store, err := database.Open(context.Background(), slog.New(slog.DiscardHandler), path)
 	if err != nil {
-		return nil, fmt.Errorf("open database: %w", err)
+		return err
 	}
 	// Close moves the write-ahead log into the database file, so the file is complete when ReadFile reads it.
-	if err := store.Close(); err != nil {
-		return nil, fmt.Errorf("close database: %w", err)
-	}
-	content, err := os.ReadFile(path)
-	if err != nil {
-		return nil, fmt.Errorf("read database: %w", err)
-	}
-	return content, nil
+	return store.Close()
 })
 
 // newServerWithoutSetup returns a Server whose setup is not done. Its database is a copy of migratedDatabase and has no
@@ -164,15 +150,7 @@ func newServerWithoutSetup(t *testing.T) *Server {
 	t.Helper()
 	logger := slog.New(slog.DiscardHandler)
 
-	path := filepath.Join(t.TempDir(), "test.db")
-	content, err := migratedDatabase()
-	if err != nil {
-		t.Fatalf("migratedDatabase() failed: %v", err)
-	}
-	if err := os.WriteFile(path, content, 0o600); err != nil {
-		t.Fatalf("os.WriteFile() failed: %v", err)
-	}
-	store, err := database.Open(t.Context(), logger, path)
+	store, err := database.Open(t.Context(), logger, migratedDatabase.Copy(t))
 	if err != nil {
 		t.Fatalf("database.Open() failed: %v", err)
 	}
@@ -212,18 +190,20 @@ func addSignedInUser(t *testing.T, server *Server, username string) (database.Us
 	return user, &http.Cookie{Name: sessionCookieName, Value: token}
 }
 
-// serveWithCookie sends a request through server.ServeHTTP. It sets the form content type when body is not empty.
-// A nil cookie sends no cookie.
-func serveWithCookie(
-	t *testing.T, server *Server, method, path, body string, cookie *http.Cookie,
+// sendRequest sends a request through server.ServeHTTP and returns the response. A POST request has the form content
+// type. A nil cookie is left out.
+func sendRequest(
+	t *testing.T, server *Server, method, path, body string, cookies ...*http.Cookie,
 ) *httptest.ResponseRecorder {
 	t.Helper()
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
-	if body != "" {
+	if method == http.MethodPost {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	}
-	if cookie != nil {
-		req.AddCookie(cookie)
+	for _, cookie := range cookies {
+		if cookie != nil {
+			req.AddCookie(cookie)
+		}
 	}
 	w := httptest.NewRecorder()
 	server.ServeHTTP(w, req)
@@ -249,6 +229,35 @@ func addTestGame(t *testing.T, server *Server) *fakeIGDB {
 	if w.Code != http.StatusSeeOther {
 		t.Fatalf("add to library status = %d, want %d", w.Code, http.StatusSeeOther)
 	}
+	return fake
+}
+
+// addTestGamePS4 adds The Witcher 3 on PC and PS4 (48).
+func addTestGamePS4(t *testing.T, server *Server) {
+	t.Helper()
+	addTestGame(t, server)
+	if w := postForm(t, server, "/games/1942/library", "platform_id=48"); w.Code != http.StatusSeeOther {
+		t.Fatalf("add to library status = %d, want %d", w.Code, http.StatusSeeOther)
+	}
+}
+
+// refreshTime is the time of the refresh in the tests.
+var refreshTime = time.Date(2026, 12, 2, 4, 0, 0, 0, time.UTC)
+
+// staleTime is the time of the old catalog data in the tests, before refreshTime.
+var staleTime = time.Date(2026, 11, 1, 4, 0, 0, 0, time.UTC)
+
+// addStaleTestGame adds The Witcher 3 (1942) to the library with addTestGame, then overwrites its catalog data with the
+// title "Old title", fetched at staleTime, and no platforms. It sets the clock of server to refreshTime and returns the
+// fake IGDB client.
+func addStaleTestGame(t *testing.T, server *Server) *fakeIGDB {
+	t.Helper()
+	fake := addTestGame(t, server)
+	stale := database.CatalogGame{IGDBID: 1942, Title: "Old title", GameType: igdb.GameTypeMain}
+	if err := server.store.SaveGame(t.Context(), stale, staleTime); err != nil {
+		t.Fatalf("SaveGame() failed: %v", err)
+	}
+	server.now = func() time.Time { return refreshTime }
 	return fake
 }
 
@@ -279,8 +288,7 @@ func getGamePage(t *testing.T, server *Server, igdbID int64) *httptest.ResponseR
 // getPage requests path and asserts a 200 response.
 func getPage(t *testing.T, server *Server, path string) *httptest.ResponseRecorder {
 	t.Helper()
-	w := httptest.NewRecorder()
-	server.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+	w := sendRequest(t, server, http.MethodGet, path, "")
 	if w.Code != http.StatusOK {
 		t.Fatalf("GET %s status = %d, want %d", path, w.Code, http.StatusOK)
 	}
@@ -312,11 +320,7 @@ func onlyPlaythrough(t *testing.T, overview database.GameOverview) database.Play
 // postForm sends a POST request with the given form body to the specified URL and returns the response recorder.
 func postForm(t *testing.T, server *Server, path, body string) *httptest.ResponseRecorder {
 	t.Helper()
-	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	w := httptest.NewRecorder()
-	server.ServeHTTP(w, req)
-	return w
+	return sendRequest(t, server, http.MethodPost, path, body)
 }
 
 // collapseSpace replaces every run of whitespace in s with a single space, so assertions don't depend on template
@@ -366,6 +370,9 @@ func mustParse(t *testing.T, value string) schedule.Schedule {
 	}
 	return s
 }
+
+// testDLCPath is the ownership toggle for Hearts of Stone (12503) on The Witcher 3's PC copy (6).
+const testDLCPath = "/games/1942/copies/6/dlcs/12503"
 
 // testAddDLCPath adds Hearts of Stone (12503), a DLC of The Witcher 3, to the library separately.
 const testAddDLCPath = "/games/12503/library"
@@ -434,6 +441,72 @@ func addToTestGameList(t *testing.T, server *Server, listID int64) {
 	if err := server.store.AddToGameList(t.Context(), testUserID, listID, game, time.Now().UTC()); err != nil {
 		t.Fatalf("AddToGameList(%d) failed: %v", listID, err)
 	}
+}
+
+// entryBuilder returns a function that builds library entries with IGDB IDs counting up from 1.
+func entryBuilder() func(title string, status database.GameStatus, started, finished *time.Time) database.LibraryEntry {
+	var nextID int64
+	return func(title string, status database.GameStatus, started, finished *time.Time) database.LibraryEntry {
+		nextID++
+		return database.LibraryEntry{
+			Game:           dbgen.Game{Title: title, IgdbID: nextID},
+			Status:         status,
+			LastStartedAt:  started,
+			LastFinishedAt: finished,
+		}
+	}
+}
+
+// day returns a pointer to the given date in 2026.
+func day(month time.Month, d int) *time.Time {
+	t := time.Date(2026, month, d, 0, 0, 0, 0, time.UTC)
+	return &t
+}
+
+// addedOn sets the added date of entry to added and returns it.
+func addedOn(entry database.LibraryEntry, added *time.Time) database.LibraryEntry {
+	entry.AddedAt = *added
+	return entry
+}
+
+// titles returns the titles of entries in order.
+func titles(entries []database.LibraryEntry) []string {
+	out := make([]string, 0, len(entries))
+	for _, e := range entries {
+		out = append(out, e.Game.Title)
+	}
+	return out
+}
+
+// timelineDate returns the calendar date s, in the form 2006-01-02, at midnight UTC.
+func timelineDate(t *testing.T, s string) time.Time {
+	t.Helper()
+	d, err := time.Parse(time.DateOnly, s)
+	if err != nil {
+		t.Fatalf("time.Parse(%q) failed: %v", s, err)
+	}
+	return d
+}
+
+// timelineTestRow returns a playthrough of the year for the timeline tests. An empty date or platform means none.
+func timelineTestRow(
+	t *testing.T, title string, name *string, outcome, started, finished, platform string,
+) database.YearPlaythrough {
+	t.Helper()
+	row := database.YearPlaythrough{
+		Playthrough: dbgen.Playthrough{Name: name, Outcome: outcome},
+		Game:        dbgen.Game{Title: title},
+	}
+	if started != "" {
+		row.Playthrough.StartedAt = new(timelineDate(t, started))
+	}
+	if finished != "" {
+		row.Playthrough.FinishedAt = new(timelineDate(t, finished))
+	}
+	if platform != "" {
+		row.PlatformName = new(platform)
+	}
+	return row
 }
 
 // formByAction returns the form of the response body whose action attribute equals action, with whitespace collapsed.

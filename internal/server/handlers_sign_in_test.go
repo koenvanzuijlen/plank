@@ -50,7 +50,7 @@ func TestHandleSetup(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			server := newServerWithoutSetup(t)
-			w := serveWithCookie(t, server, http.MethodPost, "/setup", tt.body, nil)
+			w := sendRequest(t, server, http.MethodPost, "/setup", tt.body, nil)
 			if w.Code != tt.wantStatus {
 				t.Errorf("status = %d, want %d", w.Code, tt.wantStatus)
 			}
@@ -87,7 +87,7 @@ func TestHandleSetupIgnoresQuery(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			server := newServerWithoutSetup(t)
-			w := serveWithCookie(t, server, http.MethodPost, "/setup?"+tt.query, tt.body, nil)
+			w := sendRequest(t, server, http.MethodPost, "/setup?"+tt.query, tt.body, nil)
 			if w.Code != http.StatusBadRequest {
 				t.Errorf("status = %d, want %d", w.Code, http.StatusBadRequest)
 			}
@@ -115,7 +115,7 @@ func TestHandleSetupDone(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			w := serveWithCookie(t, server, tt.method, "/setup", tt.body, nil)
+			w := sendRequest(t, server, tt.method, "/setup", tt.body, nil)
 			if w.Code != http.StatusNotFound {
 				t.Errorf("status = %d, want %d", w.Code, http.StatusNotFound)
 			}
@@ -137,7 +137,7 @@ func TestHandleSignInPage(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			w := serveWithCookie(t, tt.newServer(t), http.MethodGet, "/sign-in", "", nil)
+			w := sendRequest(t, tt.newServer(t), http.MethodGet, "/sign-in", "", nil)
 			if w.Code != tt.wantStatus {
 				t.Errorf("status = %d, want %d", w.Code, tt.wantStatus)
 			}
@@ -165,7 +165,7 @@ func TestHandleSignIn(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			server := newSignedOutTestServer(t)
-			w := serveWithCookie(t, server, http.MethodPost, "/sign-in", tt.body, nil)
+			w := sendRequest(t, server, http.MethodPost, "/sign-in", tt.body, nil)
 			if w.Code != tt.wantStatus {
 				t.Errorf("status = %d, want %d", w.Code, tt.wantStatus)
 			}
@@ -190,7 +190,7 @@ func TestHandleSignInIgnoresQuery(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			server := newSignedOutTestServer(t)
-			w := serveWithCookie(t, server, http.MethodPost, "/sign-in?"+tt.query, tt.body, nil)
+			w := sendRequest(t, server, http.MethodPost, "/sign-in?"+tt.query, tt.body, nil)
 			if w.Code != http.StatusBadRequest {
 				t.Errorf("status = %d, want %d", w.Code, http.StatusBadRequest)
 			}
@@ -269,7 +269,7 @@ func TestHandleSignInThrottle(t *testing.T) {
 
 			for i, step := range tt.steps {
 				now = now.Add(step.advance)
-				w := serveWithCookie(t, server, http.MethodPost, "/sign-in", step.body, nil)
+				w := sendRequest(t, server, http.MethodPost, "/sign-in", step.body, nil)
 				if w.Code != step.wantStatus {
 					t.Errorf("step %d: status = %d, want %d", i, w.Code, step.wantStatus)
 				}
@@ -303,7 +303,7 @@ func TestHandleSignInPageNext(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			w := serveWithCookie(t, newSignedOutTestServer(t), http.MethodGet, tt.path, "", nil)
+			w := sendRequest(t, newSignedOutTestServer(t), http.MethodGet, tt.path, "", nil)
 			if w.Code != http.StatusOK {
 				t.Fatalf("status = %d, want %d", w.Code, http.StatusOK)
 			}
@@ -335,7 +335,7 @@ func TestHandleSignInPageSignedIn(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			w := serveWithCookie(t, tt.newServer(t), http.MethodGet, tt.path, "", tt.cookie)
+			w := sendRequest(t, tt.newServer(t), http.MethodGet, tt.path, "", tt.cookie)
 			if w.Code != tt.wantStatus {
 				t.Errorf("status = %d, want %d", w.Code, tt.wantStatus)
 			}
@@ -372,7 +372,7 @@ func TestHandleSignInNext(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			w := serveWithCookie(t, newSignedOutTestServer(t), http.MethodPost, "/sign-in", tt.body, nil)
+			w := sendRequest(t, newSignedOutTestServer(t), http.MethodPost, "/sign-in", tt.body, nil)
 			if w.Code != tt.wantStatus {
 				t.Errorf("status = %d, want %d", w.Code, tt.wantStatus)
 			}
@@ -389,7 +389,7 @@ func TestHandleSignInNext(t *testing.T) {
 func TestHandleSignInBeforeSetup(t *testing.T) {
 	t.Parallel()
 	server := newServerWithoutSetup(t)
-	w := serveWithCookie(t, server, http.MethodPost, "/sign-in", "username=default&password=correct+horse+battery", nil)
+	w := sendRequest(t, server, http.MethodPost, "/sign-in", "username=default&password=correct+horse+battery", nil)
 	if w.Code != http.StatusUnauthorized {
 		t.Errorf("status = %d, want %d", w.Code, http.StatusUnauthorized)
 	}
@@ -399,13 +399,13 @@ func TestHandleSignInBeforeSetup(t *testing.T) {
 func TestHandleSignOut(t *testing.T) {
 	t.Parallel()
 	server := newSignedOutTestServer(t)
-	signedIn := serveWithCookie(t, server, http.MethodPost, "/sign-in", validSignInBody, nil)
+	signedIn := sendRequest(t, server, http.MethodPost, "/sign-in", validSignInBody, nil)
 	cookie := sessionCookie(signedIn)
 	if cookie == nil {
 		t.Fatal("sign-in set no session cookie")
 	}
 
-	w := serveWithCookie(t, server, http.MethodPost, "/sign-out", "", cookie)
+	w := sendRequest(t, server, http.MethodPost, "/sign-out", "", cookie)
 	if w.Code != http.StatusSeeOther {
 		t.Errorf("status = %d, want %d", w.Code, http.StatusSeeOther)
 	}
@@ -419,7 +419,7 @@ func TestHandleSignOut(t *testing.T) {
 		t.Errorf("GetSession() error = %v, want %v", err, database.ErrSessionNotFound)
 	}
 
-	w = serveWithCookie(t, server, http.MethodPost, "/sign-out", "", nil)
+	w = sendRequest(t, server, http.MethodPost, "/sign-out", "", nil)
 	if w.Code != http.StatusSeeOther {
 		t.Errorf("status without cookie = %d, want %d", w.Code, http.StatusSeeOther)
 	}
@@ -432,7 +432,7 @@ func TestSessionCookieSecure(t *testing.T) {
 		t.Run(map[bool]string{false: "insecure", true: "secure"}[secure], func(t *testing.T) {
 			server := newSignedOutTestServer(t)
 			server.secureCookies = secure
-			w := serveWithCookie(t, server, http.MethodPost, "/sign-in", validSignInBody, nil)
+			w := sendRequest(t, server, http.MethodPost, "/sign-in", validSignInBody, nil)
 			cookie := sessionCookie(w)
 			if cookie == nil {
 				t.Fatal("sign-in set no session cookie")

@@ -80,7 +80,6 @@ func TestHandleExportJSON(t *testing.T) {
 	}
 }
 
-// TestHandleExportJSONDatabaseError checks that a database failure gives the 500 page.
 func TestHandleExportJSONDatabaseError(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
@@ -88,8 +87,7 @@ func TestHandleExportJSONDatabaseError(t *testing.T) {
 	// Simulate a database failure by closing the database connection.
 	_ = server.store.Close()
 
-	w := httptest.NewRecorder()
-	server.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/settings/export.json", nil))
+	w := sendRequest(t, server, http.MethodGet, "/settings/export.json", "")
 
 	if w.Code != http.StatusInternalServerError {
 		t.Errorf("status = %d, want %d", w.Code, http.StatusInternalServerError)
@@ -168,7 +166,7 @@ func TestHandleSettingsExport(t *testing.T) {
 			var w *httptest.ResponseRecorder
 			if tt.asUser {
 				_, cookie := addSignedInUser(t, server, "anna")
-				w = serveWithCookie(t, server, http.MethodGet, "/settings/export", "", cookie)
+				w = sendRequest(t, server, http.MethodGet, "/settings/export", "", cookie)
 			} else {
 				w = getPage(t, server, "/settings/export")
 			}
@@ -208,7 +206,7 @@ func TestAdminExportForbidden(t *testing.T) {
 			server := newTestServer(t)
 			_, cookie := addSignedInUser(t, server, "anna")
 
-			w := serveWithCookie(t, server, http.MethodGet, tt.path, "", cookie)
+			w := sendRequest(t, server, http.MethodGet, tt.path, "", cookie)
 			if w.Code != tt.wantStatus {
 				t.Errorf("GET %s status = %d, want %d", tt.path, w.Code, tt.wantStatus)
 			}

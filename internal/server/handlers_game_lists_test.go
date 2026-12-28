@@ -40,7 +40,7 @@ func TestHandleGameList(t *testing.T) {
 				_, cookie = addSignedInUser(t, server, "anna")
 			}
 
-			w := serveWithCookie(t, server, http.MethodGet, tt.path, "", cookie)
+			w := sendRequest(t, server, http.MethodGet, tt.path, "", cookie)
 			if w.Code != tt.wantStatus {
 				t.Errorf("GET %s status = %d, want %d", tt.path, w.Code, tt.wantStatus)
 			}
@@ -299,7 +299,6 @@ func TestHandleCreateGameList(t *testing.T) {
 	}
 }
 
-// TestHandleCreateGameListDescription checks that a new list stores its description.
 func TestHandleCreateGameListDescription(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
@@ -348,7 +347,6 @@ func TestHandleGameListsRendersCards(t *testing.T) {
 	assertBodyContains(t, w, `0 games`)
 }
 
-// TestHandleGameListsEmpty checks the text of the overview for a user without lists.
 func TestHandleGameListsEmpty(t *testing.T) {
 	t.Parallel()
 	w := getPage(t, newTestServer(t), "/lists")
@@ -628,7 +626,7 @@ func TestHandleRemoveGamesFromGameList(t *testing.T) {
 			var w *httptest.ResponseRecorder
 			if tt.otherUser {
 				_, cookie := addSignedInUser(t, server, "anna")
-				w = serveWithCookie(t, server, http.MethodPost, tt.path, tt.body, cookie)
+				w = sendRequest(t, server, http.MethodPost, tt.path, tt.body, cookie)
 			} else {
 				w = postForm(t, server, tt.path, tt.body)
 			}
@@ -657,10 +655,10 @@ func TestHandleRemoveGamesFromGameList(t *testing.T) {
 func TestHandleGameListSelectMode(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name     string
-		path     string
-		want     []string
-		unwanted []string
+		name    string
+		path    string
+		want    []string
+		wantNot []string
 	}{
 		{
 			name: "normal mode",
@@ -669,7 +667,7 @@ func TestHandleGameListSelectMode(t *testing.T) {
 				`<a class="button" href="/lists/1?order=desc&amp;select=true&amp;sort=added">Select</a>`,
 				`href="/games/1942"`,
 			},
-			unwanted: []string{`class="select-form"`, `name="igdb_id"`},
+			wantNot: []string{`class="select-form"`, `name="igdb_id"`},
 		},
 		{
 			name: "select mode",
@@ -681,7 +679,7 @@ func TestHandleGameListSelectMode(t *testing.T) {
 				`<a class="text-muted" href="/lists/1?order=asc&amp;sort=title">Cancel</a>`,
 				`data-selection-tools hidden`,
 			},
-			unwanted: []string{`href="/games/1942"`, `>Select</a>`},
+			wantNot: []string{`href="/games/1942"`, `>Select</a>`},
 		},
 	}
 
@@ -698,7 +696,7 @@ func TestHandleGameListSelectMode(t *testing.T) {
 			for _, want := range tt.want {
 				assertBodyContains(t, w, want)
 			}
-			for _, unwanted := range tt.unwanted {
+			for _, unwanted := range tt.wantNot {
 				assertBodyNotContains(t, w, unwanted)
 			}
 		})

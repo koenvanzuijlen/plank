@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"fmt"
 	"net/http"
-	"net/http/httptest"
 	"reflect"
 	"regexp"
 	"slices"
@@ -42,8 +41,7 @@ func TestHandleYearReviewStatus(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.path, func(t *testing.T) {
 			server := newYearReviewTestServer(t)
-			w := httptest.NewRecorder()
-			server.ServeHTTP(w, httptest.NewRequest(http.MethodGet, tt.path, nil))
+			w := sendRequest(t, server, http.MethodGet, tt.path, "")
 			if w.Code != tt.want {
 				t.Errorf("GET %s status = %d, want %d", tt.path, w.Code, tt.want)
 			}
@@ -100,9 +98,9 @@ func TestHandleYearReviewCompletionsChart(t *testing.T) {
 	server.now = func() time.Time { return time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC) }
 
 	tests := []struct {
-		path       string
-		contains   []string
-		notContain []string
+		path    string
+		want    []string
+		wantNot []string
 	}{
 		{"/stats/2026", []string{`aria-label="2026, 1 playthrough completed, Same as 2025"`}, nil},
 		{"/stats/2024", []string{`aria-label="2024, 1 playthrough completed"`}, []string{"from 2023", "Same as 2023"}},
@@ -111,10 +109,10 @@ func TestHandleYearReviewCompletionsChart(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.path, func(t *testing.T) {
 			w := getPage(t, server, tt.path)
-			for _, want := range tt.contains {
+			for _, want := range tt.want {
 				assertBodyContains(t, w, want)
 			}
-			for _, unwanted := range tt.notContain {
+			for _, unwanted := range tt.wantNot {
 				assertBodyNotContains(t, w, unwanted)
 			}
 		})
@@ -131,10 +129,10 @@ func TestHandleYearReviewCompletionsChart(t *testing.T) {
 func TestHandleYearReviewTopRated(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name       string
-		rating     string
-		contains   []string
-		notContain []string
+		name    string
+		rating  string
+		want    []string
+		wantNot []string
 	}{
 		{"rated", "8", []string{`class="top-rated"`, `href="/games/1942"`, `aria-label="4 out of 5"`}, nil},
 		{"not rated", "", nil, []string{`class="top-rated"`}},
@@ -148,10 +146,10 @@ func TestHandleYearReviewTopRated(t *testing.T) {
 			}
 
 			w := getPage(t, server, "/stats/2026")
-			for _, want := range tt.contains {
+			for _, want := range tt.want {
 				assertBodyContains(t, w, want)
 			}
-			for _, unwanted := range tt.notContain {
+			for _, unwanted := range tt.wantNot {
 				assertBodyNotContains(t, w, unwanted)
 			}
 		})
@@ -291,21 +289,21 @@ func TestHandleYearReviewTimeline(t *testing.T) {
 func TestHandleYearReviewFinishTimes(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name       string
-		complete   bool
-		contains   []string
-		notContain []string
+		name     string
+		complete bool
+		want     []string
+		wantNot  []string
 	}{
 		{
 			name:     "completed",
 			complete: true,
-			contains: []string{
+			want: []string{
 				`<h2>Time to finish in days</h2>`,
 				`Longest: <a href="/games/1942">`,
 				`Shortest: <a href="/games/1942">`,
 			},
 		},
-		{name: "in progress", complete: false, notContain: []string{`Time to finish`}},
+		{name: "in progress", complete: false, wantNot: []string{`Time to finish`}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -316,10 +314,10 @@ func TestHandleYearReviewFinishTimes(t *testing.T) {
 			}
 
 			w := getPage(t, server, "/stats/2026")
-			for _, want := range tt.contains {
+			for _, want := range tt.want {
 				assertBodyContains(t, w, want)
 			}
-			for _, unwanted := range tt.notContain {
+			for _, unwanted := range tt.wantNot {
 				assertBodyNotContains(t, w, unwanted)
 			}
 		})
@@ -459,7 +457,6 @@ func TestHandleYearReviewSections(t *testing.T) {
 	}
 }
 
-// TestParseYear checks which path values parseYear accepts as a year.
 func TestParseYear(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -548,10 +545,10 @@ func TestStatChange(t *testing.T) {
 func TestStatChangeTextRenders(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name       string
-		diff       int
-		contains   []string
-		notContain []string
+		name    string
+		diff    int
+		want    []string
+		wantNot []string
 	}{
 		{
 			"increase", 5,
@@ -577,12 +574,12 @@ func TestStatChangeTextRenders(t *testing.T) {
 				t.Fatalf("statChangeText() Render failed: %v", err)
 			}
 			html := buf.String()
-			for _, want := range tt.contains {
+			for _, want := range tt.want {
 				if !strings.Contains(html, want) {
 					t.Errorf("statChangeText() output does not contain %s", want)
 				}
 			}
-			for _, unwanted := range tt.notContain {
+			for _, unwanted := range tt.wantNot {
 				if strings.Contains(html, unwanted) {
 					t.Errorf("statChangeText() output contains %s", unwanted)
 				}

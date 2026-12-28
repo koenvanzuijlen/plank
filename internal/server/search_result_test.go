@@ -11,10 +11,10 @@ import (
 func TestSearchResultCan(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name     string
-		state    database.UserGameState
-		library  bool
-		wishlist bool
+		name         string
+		state        database.UserGameState
+		wantLibrary  bool
+		wantWishlist bool
 	}{
 		{"neither", database.UserGameState{}, true, true},
 		{"wishlist", database.UserGameState{Wishlisted: true}, true, false},
@@ -23,11 +23,11 @@ func TestSearchResultCan(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			result := searchResult{State: tt.state}
-			if got := result.CanAddToLibrary(); got != tt.library {
-				t.Errorf("CanAddToLibrary() = %v, want %v", got, tt.library)
+			if got := result.CanAddToLibrary(); got != tt.wantLibrary {
+				t.Errorf("CanAddToLibrary() = %v, want %v", got, tt.wantLibrary)
 			}
-			if got := result.CanAddToWishlist(); got != tt.wishlist {
-				t.Errorf("CanAddToWishlist() = %v, want %v", got, tt.wishlist)
+			if got := result.CanAddToWishlist(); got != tt.wantWishlist {
+				t.Errorf("CanAddToWishlist() = %v, want %v", got, tt.wantWishlist)
 			}
 		})
 	}

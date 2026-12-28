@@ -75,7 +75,7 @@ func TestHandleCreateUser(t *testing.T) {
 
 			user, _, err := server.store.GetUserByUsername(t.Context(), tt.wantUsername)
 			if err != nil {
-				t.Fatalf("GetUserByUsername(%q) error = %v", tt.wantUsername, err)
+				t.Fatalf("GetUserByUsername(%q) failed: %v", tt.wantUsername, err)
 			}
 			if user.Role != tt.wantRole {
 				t.Errorf("GetUserByUsername(%q) role = %q, want %q", tt.wantUsername, user.Role, tt.wantRole)
@@ -141,7 +141,7 @@ func TestAdminUserActionsState(t *testing.T) {
 
 		user, _, err := server.store.GetUserByUsername(ctx, "anna")
 		if err != nil {
-			t.Fatalf("GetUserByUsername() error = %v", err)
+			t.Fatalf("GetUserByUsername() failed: %v", err)
 		}
 		if user.Role != database.UserRoleAdmin {
 			t.Errorf("GetUserByUsername() role = %q, want %q", user.Role, database.UserRoleAdmin)
@@ -154,7 +154,7 @@ func TestAdminUserActionsState(t *testing.T) {
 
 		user, _, err := server.store.GetUserByUsername(ctx, "admin")
 		if err != nil {
-			t.Fatalf("GetUserByUsername() error = %v", err)
+			t.Fatalf("GetUserByUsername() failed: %v", err)
 		}
 		if user.Role != database.UserRoleAdmin {
 			t.Errorf("GetUserByUsername() role = %q, want %q", user.Role, database.UserRoleAdmin)
@@ -168,7 +168,7 @@ func TestAdminUserActionsState(t *testing.T) {
 
 		user, _, err := server.store.GetUserByUsername(ctx, "anna2")
 		if err != nil {
-			t.Fatalf("GetUserByUsername() error = %v", err)
+			t.Fatalf("GetUserByUsername() failed: %v", err)
 		}
 		if user.ID != anna.ID {
 			t.Errorf("GetUserByUsername() ID = %d, want %d", user.ID, anna.ID)
@@ -182,11 +182,11 @@ func TestAdminUserActionsState(t *testing.T) {
 
 		hash, err := server.store.GetPasswordHash(ctx, anna.ID)
 		if err != nil {
-			t.Fatalf("GetPasswordHash() error = %v", err)
+			t.Fatalf("GetPasswordHash() failed: %v", err)
 		}
 		ok, err := auth.VerifyPassword(hash, "new password 123")
 		if err != nil {
-			t.Fatalf("VerifyPassword() error = %v", err)
+			t.Fatalf("VerifyPassword() failed: %v", err)
 		}
 		if !ok {
 			t.Errorf("VerifyPassword() = %v, want %v", ok, true)
@@ -217,7 +217,7 @@ func TestResetPasswordEndsSessions(t *testing.T) {
 		t.Fatalf("POST password status = %d, want %d", w.Code, http.StatusSeeOther)
 	}
 
-	w = serveWithCookie(t, server, http.MethodGet, "/library", "", cookie)
+	w = sendRequest(t, server, http.MethodGet, "/library", "", cookie)
 	if w.Code != http.StatusSeeOther {
 		t.Errorf("GET /library status = %d, want %d", w.Code, http.StatusSeeOther)
 	}

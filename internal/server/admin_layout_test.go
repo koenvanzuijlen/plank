@@ -11,8 +11,8 @@ func TestAdminNav(t *testing.T) {
 	tabs := []string{"/admin/users", "/admin/export", "/admin/tasks"}
 
 	tests := []struct {
-		path   string
-		active string
+		path       string
+		wantActive string
 	}{
 		{"/admin/users", "/admin/users"},
 		{"/admin/export", "/admin/export"},
@@ -26,7 +26,7 @@ func TestAdminNav(t *testing.T) {
 				t.Fatalf("GET %s status = %d, want %d", tt.path, w.Code, http.StatusOK)
 			}
 			for _, tab := range tabs {
-				if tab == tt.active {
+				if tab == tt.wantActive {
 					assertBodyContains(t, w, `href="`+tab+`" aria-current="page"`)
 				} else {
 					assertBodyNotContains(t, w, `href="`+tab+`" aria-current`)

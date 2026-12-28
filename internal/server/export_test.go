@@ -205,7 +205,7 @@ func TestExportJSON(t *testing.T) {
 
 	got, err := marshalExportJSON(newExportFile(data, "1.1.0", exportedAt))
 	if err != nil {
-		t.Fatalf("marshalExportJSON() error = %v", err)
+		t.Fatalf("marshalExportJSON() failed: %v", err)
 	}
 	if string(got) != want {
 		t.Errorf("marshalExportJSON() = %s, want %s", got, want)

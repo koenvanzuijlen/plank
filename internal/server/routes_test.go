@@ -2,7 +2,6 @@ package server
 
 import (
 	"net/http"
-	"net/http/httptest"
 	"testing"
 )
 
@@ -11,10 +10,10 @@ func TestBasicRouting(t *testing.T) {
 	server := newTestServer(t)
 
 	tests := []struct {
-		name           string
-		method         string
-		route          string
-		expectedStatus int
+		name       string
+		method     string
+		route      string
+		wantStatus int
 	}{
 		{"health", "GET", "/health", http.StatusOK},
 		{"library", "GET", "/", http.StatusOK},
@@ -24,13 +23,10 @@ func TestBasicRouting(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			req := httptest.NewRequest(tt.method, tt.route, nil)
-			w := httptest.NewRecorder()
+			w := sendRequest(t, server, tt.method, tt.route, "")
 
-			server.ServeHTTP(w, req)
-
-			if w.Code != tt.expectedStatus {
-				t.Errorf("ServeHTTP() status = %d, want %d", w.Code, tt.expectedStatus)
+			if w.Code != tt.wantStatus {
+				t.Errorf("ServeHTTP() status = %d, want %d", w.Code, tt.wantStatus)
 			}
 		})
 	}

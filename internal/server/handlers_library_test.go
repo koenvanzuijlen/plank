@@ -97,9 +97,9 @@ func TestHandleAddToLibrary(t *testing.T) {
 func TestHandleAddToLibraryNext(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name     string
-		body     string
-		location string
+		name         string
+		body         string
+		wantLocation string
 	}{
 		{"no next", "platform_id=6", "/games/1942"},
 		{"search page", "platform_id=6&next=%2Fsearch%3Fq%3Dwitcher%23result-1942", "/search?q=witcher#result-1942"},
@@ -114,7 +114,7 @@ func TestHandleAddToLibraryNext(t *testing.T) {
 			if w.Code != http.StatusSeeOther {
 				t.Errorf("status = %d, want %d", w.Code, http.StatusSeeOther)
 			}
-			assertLocation(t, w, tt.location)
+			assertLocation(t, w, tt.wantLocation)
 		})
 	}
 }
@@ -162,6 +162,7 @@ func postAddDLCVariant(t *testing.T, dlc igdb.Game, body string) *httptest.Respo
 	return postForm(t, server, "/games/"+strconv.FormatInt(dlc.ID, 10)+"/library", body)
 }
 
+// TestHandleAddToLibraryDLCWithPlatform checks that an add of a DLC with a platform gets a 400.
 func TestHandleAddToLibraryDLCWithPlatform(t *testing.T) {
 	t.Parallel()
 	w := postAddDLCVariant(t, testDLCGame(t), "platform_id=6")
@@ -170,6 +171,7 @@ func TestHandleAddToLibraryDLCWithPlatform(t *testing.T) {
 	}
 }
 
+// TestHandleAddToLibraryDLCWithoutParent checks that a DLC for which IGDB has no base game gets a 400.
 func TestHandleAddToLibraryDLCWithoutParent(t *testing.T) {
 	t.Parallel()
 	dlc := testDLCGame(t)
@@ -181,6 +183,7 @@ func TestHandleAddToLibraryDLCWithoutParent(t *testing.T) {
 	}
 }
 
+// TestHandleAddToLibraryDLCNotOfBase checks that a DLC that is not in the stored DLC of its base game gets a 404.
 func TestHandleAddToLibraryDLCNotOfBase(t *testing.T) {
 	t.Parallel()
 	dlc := testDLCGame(t)
@@ -359,8 +362,7 @@ func TestHandleLibraryInvalidQuery(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			server := newTestServer(t)
-			w := httptest.NewRecorder()
-			server.ServeHTTP(w, httptest.NewRequest(http.MethodGet, tt.path, nil))
+			w := sendRequest(t, server, http.MethodGet, tt.path, "")
 
 			if w.Code != http.StatusBadRequest {
 				t.Errorf("status = %d, want %d", w.Code, http.StatusBadRequest)
@@ -405,6 +407,7 @@ func TestHandleLibraryFiltersByGenre(t *testing.T) {
 	}
 }
 
+// TestHandleLibraryKeepsGenre checks that the status links of the library keep the genre filter.
 func TestHandleLibraryKeepsGenre(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
@@ -414,6 +417,8 @@ func TestHandleLibraryKeepsGenre(t *testing.T) {
 	assertBodyContains(t, w, `/library?genre=12&amp;order=asc&amp;sort=title&amp;status=backlog`)
 }
 
+// TestHandleLibrarySelectedOptions checks that the page marks the sort and the statuses of the URL, and that its links
+// and its form keep them.
 func TestHandleLibrarySelectedOptions(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -700,7 +705,7 @@ func TestHandleEditLibraryOtherUser(t *testing.T) {
 	addTestGame(t, server)
 	_, annaCookie := addSignedInUser(t, server, "anna")
 
-	w := serveWithCookie(t, server, http.MethodPost, "/library/edit", "igdb_id=1942&status=shelved", annaCookie)
+	w := sendRequest(t, server, http.MethodPost, "/library/edit", "igdb_id=1942&status=shelved", annaCookie)
 
 	if w.Code != http.StatusSeeOther {
 		t.Errorf("status = %d, want %d", w.Code, http.StatusSeeOther)
@@ -713,11 +718,11 @@ func TestHandleEditLibraryOtherUser(t *testing.T) {
 func TestHandleLibrarySelectModeGameLists(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name     string
-		lists    []string
-		path     string
-		want     []string
-		unwanted []string
+		name    string
+		lists   []string
+		path    string
+		want    []string
+		wantNot []string
 	}{
 		{
 			name:  "select mode with a list",
@@ -726,15 +731,15 @@ func TestHandleLibrarySelectModeGameLists(t *testing.T) {
 			want:  []string{`name="list_id"`, `<option value="">No list</option>`, `<option value="1">RPGs</option>`},
 		},
 		{
-			name:     "select mode without lists",
-			path:     "/library?select=true",
-			unwanted: []string{`name="list_id"`},
+			name:    "select mode without lists",
+			path:    "/library?select=true",
+			wantNot: []string{`name="list_id"`},
 		},
 		{
-			name:     "normal mode",
-			lists:    []string{"RPGs"},
-			path:     "/library",
-			unwanted: []string{`name="list_id"`},
+			name:    "normal mode",
+			lists:   []string{"RPGs"},
+			path:    "/library",
+			wantNot: []string{`name="list_id"`},
 		},
 	}
 
@@ -751,7 +756,7 @@ func TestHandleLibrarySelectModeGameLists(t *testing.T) {
 			for _, want := range tt.want {
 				assertBodyContains(t, w, want)
 			}
-			for _, unwanted := range tt.unwanted {
+			for _, unwanted := range tt.wantNot {
 				assertBodyNotContains(t, w, unwanted)
 			}
 		})
@@ -920,7 +925,7 @@ func TestLibraryPerUser(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			w := serveWithCookie(t, server, http.MethodGet, tt.path, "", tt.cookie)
+			w := sendRequest(t, server, http.MethodGet, tt.path, "", tt.cookie)
 			if w.Code != http.StatusOK {
 				t.Fatalf("GET %s status = %d, want %d", tt.path, w.Code, http.StatusOK)
 			}
@@ -934,6 +939,8 @@ func TestLibraryPerUser(t *testing.T) {
 	}
 }
 
+// TestHandleAddSavesPlatforms checks that an add to the library, to the wishlist and to a list each save all 7
+// platforms of the game, not only the platform of the form.
 func TestHandleAddSavesPlatforms(t *testing.T) {
 	t.Parallel()
 	tests := []struct {

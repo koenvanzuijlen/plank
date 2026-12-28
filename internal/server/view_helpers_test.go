@@ -9,7 +9,6 @@ import (
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 )
 
-// TestSearchResultID checks the id of a search result.
 func TestSearchResultID(t *testing.T) {
 	t.Parallel()
 	if got := searchResultID(1942); got != "result-1942" {
@@ -17,7 +16,6 @@ func TestSearchResultID(t *testing.T) {
 	}
 }
 
-// TestSearchPanelID checks the id of a popover of a search result.
 func TestSearchPanelID(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -234,7 +232,6 @@ func TestPlaythroughPlatformOptions(t *testing.T) {
 	}
 }
 
-// TestThemeLabel checks the text of each theme in the theme setting.
 func TestThemeLabel(t *testing.T) {
 	t.Parallel()
 	tests := []struct {

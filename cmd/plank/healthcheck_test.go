@@ -6,7 +6,6 @@ import (
 	"testing"
 )
 
-// TestCheckHealth tests that checkHealth reports the state of the server.
 func TestCheckHealth(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -32,7 +31,6 @@ func TestCheckHealth(t *testing.T) {
 	}
 }
 
-// TestCheckHealthUnreachable tests that checkHealth returns an error when the server is closed.
 func TestCheckHealthUnreachable(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	url := srv.URL

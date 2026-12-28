@@ -33,7 +33,7 @@ func TestGameCardZeroValues(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var buf bytes.Buffer
 			if err := gameCard(tt.game, tt.status, tt.rating).Render(t.Context(), &buf); err != nil {
-				t.Fatalf("Render() error = %v", err)
+				t.Fatalf("Render() failed: %v", err)
 			}
 			body := buf.String()
 			checks := []struct {
