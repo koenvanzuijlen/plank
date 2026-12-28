@@ -28,7 +28,7 @@ templ searchView(page searchPage) {
 			case searchStateNoResults:
 				<p>No results found.</p>
 			case searchStateResults:
-				<p class="search-count">{ countLabel(page.ResultCount, "game", "games") }</p>
+				<p class="search-count text-muted text-small">{ countLabel(page.ResultCount, "game", "games") }</p>
 				<ol class="search-results" start={ strconv.Itoa(page.FirstResultNumber) }>
 					for _, result := range page.Results {
 						{{
@@ -45,7 +45,7 @@ templ searchView(page searchPage) {
 								<h2 class="search-result__title">
 									<a href={ url }>{ game.Name }</a>
 								</h2>
-								<p class="search-result__meta">
+								<p class="search-result__meta text-muted text-small">
 									if game.ReleaseYear() != 0 {
 										<span>{ game.ReleaseYear() }</span>
 									}

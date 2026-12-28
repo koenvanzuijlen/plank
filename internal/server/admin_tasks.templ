@@ -10,7 +10,7 @@ templ adminTasksView(page adminTasksPage) {
 		if page.Message != "" {
 			<p class="notice" role="status">{ page.Message }</p>
 		}
-		<ul class="admin-tasks">
+		<ul class="admin-list">
 			for _, row := range page.Tasks {
 				@adminTask(row)
 			}

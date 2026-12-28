@@ -32,7 +32,7 @@ func TestHandleSearchPages(t *testing.T) {
 		{
 			path: "/search?q=game",
 			want: []string{
-				`<p class="search-count">50 games</p>`,
+				`<p class="search-count text-muted text-small">50 games</p>`,
 				`href="/games/1001"`,
 				`href="/games/1024"`,
 				`Page 1 of 3`,
@@ -80,12 +80,12 @@ func TestHandleSearchSinglePage(t *testing.T) {
 	server := newTestServer(t)
 	server.igdbClient = &fakeIGDB{searchResults: searchTestGames(3)}
 	w := getPage(t, server, "/search?q=game")
-	assertBodyContains(t, w, `<p class="search-count">3 games</p>`)
+	assertBodyContains(t, w, `<p class="search-count text-muted text-small">3 games</p>`)
 	assertBodyNotContains(t, w, `aria-label="Pages of results"`)
 
 	server.igdbClient = &fakeIGDB{searchResults: searchTestGames(1)}
 	w = getPage(t, server, "/search?q=game")
-	assertBodyContains(t, w, `<p class="search-count">1 game</p>`)
+	assertBodyContains(t, w, `<p class="search-count text-muted text-small">1 game</p>`)
 }
 
 // TestHandleSearchStatus checks the status for bad pages, for a page after the last page, and for pages of a search

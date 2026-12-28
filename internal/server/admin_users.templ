@@ -21,7 +21,7 @@ templ adminUsersView(page adminUsersPage) {
 		if page.Error != "" {
 			@formError(page.Error)
 		}
-		<ul class="admin-users">
+		<ul class="admin-list">
 			for _, user := range page.Users {
 				@adminUser(user, user.ID == page.SelfID)
 			}
@@ -48,7 +48,7 @@ templ adminUser(user database.User, self bool) {
 					(you)
 				}
 			</span>
-			<span class="admin-user__role">{ userRoleLabel(user.Role) }</span>
+			<span class="text-muted text-small">{ userRoleLabel(user.Role) }</span>
 		</div>
 		<div class="action-row">
 			<details class="action-row__panel" name={ group }>
@@ -76,7 +76,7 @@ templ adminUser(user database.User, self bool) {
 					<form class="stacked-form" method="post" action={ base + "/password" }>
 						<label class="field">
 							New password
-							<input class="input" type="password" name="password" autocomplete="new-password" required minlength="12"/>
+							@newPasswordInput("password")
 						</label>
 						<button class="button" type="submit">Save password</button>
 					</form>
@@ -104,7 +104,7 @@ templ adminUserCreateForm(page adminUsersPage) {
 		</label>
 		<label class="field">
 			Password
-			<input class="input" type="password" name="password" autocomplete="new-password" required minlength="12"/>
+			@newPasswordInput("password")
 		</label>
 		<label class="field">
 			Role

@@ -488,7 +488,7 @@ func TestHandleLibrarySelectMode(t *testing.T) {
 				// The active backlog toggle switches the filter off and stays in select mode.
 				`href="/library?order=asc&amp;select=true&amp;sort=title"`,
 				// Cancel leaves select mode and keeps the filter.
-				`<a class="select-form__cancel" href="/library?order=asc&amp;sort=title&amp;status=backlog">Cancel</a>`,
+				`<a class="text-muted" href="/library?order=asc&amp;sort=title&amp;status=backlog">Cancel</a>`,
 				// Without JavaScript, the selection tools stay hidden.
 				`data-selection-tools hidden`,
 			},

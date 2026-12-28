@@ -49,7 +49,6 @@ type gamePage struct {
 	CopyPlatformOptions []dbgen.Platform
 	Statuses            []database.GameStatus
 	OutcomeOptions      []outcomeOption
-	MaxNotesLength      int64
 	CanAddToLibrary     bool             // the game is a standalone game outside the library: not added yet, or on the wishlist
 	CanAddToWishlist    bool             // the game is a standalone game outside the library and wishlist
 	CanAddDLC           bool             // the game is a DLC outside the library, and its base game is in the library
@@ -161,7 +160,6 @@ func newGamePage(overview database.GameOverview, lists, otherLists []dbgen.GameL
 		CopyPlatformOptions: copyPlatformOptions,
 		Statuses:            database.GameStatuses,
 		OutcomeOptions:      outcomeOptions(),
-		MaxNotesLength:      maxNotesLength,
 		CanAddToLibrary:     igdb.GameType(overview.Game.GameType).Standalone() && !overview.InLibrary,
 		CanAddToWishlist: igdb.GameType(overview.Game.GameType).Standalone() &&
 			!overview.InLibrary &&

@@ -28,25 +28,11 @@ templ setupView(page setupPage) {
 				</label>
 				<label class="field">
 					Password
-					<input
-						class="input"
-						type="password"
-						name="password"
-						autocomplete="new-password"
-						minlength="12"
-						required
-					/>
+					@newPasswordInput("password")
 				</label>
 				<label class="field">
 					Repeat password
-					<input
-						class="input"
-						type="password"
-						name="password_confirm"
-						autocomplete="new-password"
-						minlength="12"
-						required
-					/>
+					@newPasswordInput("password_confirm")
 				</label>
 				<button class="button" type="submit">
 					Create account

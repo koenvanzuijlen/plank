@@ -6,16 +6,16 @@ import (
 	"strconv"
 )
 
-// gameCardContent is the inside of a game card: the cover, the title, the release year, and the status and the rating
-// over the cover. A game without a cover shows a placeholder icon. A non-empty status shows as a compact badge and a
-// rating above zero shows as stars.
+// gameCardContent is the inside of a game card: the cover, the title, the release year in the line below the title, and
+// the status and the rating over the cover. A game without a cover shows a placeholder icon. A non-empty status shows
+// as a compact badge and a rating above zero shows as stars.
 templ gameCardContent(game dbgen.Game, status database.GameStatus, rating int64) {
 	<span class="cover game-card__cover">
 		@coverImage(game.CoverUrl, true)
 	</span>
 	<span class="game-card__title">{ game.Title }</span>
 	if game.ReleasedAt != nil {
-		<span class="game-card__meta">{ game.ReleasedAt.Year() }</span>
+		<span class="text-muted text-small">{ game.ReleasedAt.Year() }</span>
 	}
 	if status != "" {
 		<span class="game-card__status">

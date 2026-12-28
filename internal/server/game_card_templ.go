@@ -15,9 +15,9 @@ import (
 	"strconv"
 )
 
-// gameCardContent is the inside of a game card: the cover, the title, the release year, and the status and the rating
-// over the cover. A game without a cover shows a placeholder icon. A non-empty status shows as a compact badge and a
-// rating above zero shows as stars.
+// gameCardContent is the inside of a game card: the cover, the title, the release year in the line below the title, and
+// the status and the rating over the cover. A game without a cover shows a placeholder icon. A non-empty status shows
+// as a compact badge and a rating above zero shows as stars.
 func gameCardContent(game dbgen.Game, status database.GameStatus, rating int64) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -61,14 +61,14 @@ func gameCardContent(game dbgen.Game, status database.GameStatus, rating int64) 
 			return templ_7745c5c3_Err
 		}
 		if game.ReleasedAt != nil {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<span class=\"game-card__meta\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<span class=\"text-muted text-small\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var3 string
 			templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(game.ReleasedAt.Year())
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/server/game_card.templ`, Line: 18, Col: 56}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/server/game_card.templ`, Line: 18, Col: 62}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
 			if templ_7745c5c3_Err != nil {

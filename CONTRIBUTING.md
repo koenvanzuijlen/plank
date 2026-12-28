@@ -129,7 +129,7 @@ Use these components before you write a new rule.
 | `outcome-color`   | `--<outcome>`                  | Sets `--outcome-color` from the status color of an outcome, for chart bars and legend swatches.                                                                                 |
 | `chart-legend`    |                                | A row of color swatches with their names.                                                                                                                                       |
 | `dot-list`        |                                | A row of items with a dot between the items.                                                                                                                                    |
-| `fact-list`       | `--small`, `--stacked`         | A definition list with the terms in one column and the values in the other. Add `text-muted` to a term that is a label. `--stacked` puts each term above its value below 60rem. |
+| `fact-list`       | `--stacked`                    | A definition list with the terms in one column and the values in the other. Add `text-muted` to a term that is a label. `--stacked` puts each term above its value below 60rem. |
 | `comma-list`      |                                | A row of items with a comma after each item except the last.                                                                                                                    |
 | `select-form`     |                                | The game grid and the sticky bar of select mode.                                                                                                                                |
 | `pager`           |                                | Links to the previous and the next page, with an optional status between them.                                                                                                  |
@@ -137,6 +137,7 @@ Use these components before you write a new rule.
 | `column-pair`     |                                | Two columns side by side that wrap to one column.                                                                                                                               |
 | `visually-hidden` |                                | Utility: hides text on screen but keeps it for screen readers.                                                                                                                  |
 | `text-muted`      |                                | Utility: the muted text color.                                                                                                                                                  |
+| `text-small`      |                                | Utility: the small font size.                                                                                                                                                   |
 
 ### Checks
 

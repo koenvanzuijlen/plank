@@ -21,7 +21,7 @@ templ gameLibrary(page gamePage) {
 				<textarea
 					class="input game-details__notes-input"
 					name="notes"
-					maxlength={ page.MaxNotesLength }
+					maxlength={ maxNotesLength }
 				>
 					{ page.Overview.Notes }
 				</textarea>
@@ -150,7 +150,7 @@ templ gameCopyRow(page gamePage, platform dbgen.Platform) {
 								}
 								{ dlcTitle(page.Overview.Game.Title, dlc.Game.Title) }
 								if dlc.Game.ReleasedAt != nil {
-									<span class="game-copy__year">{ dlc.Game.ReleasedAt.Year() }</span>
+									<span class="text-muted text-small">{ dlc.Game.ReleasedAt.Year() }</span>
 								}
 							</button>
 						</form>

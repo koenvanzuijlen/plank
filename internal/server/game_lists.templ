@@ -38,7 +38,7 @@ templ gameListCard(summary database.GameListSummary) {
 			}
 		</span>
 		<span class="game-card__title">{ summary.List.Name }</span>
-		<span class="game-card__meta">{ countLabel(summary.GameCount, "game", "games") }</span>
+		<span class="text-muted text-small">{ countLabel(summary.GameCount, "game", "games") }</span>
 	</a>
 }
 
@@ -63,7 +63,7 @@ templ gameListFields(name, description string) {
 			type="text"
 			name="name"
 			required
-			maxlength="100"
+			maxlength={ maxGameListNameLength }
 			autocomplete="off"
 			value={ name }
 		/>
@@ -73,7 +73,7 @@ templ gameListFields(name, description string) {
 		<textarea
 			class="input"
 			name="description"
-			maxlength="1000"
+			maxlength={ maxGameListDescriptionLength }
 			rows="3"
 		>{ description }</textarea>
 		<span class="field__hint">Optional.</span>

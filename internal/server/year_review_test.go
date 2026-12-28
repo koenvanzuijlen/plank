@@ -60,7 +60,7 @@ func TestHandleYearReviewNumbers(t *testing.T) {
 
 	w := getPage(t, server, "/stats/2026")
 	assertBodyContains(t, w,
-		`<span class="stat__value">0</span> <span class="stat__label text-muted">Playthroughs completed</span>`)
+		`<span class="stat__value">0</span> <span class="text-muted text-small">Playthroughs completed</span>`)
 
 	path := fmt.Sprintf("/games/1942/playthroughs/%d/outcome", playthroughID)
 	if w := postForm(t, server, path, "outcome=completed"); w.Code != http.StatusSeeOther {
@@ -74,7 +74,7 @@ func TestHandleYearReviewNumbers(t *testing.T) {
 		"Game added to your library or wishlist",
 	} {
 		assertBodyContains(t, w,
-			`<span class="stat__value">1</span> <span class="stat__label text-muted">`+label+`</span>`)
+			`<span class="stat__value">1</span> <span class="text-muted text-small">`+label+`</span>`)
 	}
 
 	w = getPage(t, server, "/stats/2025")
@@ -120,7 +120,7 @@ func TestHandleYearReviewCompletionsChart(t *testing.T) {
 		})
 	}
 
-	tile := `<span class="stat__label text-muted">Same as 2025</span>`
+	tile := `<span class="text-muted text-small">Same as 2025</span>`
 	if got := strings.Count(getPage(t, server, "/stats/2026").Body.String(), tile); got != 1 {
 		t.Errorf("GET /stats/2026 has %d tiles with %s, want 1", got, tile)
 	}
@@ -261,7 +261,7 @@ func TestCurrentYearFollowsUserTimeZone(t *testing.T) {
 	assertBodyContains(t, w, `href="/stats/2027"`)
 	assertBodyContains(t, w, `Since 1 Jan 2027`)
 	assertBodyContains(t, w,
-		`<span class="stat__value">1</span> <span class="stat__label text-muted">Game added to your library or wishlist</span>`)
+		`<span class="stat__value">1</span> <span class="text-muted text-small">Game added to your library or wishlist</span>`)
 }
 
 // TestHandleYearReviewTimeline checks that the year in review shows a playthrough in progress in the timeline, with its

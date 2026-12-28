@@ -678,7 +678,7 @@ func TestHandleGameListSelectMode(t *testing.T) {
 				`action="/lists/1/remove?order=asc&amp;sort=title"`,
 				`name="igdb_id" value="1942"`,
 				`<input type="hidden" name="select" value="true">`,
-				`<a class="select-form__cancel" href="/lists/1?order=asc&amp;sort=title">Cancel</a>`,
+				`<a class="text-muted" href="/lists/1?order=asc&amp;sort=title">Cancel</a>`,
 				`data-selection-tools hidden`,
 			},
 			unwanted: []string{`href="/games/1942"`, `>Select</a>`},
