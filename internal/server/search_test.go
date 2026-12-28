@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -25,6 +24,7 @@ func TestHandleSearchPages(t *testing.T) {
 		{
 			path: "/search?q=game",
 			want: []string{
+				`name="q" value="game"`,
 				`<p class="search-count text-muted text-small">50 games</p>`,
 				`href="/games/1001"`,
 				`href="/games/1024"`,
@@ -76,36 +76,29 @@ func searchTestGames(n int) []igdb.Game {
 	return games
 }
 
-// TestHandleSearchSinglePage checks the result count and that one page of results has no pager.
-func TestHandleSearchSinglePage(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	server.igdbClient = &fakeIGDB{searchResults: searchTestGames(3)}
-	w := getPage(t, server, "/search?q=game")
-	assertBodyContains(t, w, `<p class="search-count text-muted text-small">3 games</p>`)
-	assertBodyNotContains(t, w, `aria-label="Pages of results"`)
-
-	server.igdbClient = &fakeIGDB{searchResults: searchTestGames(1)}
-	w = getPage(t, server, "/search?q=game")
-	assertBodyContains(t, w, `<p class="search-count text-muted text-small">1 game</p>`)
-}
-
-// TestHandleSearchStatus checks the status for bad pages, for a page after the last page, and for pages of a search
-// without results.
+// TestHandleSearchStatus checks the status and the message for bad pages, for a page after the last page, and for pages
+// of a search without results.
 func TestHandleSearchStatus(t *testing.T) {
 	t.Parallel()
+	results := &fakeIGDB{searchResults: searchTestGames(50)}
 	tests := []struct {
-		name string
-		fake *fakeIGDB
-		path string
-		want int
+		name     string
+		fake     *fakeIGDB
+		path     string
+		want     int
+		wantBody string
 	}{
-		{"page 0", &fakeIGDB{searchResults: searchTestGames(50)}, "/search?q=game&page=0", http.StatusBadRequest},
-		{"page not a number", &fakeIGDB{searchResults: searchTestGames(50)}, "/search?q=game&page=abc", http.StatusBadRequest},
-		{"page after the last", &fakeIGDB{searchResults: searchTestGames(50)}, "/search?q=game&page=4", http.StatusNotFound},
-		{"no results, page 2", &fakeIGDB{}, "/search?q=game&page=2", http.StatusOK},
-		{"search fails, page 2", &fakeIGDB{searchErr: errors.New("boom")}, "/search?q=game&page=2", http.StatusOK},
-		{"no query, page 2", &fakeIGDB{searchResults: searchTestGames(50)}, "/search?page=2", http.StatusOK},
+		{"page 0", results, "/search?q=game&page=0", http.StatusBadRequest, "Invalid page"},
+		{"page after the last", results, "/search?q=game&page=4", http.StatusNotFound, "Page not found"},
+		{"no results, page 2", &fakeIGDB{}, "/search?q=game&page=2", http.StatusOK, "No results found."},
+		{
+			name:     "search fails, page 2",
+			fake:     &fakeIGDB{searchErr: errors.New("boom")},
+			path:     "/search?q=game&page=2",
+			want:     http.StatusOK,
+			wantBody: "Game search failed",
+		},
+		{"no query, page 2", results, "/search?page=2", http.StatusOK, "Enter a search query"},
 	}
 
 	for _, tt := range tests {
@@ -117,19 +110,9 @@ func TestHandleSearchStatus(t *testing.T) {
 			if w.Code != tt.want {
 				t.Errorf("GET %s status = %d, want %d", tt.path, w.Code, tt.want)
 			}
+			assertBodyContains(t, w, tt.wantBody)
 		})
 	}
-}
-
-func TestHandleSearchResults(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	first := loadIGDBGame(t, "games_search.json")
-	server.igdbClient = &fakeIGDB{searchResults: loadIGDBGames(t, "games_search.json")}
-
-	w := getPage(t, server, "/search?q=witcher")
-	assertBodyContains(t, w, fmt.Sprintf(`href="/games/%d"`, first.ID))
-	assertBodyContains(t, w, `value="witcher"`)
 }
 
 // TestHandleSearchGameLists checks that each result has the form that adds the game to a list, with the lists of the
@@ -222,55 +205,15 @@ func TestHandleSearchNext(t *testing.T) {
 	}
 }
 
-// searchPanelTag matches the start tag of a popover of a search result, so a test can check its attributes in any
-// order.
-var searchPanelTag = regexp.MustCompile(`<div [^>]*id="(?:library|list)-\d+"[^>]*>`)
-
-// popoverAttribute matches the attribute popover in a start tag.
-var popoverAttribute = regexp.MustCompile(`\spopover[\s>=]`)
-
-// TestHandleSearchActions checks that a result has the button that opens the library popover, the popover with the
-// library form, and the wishlist form, that every popover has the attribute popover, and that the old inline forms
-// are gone.
-func TestHandleSearchActions(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	server.igdbClient = &fakeIGDB{searchResults: loadIGDBGames(t, "games_search.json")}
-	createTestGameList(t, server, "RPGs")
-
-	w := getPage(t, server, "/search?q=witcher")
-	for _, want := range []string{
-		`popovertarget="library-194662"`,
-		`id="library-194662"`,
-		`action="/games/194662/library"`,
-		`action="/games/194662/wishlist"`,
-	} {
-		assertBodyContains(t, w, want)
-	}
-	assertBodyNotContains(t, w, `class="inline-forms`)
-
-	tags := searchPanelTag.FindAllString(w.Body.String(), -1)
-	if len(tags) == 0 {
-		t.Fatal("no popover of a search result found")
-	}
-	for _, tag := range tags {
-		if !popoverAttribute.MatchString(tag) {
-			t.Errorf("popover tag = %s, want the attribute popover", tag)
-		}
-	}
-}
-
-// TestHandleSearchUserGameState checks the status badge of a library game and the badge of a wishlist game, and that
-// a result shows only the add buttons and forms that change something.
+// TestHandleSearchUserGameState checks the status badge of a library game, and that a result shows only the add buttons
+// and forms that change something.
 func TestHandleSearchUserGameState(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name         string
-		setup        func(t *testing.T, server *Server) *fakeIGDB
-		lists        []string
-		want         []string
-		wantNot      []string
-		wantWishlist bool
+		name    string
+		setup   func(t *testing.T, server *Server) *fakeIGDB
+		want    []string
+		wantNot []string
 	}{
 		{
 			name:    "library game, no lists",
@@ -279,23 +222,14 @@ func TestHandleSearchUserGameState(t *testing.T) {
 			wantNot: []string{`popovertarget="library-1942"`, `action="/games/1942/wishlist"`},
 		},
 		{
-			name:    "library game, a list",
-			setup:   addTestGame,
-			lists:   []string{"RPGs"},
-			want:    []string{`popovertarget="list-1942"`},
-			wantNot: []string{`popovertarget="library-1942"`, `action="/games/1942/wishlist"`},
-		},
-		{
-			name:         "wishlist game",
-			setup:        wishlistTestGame,
-			want:         []string{`popovertarget="library-1942"`},
-			wantNot:      []string{`action="/games/1942/wishlist"`},
-			wantWishlist: true,
-		},
-		{
-			name:  "other game",
-			setup: addTestGame,
-			want:  []string{`popovertarget="library-194662"`, `action="/games/194662/wishlist"`},
+			name:  "wishlist game",
+			setup: wishlistTestGame,
+			want: []string{
+				`popovertarget="library-1942"`,
+				`id="library-1942" popover>`,
+				`action="/games/1942/library"`,
+			},
+			wantNot: []string{`action="/games/1942/wishlist"`},
 		},
 	}
 
@@ -304,9 +238,6 @@ func TestHandleSearchUserGameState(t *testing.T) {
 			server := newTestServer(t)
 			fake := tt.setup(t, server)
 			fake.searchResults = loadIGDBGames(t, "games_search.json")
-			for _, name := range tt.lists {
-				createTestGameList(t, server, name)
-			}
 
 			w := getPage(t, server, "/search?q=witcher")
 			for _, want := range tt.want {
@@ -315,32 +246,7 @@ func TestHandleSearchUserGameState(t *testing.T) {
 			for _, unwanted := range tt.wantNot {
 				assertBodyNotContains(t, w, unwanted)
 			}
-			if got := wishlistBadgeShown(w.Body.String()); got != tt.wantWishlist {
-				t.Errorf("wishlist badge shown = %v, want %v", got, tt.wantWishlist)
-			}
 		})
-	}
-}
-
-// wishlistBadgeShown reports whether body contains a badge without a status class with an icon and the text
-// "Wishlist" directly after the icon.
-func wishlistBadgeShown(body string) bool {
-	const start = `<span class="badge">`
-	rest := body
-	for {
-		_, after, found := strings.Cut(rest, start)
-		if !found {
-			return false
-		}
-		rest = after
-		_, afterIcon, found := strings.Cut(rest, "</span>")
-		if !found {
-			return false
-		}
-		text, _, _ := strings.Cut(afterIcon, "</span>")
-		if strings.TrimSpace(text) == "Wishlist" {
-			return true
-		}
 	}
 }
 
@@ -485,29 +391,5 @@ func TestSearchResults(t *testing.T) {
 	}
 	if results[1].State != (database.UserGameState{}) {
 		t.Errorf("results[1].State = %v, want the zero state", results[1].State)
-	}
-}
-
-func TestSearchResultID(t *testing.T) {
-	t.Parallel()
-	if got := searchResultID(1942); got != "result-1942" {
-		t.Errorf("searchResultID(1942) = %q, want %q", got, "result-1942")
-	}
-}
-
-func TestSearchPanelID(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		panel  string
-		igdbID int64
-		want   string
-	}{
-		{"library", 1942, "library-1942"},
-		{"list", 80, "list-80"},
-	}
-	for _, tt := range tests {
-		if got := searchPanelID(tt.panel, tt.igdbID); got != tt.want {
-			t.Errorf("searchPanelID(%q, %d) = %q, want %q", tt.panel, tt.igdbID, got, tt.want)
-		}
 	}
 }

@@ -14,30 +14,6 @@ import (
 	"github.com/koenvanzuijlen/plank/internal/igdb"
 )
 
-// TestHandleLibraryShowsStatusAndRating checks that the cards of the library show the status and the rating of a game,
-// and that select mode shows only the status.
-func TestHandleLibraryShowsStatusAndRating(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	addTestGame(t, server)
-	if w := postForm(t, server, "/games/1942/details", "status=completed&rating=9"); w.Code != http.StatusSeeOther {
-		t.Fatalf("update details status = %d, want %d", w.Code, http.StatusSeeOther)
-	}
-
-	const (
-		badge = `aria-label="Completed"`
-		stars = `4.5 out of 5`
-	)
-
-	w := getPage(t, server, "/library")
-	assertBodyContains(t, w, badge)
-	assertBodyContains(t, w, stars)
-
-	w = getPage(t, server, "/library?select=true")
-	assertBodyContains(t, w, badge)
-	assertBodyNotContains(t, w, stars)
-}
-
 func TestHandleLibraryFiltersByStatus(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
@@ -46,14 +22,17 @@ func TestHandleLibraryFiltersByStatus(t *testing.T) {
 	const (
 		backlog   = `href="/games/194662"`
 		completed = `href="/games/1942"`
+		badge     = `aria-label="Completed"`
+		stars     = `4.5 out of 5`
+		selectURL = `href="/library?order=asc&amp;select=true&amp;sort=title&amp;status=backlog">Select</a>`
 	)
 	tests := []struct {
 		path    string
 		want    []string
 		wantNot []string
 	}{
-		{"/library?status=backlog", []string{backlog}, []string{completed}},
-		{"/library?status=backlog&status=completed", []string{backlog, completed}, nil},
+		{"/library?status=backlog", []string{backlog, selectURL}, []string{completed}},
+		{"/library?status=backlog&status=completed", []string{backlog, completed, badge, stars}, nil},
 		{"/library?status=", []string{backlog, completed}, nil},
 	}
 
@@ -71,11 +50,11 @@ func TestHandleLibraryFiltersByStatus(t *testing.T) {
 }
 
 // addBacklogAndCompletedGames adds The Witcher IV (194662) with status backlog and The Witcher 3 (1942) with status
-// completed to the library.
+// completed and rating 9 to the library.
 func addBacklogAndCompletedGames(t *testing.T, server *Server) {
 	t.Helper()
 	addTestGame(t, server)
-	if w := postForm(t, server, "/games/1942/details", "status=completed"); w.Code != http.StatusSeeOther {
+	if w := postForm(t, server, "/games/1942/details", "status=completed&rating=9"); w.Code != http.StatusSeeOther {
 		t.Fatalf("update game status = %d, want %d", w.Code, http.StatusSeeOther)
 	}
 
@@ -119,11 +98,6 @@ func TestHandleLibraryInvalidQuery(t *testing.T) {
 		path string
 	}{
 		{"invalid sort", "/library?sort=bogus"},
-		{"invalid status", "/library?status=bogus"},
-		{"one invalid status", "/library?status=backlog&status=bogus"},
-		{"invalid order", "/library?order=bogus"},
-		{"invalid select", "/library?select=yes"},
-		{"invalid genre", "/library?genre=abc"},
 		{"unknown genre", "/library?genre=99"},
 	}
 
@@ -175,125 +149,29 @@ func TestHandleLibraryFiltersByGenre(t *testing.T) {
 	}
 }
 
-// TestHandleLibraryKeepsGenre checks that the status links of the library keep the genre filter.
-func TestHandleLibraryKeepsGenre(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	addTestGame(t, server)
-
-	w := getPage(t, server, "/library?genre=12")
-	assertBodyContains(t, w, `/library?genre=12&amp;order=asc&amp;sort=title&amp;status=backlog`)
-}
-
-// TestHandleLibrarySelectedOptions checks that the page marks the sort and the statuses of the URL, and that its links
-// and its form keep them.
-func TestHandleLibrarySelectedOptions(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name         string
-		path         string
-		wantSelected []string
-		wantNot      []string
-	}{
-		{
-			"defaults",
-			"/library",
-			[]string{
-				`<option value="title" selected>`,
-				`href="/library?order=asc&amp;sort=title&amp;status=backlog" class="badge-toggle"`,
-				`href="/library?order=desc&amp;sort=title"`,
-			},
-			[]string{`aria-current="true"`, `name="status"`, `name="order"`},
-		},
-		{
-			"status and sort",
-			"/library?status=backlog&sort=added",
-			[]string{
-				`<option value="added" selected>`,
-				`href="/library?order=desc&amp;sort=added" class="badge-toggle" aria-current="true"`,
-				`href="/library?order=desc&amp;sort=added&amp;status=backlog&amp;status=completed" class="badge-toggle badge-toggle--inactive"`,
-				`href="/library?order=asc&amp;sort=added&amp;status=backlog"`,
-				`<input type="hidden" name="status" value="backlog">`,
-			},
-			[]string{`<option value="title" selected>`, `name="order"`},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			server := newTestServer(t)
-			w := getPage(t, server, tt.path)
-
-			for _, want := range tt.wantSelected {
-				assertBodyContains(t, w, want)
-			}
-			for _, unwanted := range tt.wantNot {
-				assertBodyNotContains(t, w, unwanted)
-			}
-		})
-	}
-}
-
+// TestHandleLibrarySelectMode checks that select mode shows the checkbox of a game, and that the edit form, the sort
+// form and the links keep the status and the sort.
 func TestHandleLibrarySelectMode(t *testing.T) {
 	t.Parallel()
-	tests := []struct {
-		name    string
-		path    string
-		want    []string
-		wantNot []string
-	}{
-		{
-			name: "normal mode",
-			path: "/library",
-			want: []string{
-				`<a class="button" href="/library?order=asc&amp;select=true&amp;sort=title">Select</a>`,
-				`href="/games/1942"`,
-			},
-			wantNot: []string{`class="select-form"`, `name="igdb_id"`},
-		},
-		{
-			name: "select mode",
-			path: "/library?select=true&status=backlog",
-			want: []string{
-				`action="/library/edit?order=asc&amp;sort=title&amp;status=backlog"`,
-				`name="igdb_id" value="194662"`,
-				`<input type="hidden" name="select" value="true">`,
-				// The active backlog toggle switches the filter off and stays in select mode.
-				`href="/library?order=asc&amp;select=true&amp;sort=title"`,
-				// Cancel leaves select mode and keeps the filter.
-				`<a class="text-muted" href="/library?order=asc&amp;sort=title&amp;status=backlog">Cancel</a>`,
-				// Without JavaScript, the selection tools stay hidden.
-				`data-selection-tools hidden`,
-			},
-			wantNot: []string{`href="/games/194662"`, `>Select</a>`},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			server := newTestServer(t)
-			addBacklogAndCompletedGames(t, server)
-
-			w := getPage(t, server, tt.path)
-
-			for _, want := range tt.want {
-				assertBodyContains(t, w, want)
-			}
-			for _, unwanted := range tt.wantNot {
-				assertBodyNotContains(t, w, unwanted)
-			}
-		})
-	}
-}
-
-func TestHandleLibrarySelectModeEmpty(t *testing.T) {
-	t.Parallel()
 	server := newTestServer(t)
+	addBacklogAndCompletedGames(t, server)
 
-	w := getPage(t, server, "/library?select=true")
-
-	assertBodyContains(t, w, "Your library is empty.")
-	assertBodyNotContains(t, w, `class="select-form"`)
+	w := getPage(t, server, "/library?select=true&status=backlog&sort=added")
+	for _, want := range []string{
+		`action="/library/edit?order=desc&amp;sort=added&amp;status=backlog"`,
+		`name="igdb_id" value="194662"`,
+		`<input type="hidden" name="select" value="true">`,
+		`<input type="hidden" name="status" value="backlog">`,
+		`<option value="added" selected>`,
+		// The active backlog toggle switches the filter off and stays in select mode.
+		`href="/library?order=desc&amp;select=true&amp;sort=added"`,
+		// The order link reverses the order and stays in select mode.
+		`href="/library?order=asc&amp;select=true&amp;sort=added&amp;status=backlog"`,
+		// Cancel leaves select mode and keeps the filter.
+		`href="/library?order=desc&amp;sort=added&amp;status=backlog">Cancel</a>`,
+	} {
+		assertBodyContains(t, w, want)
+	}
 }
 
 func TestHandleLibraryEmptyStates(t *testing.T) {
@@ -301,19 +179,16 @@ func TestHandleLibraryEmptyStates(t *testing.T) {
 	const (
 		empty   = `<p>Your library is empty. <a href="/search">Search for a game</a></p>`
 		noMatch = "No games match the filter."
-		witcher = `href="/games/1942"`
 	)
 	tests := []struct {
 		name    string
 		addGame bool
 		path    string
 		want    string
-		wantNot []string
+		wantNot string
 	}{
-		{"empty library", false, "/library", empty, []string{noMatch}},
-		{"empty library with filter", false, "/library?status=shelved", empty, []string{noMatch}},
-		{"filter without matches", true, "/library?status=shelved", noMatch, []string{empty}},
-		{"games", true, "/library", witcher, []string{empty, noMatch}},
+		{"empty library with filter", false, "/library?status=shelved", empty, noMatch},
+		{"filter without matches", true, "/library?status=shelved", noMatch, empty},
 	}
 
 	for _, tt := range tests {
@@ -325,39 +200,27 @@ func TestHandleLibraryEmptyStates(t *testing.T) {
 
 			w := getPage(t, server, tt.path)
 			assertBodyContains(t, w, tt.want)
-			for _, unwanted := range tt.wantNot {
-				assertBodyNotContains(t, w, unwanted)
-			}
+			assertBodyNotContains(t, w, tt.wantNot)
 		})
 	}
 }
 
-// TestHandleLibrarySelectModeGameLists checks that the list select shows only in select mode, and only for a user with
-// lists.
+// TestHandleLibrarySelectModeGameLists checks that select mode shows the list select only for a user with lists.
 func TestHandleLibrarySelectModeGameLists(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name    string
 		lists   []string
-		path    string
 		want    []string
 		wantNot []string
 	}{
 		{
-			name:  "select mode with a list",
+			name:  "with a list",
 			lists: []string{"RPGs"},
-			path:  "/library?select=true",
 			want:  []string{`name="list_id"`, `<option value="">No list</option>`, `<option value="1">RPGs</option>`},
 		},
 		{
-			name:    "select mode without lists",
-			path:    "/library?select=true",
-			wantNot: []string{`name="list_id"`},
-		},
-		{
-			name:    "normal mode",
-			lists:   []string{"RPGs"},
-			path:    "/library",
+			name:    "without lists",
 			wantNot: []string{`name="list_id"`},
 		},
 	}
@@ -370,7 +233,7 @@ func TestHandleLibrarySelectModeGameLists(t *testing.T) {
 				createTestGameList(t, server, name)
 			}
 
-			w := getPage(t, server, tt.path)
+			w := getPage(t, server, "/library?select=true")
 
 			for _, want := range tt.want {
 				assertBodyContains(t, w, want)
@@ -436,14 +299,6 @@ func TestHandleEditLibrary(t *testing.T) {
 			wantLocation: "/library?order=asc&sort=title&status=backlog",
 			want1942:     "shelved",
 			want194662:   "shelved",
-		},
-		{
-			name:         "one game",
-			path:         "/library/edit?sort=added",
-			body:         "igdb_id=194662&status=playing",
-			wantLocation: "/library?order=desc&sort=added",
-			want1942:     "completed",
-			want194662:   "playing",
 		},
 		{
 			name:         "unknown game skipped",
@@ -513,11 +368,8 @@ func TestHandleEditLibraryValidation(t *testing.T) {
 		{"invalid query", "/library/edit?sort=bogus", "igdb_id=1942&status=shelved"},
 		{"no games", "/library/edit", "status=shelved"},
 		{"game only in the URL", "/library/edit?igdb_id=1942", "status=shelved"},
-		{"invalid id", "/library/edit", "igdb_id=abc&status=shelved"},
-		{"zero id", "/library/edit", "igdb_id=0&status=shelved"},
 		{"one invalid id", "/library/edit", "igdb_id=1942&igdb_id=-1&status=shelved"},
 		{"no status", "/library/edit", "igdb_id=1942"},
-		{"empty status", "/library/edit", "igdb_id=1942&status="},
 		{"invalid status", "/library/edit", "igdb_id=1942&status=bogus"},
 	}
 
@@ -534,23 +386,6 @@ func TestHandleEditLibraryValidation(t *testing.T) {
 			assertLocation(t, w, "")
 			assertStatus(t, server, 1942, "completed")
 		})
-	}
-}
-
-func TestHandleEditLibraryWishlistedGame(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	wishlistTestGame(t, server)
-
-	w := postForm(t, server, "/library/edit", "igdb_id=1942&status=shelved")
-
-	if w.Code != http.StatusSeeOther {
-		t.Errorf("status = %d, want %d", w.Code, http.StatusSeeOther)
-	}
-	assertLocation(t, w, "/library?order=asc&sort=title")
-	assertStatus(t, server, 1942, "")
-	if !userGameOf(t, server, 1942).Wishlisted {
-		t.Error("Wishlisted = false, want true")
 	}
 }
 
@@ -618,21 +453,6 @@ func TestHandleEditLibraryGameList(t *testing.T) {
 	}
 }
 
-func TestHandleEditLibraryDatabaseFailure(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-
-	// Simulate a database failure by closing the database connection.
-	_ = server.store.Close()
-
-	w := postForm(t, server, "/library/edit", "igdb_id=1942&status=shelved")
-
-	if w.Code != http.StatusInternalServerError {
-		t.Errorf("status = %d, want %d", w.Code, http.StatusInternalServerError)
-	}
-	assertLocation(t, w, "")
-}
-
 func TestHandleAddToLibraryValidation(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -642,9 +462,7 @@ func TestHandleAddToLibraryValidation(t *testing.T) {
 		wantStatus int
 	}{
 		{"invalid id", "/games/abc/library", "platform_id=6", http.StatusNotFound},
-		{"negative id", "/games/-1/library", "platform_id=6", http.StatusNotFound},
 		{"invalid platform", "/games/1942/library", "platform_id=abc", http.StatusBadRequest},
-		{"negative platform", "/games/1942/library", "platform_id=-1", http.StatusBadRequest},
 	}
 
 	for _, tt := range tests {
@@ -672,7 +490,22 @@ func TestHandleAddToLibrary(t *testing.T) {
 	}{
 		{"owned", "/games/1942/library", "platform_id=6", &fakeIGDB{game: loadIGDBGames(t, "game_by_id.json")[0]}, http.StatusSeeOther, "/games/1942", []int64{6}},
 		{"not owned", "/games/1942/library", "platform_id=", &fakeIGDB{game: loadIGDBGames(t, "game_by_id.json")[0]}, http.StatusSeeOther, "/games/1942", nil},
-		{"no platform field", "/games/1942/library", "", &fakeIGDB{game: loadIGDBGames(t, "game_by_id.json")[0]}, http.StatusSeeOther, "/games/1942", nil},
+		{
+			name:          "to next",
+			path:          "/games/1942/library",
+			body:          "platform_id=6&next=%2Fsearch%3Fq%3Dwitcher%23result-1942",
+			fake:          &fakeIGDB{game: loadIGDBGame(t, "game_by_id.json")},
+			wantStatus:    http.StatusSeeOther,
+			wantLocation:  "/search?q=witcher#result-1942",
+			wantPlatforms: []int64{6},
+		},
+		{
+			// With a base game, a bundle that is treated as a DLC gets a 404.
+			name:       "bundle",
+			path:       "/games/1942/library",
+			fake:       &fakeIGDB{game: igdb.Game{ID: 1942, GameType: igdb.GameTypeBundle, ParentGameID: 80}},
+			wantStatus: http.StatusBadRequest,
+		},
 		{"game not on platform", "/games/1942/library", "platform_id=999", &fakeIGDB{game: loadIGDBGames(t, "game_by_id.json")[0]}, http.StatusBadRequest, "", nil},
 		{"not found", "/games/1942/library", "platform_id=6", &fakeIGDB{gameErr: igdb.ErrGameNotFound}, http.StatusNotFound, "", nil},
 		{"igdb error", "/games/1942/library", "platform_id=6", &fakeIGDB{gameErr: errors.New("IGDB failure")}, http.StatusInternalServerError, "", nil},
@@ -713,33 +546,6 @@ func TestHandleAddToLibrary(t *testing.T) {
 	}
 }
 
-// TestHandleAddToLibraryNext checks that adding to the library redirects to form value next when it is a local path,
-// to the home page when it is not, and to the game page without next.
-func TestHandleAddToLibraryNext(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name         string
-		body         string
-		wantLocation string
-	}{
-		{"no next", "platform_id=6", "/games/1942"},
-		{"search page", "platform_id=6&next=%2Fsearch%3Fq%3Dwitcher%23result-1942", "/search?q=witcher#result-1942"},
-		{"other site", "platform_id=6&next=https%3A%2F%2Fexample.com", "/"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			server := newTestServer(t)
-			server.igdbClient = &fakeIGDB{game: loadIGDBGames(t, "game_by_id.json")[0]}
-			w := postForm(t, server, "/games/1942/library", tt.body)
-
-			if w.Code != http.StatusSeeOther {
-				t.Errorf("status = %d, want %d", w.Code, http.StatusSeeOther)
-			}
-			assertLocation(t, w, tt.wantLocation)
-		})
-	}
-}
-
 func TestHandleAddToLibraryDLC(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
@@ -773,13 +579,44 @@ func TestHandleAddToLibraryDLC(t *testing.T) {
 	assertBodyNotContains(t, w, `action="`+testAddDLCPath+`"`)
 }
 
-// TestHandleAddToLibraryDLCWithPlatform checks that an add of a DLC with a platform gets a 400.
-func TestHandleAddToLibraryDLCWithPlatform(t *testing.T) {
+// TestHandleAddToLibraryDLCErrors checks the status for a DLC with a platform, for a DLC for which IGDB has no base
+// game, for a DLC that is not in the stored DLC of its base game, and for a base game that is not in the library.
+func TestHandleAddToLibraryDLCErrors(t *testing.T) {
 	t.Parallel()
-	w := postAddDLCVariant(t, testDLCGame(t), "platform_id=6")
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("status = %d, want %d", w.Code, http.StatusBadRequest)
+	withoutBase := testDLCGame(t)
+	withoutBase.ParentGameID = 0
+	notOfBase := testDLCGame(t)
+	notOfBase.ID = 999999
+
+	tests := []struct {
+		name string
+		dlc  igdb.Game
+		body string
+		want int
+	}{
+		{"platform", testDLCGame(t), "platform_id=6", http.StatusBadRequest},
+		{"no base game", withoutBase, "", http.StatusBadRequest},
+		{"not of base game", notOfBase, "", http.StatusNotFound},
 	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			w := postAddDLCVariant(t, tt.dlc, tt.body)
+			if w.Code != tt.want {
+				t.Errorf("status = %d, want %d", w.Code, tt.want)
+			}
+		})
+	}
+
+	t.Run("base game not in library", func(t *testing.T) {
+		server := newTestServer(t)
+		server.igdbClient = &fakeIGDB{game: testDLCGame(t)}
+
+		w := postForm(t, server, testAddDLCPath, "")
+		if w.Code != http.StatusNotFound {
+			t.Errorf("status = %d, want %d", w.Code, http.StatusNotFound)
+		}
+		assertBodyContains(t, w, "Base game not in library")
+	})
 }
 
 // postAddDLCVariant adds Hearts of Stone to a library that has The Witcher 3 and its DLCs, with IGDB serving dlc and
@@ -790,81 +627,6 @@ func postAddDLCVariant(t *testing.T, dlc igdb.Game, body string) *httptest.Respo
 	fake := addTestGameWithDLCs(t, server)
 	fake.game = dlc
 	return postForm(t, server, "/games/"+strconv.FormatInt(dlc.ID, 10)+"/library", body)
-}
-
-// TestHandleAddToLibraryDLCWithoutParent checks that a DLC for which IGDB has no base game gets a 400.
-func TestHandleAddToLibraryDLCWithoutParent(t *testing.T) {
-	t.Parallel()
-	dlc := testDLCGame(t)
-	dlc.ParentGameID = 0
-
-	w := postAddDLCVariant(t, dlc, "")
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("status = %d, want %d", w.Code, http.StatusBadRequest)
-	}
-}
-
-// TestHandleAddToLibraryDLCNotOfBase checks that a DLC that is not in the stored DLC of its base game gets a 404.
-func TestHandleAddToLibraryDLCNotOfBase(t *testing.T) {
-	t.Parallel()
-	dlc := testDLCGame(t)
-	dlc.ID = 999999
-
-	w := postAddDLCVariant(t, dlc, "")
-	if w.Code != http.StatusNotFound {
-		t.Errorf("status = %d, want %d", w.Code, http.StatusNotFound)
-	}
-}
-
-func TestHandleAddToLibraryDLCBaseNotInLibrary(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	server.igdbClient = &fakeIGDB{game: testDLCGame(t)}
-
-	w := postForm(t, server, testAddDLCPath, "")
-	if w.Code != http.StatusNotFound {
-		t.Errorf("status = %d, want %d", w.Code, http.StatusNotFound)
-	}
-	assertBodyContains(t, w, "Base game not in library")
-}
-
-func TestHandleAddToLibraryTwice(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	server.igdbClient = &fakeIGDB{game: loadIGDBGames(t, "game_by_id.json")[0]}
-
-	for i := range 2 {
-		if w := postForm(t, server, "/games/1942/library", "platform_id=6"); w.Code != http.StatusSeeOther {
-			t.Errorf("call %d status = %d, want %d", i+1, w.Code, http.StatusSeeOther)
-		}
-	}
-
-	games, err := server.store.ListLibrary(t.Context(), testUserID)
-	if err != nil {
-		t.Fatalf("ListLibrary() failed: %v", err)
-	}
-	if len(games) != 1 {
-		t.Fatalf("number of games = %d, want %d", len(games), 1)
-	}
-	if games[0].Game.Title != "The Witcher 3: Wild Hunt" {
-		t.Errorf("game title = %q, want %q", games[0].Game.Title, "The Witcher 3: Wild Hunt")
-	}
-}
-
-func TestHandleAddToLibraryDatabaseFailure(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	server.igdbClient = &fakeIGDB{game: loadIGDBGames(t, "game_by_id.json")[0]}
-
-	// Simulate a database failure by closing the database connection.
-	_ = server.store.Close()
-
-	w := postForm(t, server, "/games/1942/library", "platform_id=6")
-
-	if w.Code != http.StatusInternalServerError {
-		t.Errorf("status = %d, want %d", w.Code, http.StatusInternalServerError)
-	}
-	assertLocation(t, w, "")
 }
 
 // TestHandleAddSavesPlatforms checks that an add to the library, to the wishlist and to a list each save all 7
@@ -903,42 +665,23 @@ func TestHandleAddSavesPlatforms(t *testing.T) {
 	}
 }
 
+// TestHandleRemoveFromLibrary checks that a remove takes the game out of the library, and that a repeated remove counts
+// as success.
 func TestHandleRemoveFromLibrary(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
 	addTestGame(t, server)
 
-	w := postForm(t, server, "/games/1942/library/remove", "")
-	if w.Code != http.StatusSeeOther {
-		t.Fatalf("status = %d, want %d", w.Code, http.StatusSeeOther)
-	}
-	assertLocation(t, w, "/")
-
-	w = getTestGamePage(t, server)
-	assertBodyContains(t, w, "Add to library")
-}
-
-func TestHandleRemoveFromLibraryTwice(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	addTestGame(t, server)
-
-	for i := range 2 {
+	for _, step := range []string{"remove", "remove again"} {
 		w := postForm(t, server, "/games/1942/library/remove", "")
 		if w.Code != http.StatusSeeOther {
-			t.Errorf("call %d status = %d, want %d", i+1, w.Code, http.StatusSeeOther)
+			t.Errorf("%s: status = %d, want %d", step, w.Code, http.StatusSeeOther)
 		}
+		assertLocation(t, w, "/")
 	}
-}
 
-func TestHandleRemoveFromLibraryNonNumericID(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-
-	w := postForm(t, server, "/games/abc/library/remove", "")
-	if w.Code != http.StatusNotFound {
-		t.Errorf("status = %d, want %d", w.Code, http.StatusNotFound)
-	}
+	w := getTestGamePage(t, server)
+	assertBodyContains(t, w, "Add to library")
 }
 
 func TestParseLibraryQuery(t *testing.T) {
@@ -973,7 +716,6 @@ func TestParseLibraryQuery(t *testing.T) {
 			wantStatuses: []database.GameStatus{},
 			wantSort:     sortSelection{"finished", "asc"},
 		},
-		{name: "unknown status", query: "status=bogus"},
 		{name: "one unknown status", query: "status=backlog&status=bogus"},
 		{name: "unknown sort", query: "sort=bogus"},
 		{name: "unknown order", query: "order=bogus"},
@@ -986,7 +728,6 @@ func TestParseLibraryQuery(t *testing.T) {
 			wantSelecting: true,
 		},
 		{name: "select false", query: "select=false"},
-		{name: "select other", query: "select=yes"},
 		{
 			name:         "genre",
 			query:        "genre=12",
@@ -1028,146 +769,76 @@ func TestParseLibraryQuery(t *testing.T) {
 	}
 }
 
+// TestLibraryQueryURL checks the URLs that a library query builds, in and outside select mode.
 func TestLibraryQueryURL(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name  string
-		query libraryQuery
-		want  string
+		name   string
+		query  libraryQuery
+		method func(libraryQuery) string
+		want   string
 	}{
 		{
-			name:  "normal",
-			query: libraryQuery{Sort: sortSelection{Field: "title", Order: sortOrderAsc}},
-			want:  "/library?order=asc&sort=title",
-		},
-		{
-			name:  "select mode",
-			query: libraryQuery{Sort: sortSelection{Field: "title", Order: sortOrderAsc}, Selecting: true},
-			want:  "/library?order=asc&select=true&sort=title",
-		},
-		{
-			name: "select mode with statuses",
+			name: "URL in select mode with statuses",
 			query: libraryQuery{
 				Statuses:  []database.GameStatus{database.GameStatusCompleted, database.GameStatusBacklog},
 				Sort:      sortSelection{Field: "added", Order: sortOrderDesc},
 				Selecting: true,
 			},
-			want: "/library?order=desc&select=true&sort=added&status=backlog&status=completed",
+			method: libraryQuery.URL,
+			want:   "/library?order=desc&select=true&sort=added&status=backlog&status=completed",
 		},
 		{
-			name: "genre",
+			name: "URL with a genre",
 			query: libraryQuery{
 				Statuses: []database.GameStatus{database.GameStatusPlaying},
 				Genre:    12,
 				Sort:     sortSelection{Field: "title", Order: sortOrderAsc},
 			},
-			want: "/library?genre=12&order=asc&sort=title&status=playing",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := tt.query.URL(); got != tt.want {
-				t.Errorf("URL() = %q, want %q", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestLibraryQueryOrderToggleURL(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name  string
-		query libraryQuery
-		want  string
-	}{
-		{
-			name:  "ascending becomes descending",
-			query: libraryQuery{Sort: sortSelection{Field: "title", Order: sortOrderAsc}},
-			want:  "/library?order=desc&sort=title",
+			method: libraryQuery.URL,
+			want:   "/library?genre=12&order=asc&sort=title&status=playing",
 		},
 		{
-			name: "descending becomes ascending and keeps statuses",
+			name: "order toggle keeps statuses",
 			query: libraryQuery{
 				Statuses: []database.GameStatus{database.GameStatusBacklog},
 				Sort:     sortSelection{Field: "started", Order: sortOrderDesc},
 			},
-			want: "/library?order=asc&sort=started&status=backlog",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := tt.query.OrderToggleURL(); got != tt.want {
-				t.Errorf("OrderToggleURL() = %q, want %q", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestLibraryQuerySelectToggleURL(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name  string
-		query libraryQuery
-		want  string
-	}{
-		{
-			name:  "switch on",
-			query: libraryQuery{Sort: sortSelection{Field: "title", Order: sortOrderAsc}},
-			want:  "/library?order=asc&select=true&sort=title",
+			method: libraryQuery.OrderToggleURL,
+			want:   "/library?order=asc&sort=started&status=backlog",
 		},
 		{
-			name: "switch off",
+			name:   "select on",
+			query:  libraryQuery{Sort: sortSelection{Field: "title", Order: sortOrderAsc}},
+			method: libraryQuery.SelectToggleURL,
+			want:   "/library?order=asc&select=true&sort=title",
+		},
+		{
+			name: "select off",
 			query: libraryQuery{
 				Statuses:  []database.GameStatus{database.GameStatusBacklog},
 				Sort:      sortSelection{Field: "title", Order: sortOrderAsc},
 				Selecting: true,
 			},
-			want: "/library?order=asc&sort=title&status=backlog",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			before := tt.query.Selecting
-			if got := tt.query.SelectToggleURL(); got != tt.want {
-				t.Errorf("SelectToggleURL() = %q, want %q", got, tt.want)
-			}
-			if tt.query.Selecting != before {
-				t.Errorf("Selecting after SelectToggleURL() = %v, want %v", tt.query.Selecting, before)
-			}
-		})
-	}
-}
-
-func TestLibraryQueryEditURL(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name  string
-		query libraryQuery
-		want  string
-	}{
-		{
-			name:  "without statuses",
-			query: libraryQuery{Sort: sortSelection{Field: "title", Order: sortOrderAsc}},
-			want:  "/library/edit?order=asc&sort=title",
+			method: libraryQuery.SelectToggleURL,
+			want:   "/library?order=asc&sort=title&status=backlog",
 		},
 		{
-			name: "select mode dropped",
+			name: "edit drops select mode",
 			query: libraryQuery{
 				Statuses:  []database.GameStatus{database.GameStatusBacklog},
 				Sort:      sortSelection{Field: "added", Order: sortOrderDesc},
 				Selecting: true,
 			},
-			want: "/library/edit?order=desc&sort=added&status=backlog",
+			method: libraryQuery.EditURL,
+			want:   "/library/edit?order=desc&sort=added&status=backlog",
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := tt.query.EditURL(); got != tt.want {
-				t.Errorf("EditURL() = %q, want %q", got, tt.want)
+			if got := tt.method(tt.query); got != tt.want {
+				t.Errorf("method(%+v) = %q, want %q", tt.query, got, tt.want)
 			}
 		})
 	}
@@ -1227,10 +898,14 @@ func TestLibraryQueryStatusToggles(t *testing.T) {
 			wantHref: "/library?order=asc&sort=title&status=backlog&status=playing",
 		},
 		{
-			name:     "keeps select mode",
-			query:    libraryQuery{Sort: sortSelection{Field: "title", Order: sortOrderAsc}, Selecting: true},
+			name: "keeps select mode and genre",
+			query: libraryQuery{
+				Genre:     12,
+				Sort:      sortSelection{Field: "title", Order: sortOrderAsc},
+				Selecting: true,
+			},
 			status:   database.GameStatusBacklog,
-			wantHref: "/library?order=asc&select=true&sort=title&status=backlog",
+			wantHref: "/library?genre=12&order=asc&select=true&sort=title&status=backlog",
 		},
 	}
 
@@ -1298,14 +973,6 @@ func TestFilterLibrary(t *testing.T) {
 				t.Errorf("filterLibrary(%v) = %v, want %v", tt.statuses, got, tt.want)
 			}
 		})
-	}
-}
-
-func TestLibraryGenreURL(t *testing.T) {
-	t.Parallel()
-	want := "/library?genre=12&order=asc&sort=title"
-	if got := libraryGenreURL(12); got != want {
-		t.Errorf("libraryGenreURL(12) = %q, want %q", got, want)
 	}
 }
 

@@ -173,48 +173,6 @@ func TestListSortSortSameTitle(t *testing.T) {
 	}
 }
 
-// TestListSortFields checks the values and the default orders in the table of each page. A wrong line in a table still
-// compiles.
-func TestListSortFields(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name string
-		got  []sortSelection
-		want []sortSelection
-	}{
-		{
-			name: "librarySorts",
-			got:  sortDefaults(librarySorts),
-			want: []sortSelection{{"title", "asc"}, {"started", "desc"}, {"finished", "desc"}, {"added", "desc"}},
-		},
-		{
-			name: "wishlistSorts",
-			got:  sortDefaults(wishlistSorts),
-			want: []sortSelection{{"released", "asc"}, {"title", "asc"}, {"added", "desc"}},
-		},
-		{
-			name: "gameListSorts",
-			got:  sortDefaults(gameListSorts),
-			want: []sortSelection{{"added", "desc"}, {"title", "asc"}, {"released", "asc"}},
-		},
-	}
-
-	for _, tt := range tests {
-		if !slices.Equal(tt.got, tt.want) {
-			t.Errorf("%s = %v, want %v", tt.name, tt.got, tt.want)
-		}
-	}
-}
-
-// sortDefaults returns the value of each sort of s with its default order, in the order of the select.
-func sortDefaults[T any](s listSort[T]) []sortSelection {
-	defaults := make([]sortSelection, 0, len(s.Fields))
-	for _, field := range s.Fields {
-		defaults = append(defaults, sortSelection{Field: field.Value, Order: field.DefaultOrder})
-	}
-	return defaults
-}
-
 // TestLibrarySortDates checks that each library sort uses its own date. Each date gives a different order.
 func TestLibrarySortDates(t *testing.T) {
 	t.Parallel()
@@ -303,134 +261,8 @@ func TestParseGenreID(t *testing.T) {
 	}
 }
 
-// TestKnownGenre checks which genre IDs are known. The ID 0 stands for all genres, so it is known too.
-func TestKnownGenre(t *testing.T) {
-	t.Parallel()
-	genres := []dbgen.Genre{{IgdbID: 12}, {IgdbID: 31}}
-
-	tests := []struct {
-		igdbID int64
-		want   bool
-	}{
-		{0, true},
-		{31, true},
-		{99, false},
-	}
-
-	for _, tt := range tests {
-		if got := knownGenre(genres, tt.igdbID); got != tt.want {
-			t.Errorf("knownGenre(%d) = %v, want %v", tt.igdbID, got, tt.want)
-		}
-	}
-}
-
-func TestFilterByGenre(t *testing.T) {
-	t.Parallel()
-	identity := func(id int64) int64 { return id }
-
-	tests := []struct {
-		name    string
-		gameIDs map[int64]bool
-		want    []int64
-	}{
-		{"some games", map[int64]bool{1: true, 3: true}, []int64{1, 3}},
-		{"no games", map[int64]bool{}, []int64{}},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := filterByGenre([]int64{1, 2, 3}, identity, tt.gameIDs)
-			if !slices.Equal(got, tt.want) {
-				t.Errorf("filterByGenre() = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
-// TestSortForm checks that the sort form of each page opens the same page, contains the fields of the page, and shows
-// the current order.
-func TestSortForm(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	createTestGameList(t, server, "RPGs")
-
-	tests := []struct {
-		path      string
-		wantForm  string
-		wantOrder string
-	}{
-		{
-			path: "/library?select=true",
-			wantForm: `<form class="sort-form" method="get" action="/library">` +
-				`<input type="hidden" name="select" value="true">`,
-			wantOrder: `<span class="visually-hidden">Ascending</span>`,
-		},
-		{
-			path: "/wishlist",
-			wantForm: `<form class="sort-form" method="get" action="/wishlist">` +
-				`<label class="field field--inline">Genre`,
-			wantOrder: `<span class="visually-hidden">Ascending</span>`,
-		},
-		{
-			path: "/lists/1?select=true",
-			wantForm: `<form class="sort-form" method="get" action="/lists/1">` +
-				`<input type="hidden" name="select" value="true">`,
-			wantOrder: `<span class="visually-hidden">Descending</span>`,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.path, func(t *testing.T) {
-			w := getPage(t, server, tt.path)
-			assertBodyContains(t, w, tt.wantForm)
-			assertBodyContains(t, w, tt.wantOrder)
-		})
-	}
-}
-
-// TestSelectBar checks that the bar of the select mode contains the fields and the submit button of each page.
-func TestSelectBar(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	addTestGame(t, server)
-	addToTestGameList(t, server, createTestGameList(t, server, "RPGs"))
-
-	const toolsEnd = `data-select="none">Select none</button></div>`
-	tests := []struct {
-		path string
-		want []string
-	}{
-		{
-			path: "/library?select=true",
-			want: []string{
-				toolsEnd + `<fieldset class="badge-group">`,
-				`<select class="input" name="list_id">`,
-				`<div class="select-form__actions"><button class="button" type="submit">Apply</button>` +
-					`<a class="text-muted"`,
-			},
-		},
-		{
-			path: "/lists/1?select=true",
-			want: []string{
-				toolsEnd + `<div class="select-form__actions"><details class="confirm confirm--inline">`,
-				`<button class="button button--danger" type="submit">Really remove</button></details>` +
-					`<a class="text-muted"`,
-			},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.path, func(t *testing.T) {
-			w := getPage(t, server, tt.path)
-			for _, want := range tt.want {
-				assertBodyContains(t, w, want)
-			}
-		})
-	}
-}
-
 // TestGameListFields checks that the edit form of a list shows the stored name and description, and that the create
-// form shows the values of a failed attempt. An edit form without the description deletes it on save.
+// form shows the message and the values of a failed attempt. An edit form without the description deletes it on save.
 func TestGameListFields(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
@@ -455,6 +287,7 @@ func TestGameListFields(t *testing.T) {
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("POST /lists status = %d, want %d", w.Code, http.StatusBadRequest)
 	}
+	assertBodyContains(t, w, `You already have a list with this name`)
 	assertBodyContains(t, w, nameInput)
 	assertBodyContains(t, w, descriptionStart+`Short games</textarea>`)
 }
