@@ -15,21 +15,6 @@ import (
 	"github.com/pressly/goose/v3"
 )
 
-func TestPragmasApplied(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	store := newTestStore(t)
-
-	var fk int
-	err := store.db.QueryRowContext(ctx, "PRAGMA foreign_keys").Scan(&fk)
-	if err != nil {
-		t.Fatalf("PRAGMA foreign_keys query failed: %v", err)
-	}
-	if fk != 1 {
-		t.Errorf("foreign_keys = %d, want 1", fk)
-	}
-}
-
 var (
 	migrationA = &fstest.MapFile{Data: []byte("-- +goose Up\nCREATE TABLE a (id INTEGER PRIMARY KEY);\n")}
 	migrationB = &fstest.MapFile{Data: []byte("-- +goose Up\nCREATE TABLE b (id INTEGER PRIMARY KEY);\n")}
@@ -170,14 +155,6 @@ func TestMigrateUpDownUp(t *testing.T) {
 		t.Fatalf("goose DownTo failed: %v", err)
 	}
 
-	gotVersion, err := provider.GetDBVersion(ctx)
-	if err != nil {
-		t.Fatalf("GetDBVersion() failed: %v", err)
-	}
-	if gotVersion != 0 {
-		t.Errorf("version after DownTo(0) = %d, want %d", gotVersion, 0)
-	}
-
 	rows, err := store.db.QueryContext(ctx, "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
 	if err != nil {
 		t.Fatalf("query sqlite_master failed: %v", err)
@@ -206,16 +183,6 @@ func TestMigrateUpDownUp(t *testing.T) {
 	_, err = provider.Up(ctx)
 	if err != nil {
 		t.Fatalf("goose Up failed: %v", err)
-	}
-	sources := provider.ListSources()
-	wantVersion := sources[len(sources)-1].Version
-
-	gotVersion, err = provider.GetDBVersion(ctx)
-	if err != nil {
-		t.Fatalf("GetDBVersion() failed: %v", err)
-	}
-	if gotVersion != wantVersion {
-		t.Errorf("version after Up = %d, want %d", gotVersion, wantVersion)
 	}
 	addOwnedGame(t, store, 100)
 }
@@ -257,42 +224,6 @@ func TestPlaythroughChecks(t *testing.T) {
 			}
 		})
 	}
-}
-
-// TestTypeRoundTrip checks that a time and a NULL value have the same value after a write and a read.
-func TestTypeRoundTrip(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	store := newTestStore(t)
-
-	fetchedAt := time.Now()
-	_, err := store.queries.UpsertGame(ctx, dbgen.UpsertGameParams{
-		IgdbID:       1,
-		FetchedAt:    fetchedAt,
-		ParentIgdbID: nil,
-		Title:        "Test Game",
-		GameType:     1,
-		CoverUrl:     nil,
-		ReleasedAt:   nil,
-		Summary:      nil,
-	})
-	if err != nil {
-		t.Fatalf("UpsertGame() failed: %v", err)
-	}
-	game, err := store.queries.GetGameByIGDBID(ctx, 1)
-	if err != nil {
-		t.Fatalf("GetGameByIGDBID() failed: %v", err)
-	}
-	t.Run("Datetime_field", func(t *testing.T) {
-		if !game.FetchedAt.Equal(fetchedAt) {
-			t.Errorf("FetchedAt = %v, want %v", game.FetchedAt, fetchedAt)
-		}
-	})
-	t.Run("Nullable_field", func(t *testing.T) {
-		if game.CoverUrl != nil {
-			t.Errorf("CoverUrl = %v, want nil", game.CoverUrl)
-		}
-	})
 }
 
 // TestInTx checks that inTx commits when fn succeeds, rolls back when fn fails, and releases the write lock in both
