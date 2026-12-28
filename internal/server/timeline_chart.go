@@ -1,6 +1,7 @@
 package server
 
 import (
+	"fmt"
 	"strings"
 	"time"
 
@@ -8,8 +9,8 @@ import (
 )
 
 // The geometry of the timeline in viewBox units: the chart width, the right edge of the row labels, the start and the
-// width of the plot, the height of a row and of a bar, the top margin, the smallest bar width, the half diagonal of a
-// diamond, the size of an arrow, and the longest label in characters.
+// width of the plot, the height of a row and of a bar, the corner radius of a bar, the top margin, the smallest bar
+// width, the half diagonal of a diamond, the size of an arrow, and the longest label in characters.
 const (
 	timelineWidth         = 800.0
 	timelineLabelRight    = 220.0
@@ -17,6 +18,7 @@ const (
 	timelinePlotWidth     = 560.0
 	timelineRowHeight     = 30.0
 	timelineBarHeight     = 18.0
+	timelineBarRadius     = 3.0
 	timelineTop           = 8.0
 	timelineMinBarWidth   = 4.0
 	timelineMarkerSize    = 7.0
@@ -43,16 +45,15 @@ type timelineItem struct {
 	Tooltip    []string
 }
 
-// timelineRow is one placed row of the timeline: the cut label and its base line, the bar, or the points of the
-// diamond, the points of the arrows at clipped ends (empty when not clipped), and the top of the row.
+// timelineRow is one placed row of the timeline: the cut label and its base line, the outline of the bar or the
+// points of the diamond, and the top of the row.
 type timelineRow struct {
-	Item                 timelineItem
-	Label                string
-	LabelY               float64
-	X, Y, Width          float64
-	MarkerPoints         string
-	StartArrow, EndArrow string
-	RowY                 float64
+	Item         timelineItem
+	Label        string
+	LabelY       float64
+	MarkerPoints string
+	BarPath      string
+	RowY         float64
 }
 
 // placeMarker places the diamond of a row at the middle of the day of its item. It returns the left and the right edge
@@ -70,8 +71,8 @@ func (row *timelineRow) placeMarker(axis timelineAxis) (left, right float64) {
 	return cx - timelineMarkerSize, cx + timelineMarkerSize
 }
 
-// placeBar places the bar of a row from the start of its first day to the end of its last day, clipped to the axis, and
-// adds an arrow at each clipped end. It returns the left and the right edge of the bar.
+// placeBar places the bar of a row from the start of its first day to the end of its last day, clipped to the axis. A
+// clipped end is an arrow. It returns the left and the right edge of the bar, without the arrows.
 func (row *timelineRow) placeBar(axis timelineAxis) (left, right float64) {
 	start := row.Item.Start
 	end := row.Item.End.AddDate(0, 0, 1)
@@ -84,18 +85,10 @@ func (row *timelineRow) placeBar(axis timelineAxis) (left, right float64) {
 		end = axis.End
 	}
 
-	row.X = axis.X(start)
-	row.Y = row.RowY + (timelineRowHeight-timelineBarHeight)/2
-	row.Width = max(axis.X(end)-row.X, timelineMinBarWidth)
-
-	left = row.X
-	right = row.X + row.Width
-	if clippedStart {
-		row.StartArrow = timelineArrow(left, left-timelineArrowSize, row.Y)
-	}
-	if clippedEnd {
-		row.EndArrow = timelineArrow(right, right+timelineArrowSize, row.Y)
-	}
+	left = axis.X(start)
+	right = left + max(axis.X(end)-left, timelineMinBarWidth)
+	top := row.RowY + (timelineRowHeight-timelineBarHeight)/2
+	row.BarPath = timelineBarPath(left, right, top, clippedStart, clippedEnd)
 
 	return left, right
 }
@@ -228,12 +221,52 @@ func timelineMonths(axis timelineAxis) []timelineMonth {
 	return months
 }
 
-// timelineArrow returns the points of the arrow at a clipped end of a bar with its top at barY. x is the end of the bar,
-// and tipX is the point of the arrow.
-func timelineArrow(x, tipX, barY float64) string {
-	return svgPoints(
-		svgPoint{x, barY},
-		svgPoint{tipX, barY + timelineBarHeight/2},
-		svgPoint{x, barY + timelineBarHeight},
-	)
+// timelineBarPath returns the outline of a bar as the value of the attribute d of a path. An end with an arrow has a
+// point timelineArrowSize outside the bar. The other ends have round corners.
+func timelineBarPath(left, right, top float64, arrowStart, arrowEnd bool) string {
+	bottom := top + timelineBarHeight
+	middle := top + timelineBarHeight/2
+	r := min(timelineBarRadius, (right-left)/2)
+
+	var path strings.Builder
+	if arrowStart {
+		fmt.Fprintf(&path, "M%s,%s", svgNumber(left), svgNumber(top))
+	} else {
+		fmt.Fprintf(&path, "M%s,%s", svgNumber(left+r), svgNumber(top))
+	}
+
+	if arrowEnd {
+		fmt.Fprintf(&path, " H%s L%s,%s L%s,%s",
+			svgNumber(right),
+			svgNumber(right+timelineArrowSize), svgNumber(middle),
+			svgNumber(right), svgNumber(bottom),
+		)
+	} else {
+		fmt.Fprintf(&path, " H%s A%s,%s 0 0 1 %s,%s V%s A%s,%s 0 0 1 %s,%s",
+			svgNumber(right-r),
+			svgNumber(r), svgNumber(r),
+			svgNumber(right), svgNumber(top+r),
+			svgNumber(bottom-r),
+			svgNumber(r), svgNumber(r),
+			svgNumber(right-r), svgNumber(bottom),
+		)
+	}
+
+	if arrowStart {
+		fmt.Fprintf(&path, " H%s L%s,%s Z",
+			svgNumber(left),
+			svgNumber(left-timelineArrowSize), svgNumber(middle),
+		)
+	} else {
+		fmt.Fprintf(&path, " H%s A%s,%s 0 0 1 %s,%s V%s A%s,%s 0 0 1 %s,%s Z",
+			svgNumber(left+r),
+			svgNumber(r), svgNumber(r),
+			svgNumber(left), svgNumber(bottom-r),
+			svgNumber(top+r),
+			svgNumber(r), svgNumber(r),
+			svgNumber(left+r), svgNumber(top),
+		)
+	}
+
+	return path.String()
 }
