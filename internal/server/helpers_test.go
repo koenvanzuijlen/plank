@@ -20,6 +20,7 @@ import (
 	"github.com/koenvanzuijlen/plank/internal/auth"
 	"github.com/koenvanzuijlen/plank/internal/database"
 	"github.com/koenvanzuijlen/plank/internal/igdb"
+	"github.com/koenvanzuijlen/plank/internal/schedule"
 )
 
 // testVersion is the version of the test server. The value cannot appear in a page by accident.
@@ -354,6 +355,16 @@ func derefOrNil[T any](p *T) any {
 		return nil
 	}
 	return *p
+}
+
+// mustParse returns the schedule of the cron expression value. It fails the test if value is not valid.
+func mustParse(t *testing.T, value string) schedule.Schedule {
+	t.Helper()
+	s, err := schedule.Parse(value)
+	if err != nil {
+		t.Fatalf("schedule.Parse(%q) failed: %v", value, err)
+	}
+	return s
 }
 
 // testAddDLCPath adds Hearts of Stone (12503), a DLC of The Witcher 3, to the library separately.

@@ -8,6 +8,7 @@ import (
 
 	"github.com/koenvanzuijlen/plank/internal/database"
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
+	"github.com/koenvanzuijlen/plank/internal/schedule"
 )
 
 // TestAdminTaskRows checks which next run and last run a row of the tasks page shows, and that the times are in the
@@ -31,17 +32,17 @@ func TestAdminTaskRows(t *testing.T) {
 
 	tests := []struct {
 		name           string
-		schedule       string
+		schedule       schedule.Schedule
 		runs           map[string]dbgen.TaskRun
 		wantNextRun    *time.Time
 		wantStartedAt  *time.Time
 		wantFinishedAt *time.Time
 	}{
-		{name: "scheduled, never ran", schedule: "0 4 * * *", wantNextRun: &nextRun},
-		{name: "off", schedule: ""},
+		{name: "scheduled, never ran", schedule: mustParse(t, "0 4 * * *"), wantNextRun: &nextRun},
+		{name: "off", schedule: schedule.Schedule{}},
 		{
 			name:           "ran",
-			schedule:       "0 4 * * *",
+			schedule:       mustParse(t, "0 4 * * *"),
 			runs:           map[string]dbgen.TaskRun{taskRefreshGameData: ranRun},
 			wantNextRun:    &nextRun,
 			wantStartedAt:  &started,
@@ -265,7 +266,7 @@ func TestHandleAdminTasks(t *testing.T) {
 				if err := server.store.SetUserTimeZone(t.Context(), testUserID, &timeZone); err != nil {
 					t.Fatalf("SetUserTimeZone() failed: %v", err)
 				}
-				server.tasks[0].Schedule = "0 4 * * *"
+				server.tasks[0].Schedule = mustParse(t, "0 4 * * *")
 				server.now = func() time.Time { return refreshTime }
 			},
 			want: []string{

@@ -36,8 +36,8 @@ func TestRefreshCatalogItems(t *testing.T) {
 	server.igdbClient = newCatalogItemsIGDB()
 	server.now = func() time.Time { return refreshTime }
 
-	if err := server.RefreshCatalogItems(t.Context()); err != nil {
-		t.Fatalf("RefreshCatalogItems() failed: %v", err)
+	if err := server.refreshCatalogItems(t.Context()); err != nil {
+		t.Fatalf("refreshCatalogItems()failed: %v", err)
 	}
 
 	genres := listGenres(t, server)
@@ -45,12 +45,12 @@ func TestRefreshCatalogItems(t *testing.T) {
 	for _, genre := range genres {
 		names = append(names, genre.Name)
 		if !genre.FetchedAt.Equal(refreshTime) {
-			t.Errorf("RefreshCatalogItems() FetchedAt of %q = %v, want %v", genre.Name, genre.FetchedAt, refreshTime)
+			t.Errorf("refreshCatalogItems()FetchedAt of %q = %v, want %v", genre.Name, genre.FetchedAt, refreshTime)
 		}
 	}
 	wantNames := []string{"Adventure", "Role-playing (RPG)"}
 	if !slices.Equal(names, wantNames) {
-		t.Errorf("RefreshCatalogItems() genres = %v, want %v", names, wantNames)
+		t.Errorf("refreshCatalogItems()genres = %v, want %v", names, wantNames)
 	}
 }
 
@@ -74,8 +74,8 @@ func TestRefreshCatalogItemsKinds(t *testing.T) {
 		t.Fatalf("SaveGame() failed: %v", err)
 	}
 
-	if err := server.RefreshCatalogItems(ctx); err != nil {
-		t.Fatalf("RefreshCatalogItems() failed: %v", err)
+	if err := server.refreshCatalogItems(ctx); err != nil {
+		t.Fatalf("refreshCatalogItems()failed: %v", err)
 	}
 
 	details, err := server.store.GetGame(ctx, testUserID, 1942)
@@ -97,7 +97,7 @@ func TestRefreshCatalogItemsKinds(t *testing.T) {
 	}
 	for _, tt := range tests {
 		if tt.got != tt.want {
-			t.Errorf("RefreshCatalogItems() %s = %q, want %q", tt.kind, tt.got, tt.want)
+			t.Errorf("refreshCatalogItems()%s = %q, want %q", tt.kind, tt.got, tt.want)
 		}
 	}
 }
@@ -132,12 +132,12 @@ func TestRefreshCatalogItemsErrors(t *testing.T) {
 			server.igdbClient = fake
 			tt.setup(t, server, fake)
 
-			if err := server.RefreshCatalogItems(t.Context()); err == nil {
-				t.Error("RefreshCatalogItems() error = nil, want an error")
+			if err := server.refreshCatalogItems(t.Context()); err == nil {
+				t.Error("refreshCatalogItems()error = nil, want an error")
 			}
 			if tt.checkNoGenres {
 				if genres := listGenres(t, server); len(genres) != 0 {
-					t.Errorf("RefreshCatalogItems() saved %d genres, want 0", len(genres))
+					t.Errorf("refreshCatalogItems()saved %d genres, want 0", len(genres))
 				}
 			}
 		})

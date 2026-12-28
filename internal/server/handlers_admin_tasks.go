@@ -5,7 +5,6 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/adhocore/gronx"
 	"github.com/koenvanzuijlen/plank/internal/database"
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 )
@@ -41,14 +40,10 @@ func adminTaskRows(tasks []*task, runs map[string]dbgen.TaskRun, now time.Time, 
 			Name:        t.Name,
 			Label:       t.Label,
 			Description: t.Description,
-			Schedule:    t.Schedule,
+			Schedule:    t.Schedule.String(),
 		}
-		if t.Schedule != "" {
-			next, err := gronx.NextTickAfter(t.Schedule, now, false)
-			if err == nil {
-				next = next.In(loc)
-				row.NextRun = &next
-			}
+		if next, ok := t.Schedule.Next(now); ok {
+			row.NextRun = new(next.In(loc))
 		}
 		run, ok := runs[t.Name]
 		if ok {
