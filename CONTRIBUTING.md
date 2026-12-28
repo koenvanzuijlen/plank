@@ -66,13 +66,25 @@ Migrations are in `internal/database/migrations`. A migration on `main` never ch
 
 `mise run fmt` formats new migrations. `.prettierignore` lists the migrations that are older than the SQL formatting, so Prettier does not change them. When an update of Prettier or `prettier-plugin-sql` changes the layout of a migration on `main`, add that migration to `.prettierignore`.
 
-## SQL formatting
+## SQL
+
+### Formatting
 
 Prettier formats the queries and the migrations with `prettier-plugin-sql`. `.prettierrc.json` holds the options. The option `paramTypes` marks `sqlc.arg(…)`, `sqlc.embed(…)` and `sqlc.slice(…)` as parameters, so the formatter does not put a space before the parenthesis. sqlc does not recognize these calls with a space.
 
 Put the conditions of a join with more than one condition in parentheses, so the formatter indents them.
 
 After a change to a query, run `mise run fmt`, then `mise run gen-sql`. sqlc copies the query text into `dbgen`, so a new layout also changes the generated code.
+
+### sqlc
+
+- Check the generated row type after a `LEFT JOIN`. A `LEFT JOIN` on a subquery gives `string` where `*string` is necessary, and then fails on `NULL`. Put the condition as `IN (subquery)` in the `ON`.
+- Name parameters with `sqlc.arg(name)`. Use `IN (sqlc.slice(name))` for a list.
+- Do not write the keyword `NULL` on a column that can be null. sqlc then generates `interface{}`.
+- sqlc does not check every column name, for example in `DO UPDATE SET`. Write a test that runs each new query.
+- sqlc does not find a `WITH` in a `DELETE`. Use a correlated `NOT EXISTS` or `IN (subquery)`.
+- Delete the file in `dbgen` yourself when you delete a query file. `sqlc diff` does not report it.
+- A `NULL` passes a `CHECK`, because SQLite refuses a row only when the check is false.
 
 ## Icons
 
@@ -147,6 +159,14 @@ Use these components before you write a new rule.
 | `text-muted`      |                                | Utility: the muted text color.                                                                                                                                                  |
 | `text-small`      |                                | Utility: the small font size.                                                                                                                                                   |
 
+### Layout and accessibility
+
+- The smallest supported width is 320px. There are two breakpoints: `40rem` for a phone and `60rem` for a narrow window.
+- A page never scrolls sideways. A chart and the row of DLC covers scroll in their own box. Use `minmax(0, 1fr)` for a column with free text.
+- Color is never the only signal. A status also has an icon, and a text or an `aria-label`.
+- The contrast is at least WCAG AA.
+- Information that shows on hover also shows on keyboard focus.
+
 ### Checks
 
 The browser caches `app.css` for an hour. After a CSS change, restart the server and reload without the cache (Ctrl+Shift+R). Then check the change:
@@ -156,6 +176,17 @@ The browser caches `app.css` for an hour. After a CSS change, restart the server
 - with the keyboard: every control shows the focus ring.
 
 `mise run fmt` formats the file. CI checks the format with Prettier.
+
+## Dependencies
+
+- Dependabot opens weekly pull requests for Go modules, npm packages, Docker images and GitHub actions.
+- Update the Go version in `go.mod`, in `mise.toml` and in the `golang` image of the `Dockerfile` together.
+- Update a tool with `go get tool`. Do not use `go get -u tool`, because it also updates the dependencies of the tools to versions that the tools do not support.
+- After an update, run `go mod tidy` and `mise run check`.
+
+## Releases
+
+release-please keeps one open pull request with the next version and the changelog. The merge of that pull request creates the tag and the GitHub release, and publishes the Docker image. `fix` raises the patch version, `feat` the minor version and a breaking change the major version. release-please writes `CHANGELOG.md` and `.release-please-manifest.json`, so do not edit them.
 
 ## Vocabulary
 
