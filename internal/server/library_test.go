@@ -163,6 +163,7 @@ func TestHandleLibrarySelectMode(t *testing.T) {
 		`<input type="hidden" name="select" value="true">`,
 		`<input type="hidden" name="status" value="backlog">`,
 		`<option value="added" selected>`,
+		`<span class="visually-hidden">Descending</span>`,
 		// The active backlog toggle switches the filter off and stays in select mode.
 		`href="/library?order=desc&amp;select=true&amp;sort=added"`,
 		// The order link reverses the order and stays in select mode.
@@ -782,7 +783,7 @@ func TestLibraryQueryURL(t *testing.T) {
 			name: "URL in select mode with statuses",
 			query: libraryQuery{
 				Statuses:  []database.GameStatus{database.GameStatusCompleted, database.GameStatusBacklog},
-				Sort:      sortSelection{Field: "added", Order: sortOrderDesc},
+				listQuery: listQuery{Sort: sortSelection{Field: "added", Order: sortOrderDesc}},
 				Selecting: true,
 			},
 			method: libraryQuery.URL,
@@ -791,9 +792,9 @@ func TestLibraryQueryURL(t *testing.T) {
 		{
 			name: "URL with a genre",
 			query: libraryQuery{
-				Statuses: []database.GameStatus{database.GameStatusPlaying},
-				Genre:    12,
-				Sort:     sortSelection{Field: "title", Order: sortOrderAsc},
+				Statuses:  []database.GameStatus{database.GameStatusPlaying},
+				Genre:     12,
+				listQuery: listQuery{Sort: sortSelection{Field: "title", Order: sortOrderAsc}},
 			},
 			method: libraryQuery.URL,
 			want:   "/library?genre=12&order=asc&sort=title&status=playing",
@@ -801,15 +802,15 @@ func TestLibraryQueryURL(t *testing.T) {
 		{
 			name: "order toggle keeps statuses",
 			query: libraryQuery{
-				Statuses: []database.GameStatus{database.GameStatusBacklog},
-				Sort:     sortSelection{Field: "started", Order: sortOrderDesc},
+				Statuses:  []database.GameStatus{database.GameStatusBacklog},
+				listQuery: listQuery{Sort: sortSelection{Field: "started", Order: sortOrderDesc}},
 			},
 			method: libraryQuery.OrderToggleURL,
 			want:   "/library?order=asc&sort=started&status=backlog",
 		},
 		{
 			name:   "select on",
-			query:  libraryQuery{Sort: sortSelection{Field: "title", Order: sortOrderAsc}},
+			query:  libraryQuery{listQuery: listQuery{Sort: sortSelection{Field: "title", Order: sortOrderAsc}}},
 			method: libraryQuery.SelectToggleURL,
 			want:   "/library?order=asc&select=true&sort=title",
 		},
@@ -817,7 +818,7 @@ func TestLibraryQueryURL(t *testing.T) {
 			name: "select off",
 			query: libraryQuery{
 				Statuses:  []database.GameStatus{database.GameStatusBacklog},
-				Sort:      sortSelection{Field: "title", Order: sortOrderAsc},
+				listQuery: listQuery{Sort: sortSelection{Field: "title", Order: sortOrderAsc}},
 				Selecting: true,
 			},
 			method: libraryQuery.SelectToggleURL,
@@ -827,7 +828,7 @@ func TestLibraryQueryURL(t *testing.T) {
 			name: "edit drops select mode",
 			query: libraryQuery{
 				Statuses:  []database.GameStatus{database.GameStatusBacklog},
-				Sort:      sortSelection{Field: "added", Order: sortOrderDesc},
+				listQuery: listQuery{Sort: sortSelection{Field: "added", Order: sortOrderDesc}},
 				Selecting: true,
 			},
 			method: libraryQuery.EditURL,
@@ -855,15 +856,15 @@ func TestLibraryQueryStatusToggles(t *testing.T) {
 	}{
 		{
 			name:     "no filter adds the status",
-			query:    libraryQuery{Sort: sortSelection{Field: "title", Order: sortOrderAsc}},
+			query:    libraryQuery{listQuery: listQuery{Sort: sortSelection{Field: "title", Order: sortOrderAsc}}},
 			status:   database.GameStatusShelved,
 			wantHref: "/library?order=asc&sort=title&status=shelved",
 		},
 		{
 			name: "adds the status in the fixed order",
 			query: libraryQuery{
-				Statuses: []database.GameStatus{database.GameStatusShelved},
-				Sort:     sortSelection{Field: "added", Order: sortOrderDesc},
+				Statuses:  []database.GameStatus{database.GameStatusShelved},
+				listQuery: listQuery{Sort: sortSelection{Field: "added", Order: sortOrderDesc}},
 			},
 			status:   database.GameStatusBacklog,
 			wantHref: "/library?order=desc&sort=added&status=backlog&status=shelved",
@@ -871,8 +872,8 @@ func TestLibraryQueryStatusToggles(t *testing.T) {
 		{
 			name: "removes an active status",
 			query: libraryQuery{
-				Statuses: []database.GameStatus{database.GameStatusShelved, database.GameStatusBacklog},
-				Sort:     sortSelection{Field: "title", Order: sortOrderAsc},
+				Statuses:  []database.GameStatus{database.GameStatusShelved, database.GameStatusBacklog},
+				listQuery: listQuery{Sort: sortSelection{Field: "title", Order: sortOrderAsc}},
 			},
 			status:     database.GameStatusShelved,
 			wantActive: true,
@@ -881,8 +882,8 @@ func TestLibraryQueryStatusToggles(t *testing.T) {
 		{
 			name: "removing the last status shows all",
 			query: libraryQuery{
-				Statuses: []database.GameStatus{database.GameStatusPlaying},
-				Sort:     sortSelection{Field: "title", Order: sortOrderAsc},
+				Statuses:  []database.GameStatus{database.GameStatusPlaying},
+				listQuery: listQuery{Sort: sortSelection{Field: "title", Order: sortOrderAsc}},
 			},
 			status:     database.GameStatusPlaying,
 			wantActive: true,
@@ -891,8 +892,8 @@ func TestLibraryQueryStatusToggles(t *testing.T) {
 		{
 			name: "duplicate statuses appear once",
 			query: libraryQuery{
-				Statuses: []database.GameStatus{database.GameStatusPlaying, database.GameStatusPlaying},
-				Sort:     sortSelection{Field: "title", Order: sortOrderAsc},
+				Statuses:  []database.GameStatus{database.GameStatusPlaying, database.GameStatusPlaying},
+				listQuery: listQuery{Sort: sortSelection{Field: "title", Order: sortOrderAsc}},
 			},
 			status:   database.GameStatusBacklog,
 			wantHref: "/library?order=asc&sort=title&status=backlog&status=playing",
@@ -901,7 +902,7 @@ func TestLibraryQueryStatusToggles(t *testing.T) {
 			name: "keeps select mode and genre",
 			query: libraryQuery{
 				Genre:     12,
-				Sort:      sortSelection{Field: "title", Order: sortOrderAsc},
+				listQuery: listQuery{Sort: sortSelection{Field: "title", Order: sortOrderAsc}},
 				Selecting: true,
 			},
 			status:   database.GameStatusBacklog,
@@ -931,7 +932,7 @@ func TestLibraryQueryStatusTogglesKeepsQuery(t *testing.T) {
 	t.Parallel()
 	// The query slice has room for one more status, so an append without a copy writes into backing[1].
 	backing := []database.GameStatus{database.GameStatusShelved, database.GameStatusCompleted}
-	libraryQuery{Statuses: backing[:1], Sort: librarySorts.Default()}.StatusToggles()
+	libraryQuery{Statuses: backing[:1], listQuery: listQuery{Sort: librarySorts.Default()}}.StatusToggles()
 
 	want := []database.GameStatus{database.GameStatusShelved, database.GameStatusCompleted}
 	if !slices.Equal(backing, want) {

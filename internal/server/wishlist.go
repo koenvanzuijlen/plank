@@ -92,7 +92,7 @@ func (server *Server) handleWishlist(w http.ResponseWriter, r *http.Request) {
 		WishlistEmpty: wishlistEmpty,
 		Genres:        genres,
 		Genre:         query.Genre,
-		SortForm:      wishlistSorts.Form("/wishlist", query.Sort, query.OrderToggleURL()),
+		SortForm:      wishlistSorts.Form("/wishlist", query.listQuery, query.OrderToggleURL()),
 	}))
 }
 
@@ -151,7 +151,7 @@ func (server *Server) handleRemoveFromWishlist(w http.ResponseWriter, r *http.Re
 // its order.
 type wishlistQuery struct {
 	Genre int64
-	Sort  sortSelection
+	listQuery
 }
 
 // parseWishlistQuery returns the wishlist query in values. It reads genre (the IGDB ID of a genre, or empty for all
@@ -162,25 +162,23 @@ func parseWishlistQuery(values url.Values) (query wishlistQuery, ok bool) {
 		return wishlistQuery{}, false
 	}
 
-	sort, ok := wishlistSorts.Parse(values)
+	list, ok := wishlistSorts.Parse(values)
 	if !ok {
 		return wishlistQuery{}, false
 	}
 
 	return wishlistQuery{
-		Genre: genre,
-		Sort:  sort,
+		Genre:     genre,
+		listQuery: list,
 	}, true
 }
 
 // URL returns the wishlist page URL for q. A query without a genre has no genre value.
 func (q wishlistQuery) URL() string {
-	values := url.Values{}
+	values := q.sharedValues()
 	if q.Genre != 0 {
 		values.Set("genre", strconv.FormatInt(q.Genre, 10))
 	}
-	values.Set("sort", q.Sort.Field)
-	values.Set("order", string(q.Sort.Order))
 	return "/wishlist?" + values.Encode()
 }
 

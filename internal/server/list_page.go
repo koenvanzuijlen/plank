@@ -56,6 +56,19 @@ type sortSelection struct {
 	Order sortOrder
 }
 
+// listQuery holds the query values that every list page has. The query of a page embeds it and adds its own values.
+type listQuery struct {
+	Sort sortSelection
+}
+
+// sharedValues returns q as query values. A page adds its own values to them.
+func (q listQuery) sharedValues() url.Values {
+	values := url.Values{}
+	values.Set("sort", q.Sort.Field)
+	values.Set("order", string(q.Sort.Order))
+	return values
+}
+
 // listSort holds the sorts of a list page with entries T, in the order of the select. The first field is the default
 // sort. Game returns the game of an entry.
 type listSort[T any] struct {
@@ -71,9 +84,9 @@ func (s listSort[T]) Default() sortSelection {
 	}
 }
 
-// Parse returns the sort in the query values sort and order. An empty sort gives the default sort, and an empty order
-// gives the default order of the sort. ok is false for an unknown value.
-func (s listSort[T]) Parse(values url.Values) (selection sortSelection, ok bool) {
+// Parse returns the list query in values. It reads sort and order. An empty sort gives the default sort, and an empty
+// order gives the default order of the sort. ok is false for an unknown value.
+func (s listSort[T]) Parse(values url.Values) (query listQuery, ok bool) {
 	value := values.Get("sort")
 	if value == "" {
 		value = s.Fields[0].Value
@@ -83,7 +96,7 @@ func (s listSort[T]) Parse(values url.Values) (selection sortSelection, ok bool)
 		return f.Value == value
 	})
 	if index == -1 {
-		return sortSelection{}, false
+		return listQuery{}, false
 	}
 
 	field := s.Fields[index]
@@ -92,12 +105,14 @@ func (s listSort[T]) Parse(values url.Values) (selection sortSelection, ok bool)
 		order = field.DefaultOrder
 	}
 	if !order.Valid() {
-		return sortSelection{}, false
+		return listQuery{}, false
 	}
 
-	return sortSelection{
-		Field: field.Value,
-		Order: order,
+	return listQuery{
+		Sort: sortSelection{
+			Field: field.Value,
+			Order: order,
+		},
 	}, true
 }
 
@@ -155,8 +170,8 @@ type sortFormData struct {
 	OrderToggleURL string
 }
 
-// Form returns the data of the sort form of the page at action, with selection and the link orderToggleURL.
-func (s listSort[T]) Form(action string, selection sortSelection, orderToggleURL string) sortFormData {
+// Form returns the data of the sort form of the page at action, with the sort of query and the link orderToggleURL.
+func (s listSort[T]) Form(action string, query listQuery, orderToggleURL string) sortFormData {
 	options := make([]sortOption, 0, len(s.Fields))
 	for _, field := range s.Fields {
 		options = append(options, sortOption{
@@ -167,8 +182,8 @@ func (s listSort[T]) Form(action string, selection sortSelection, orderToggleURL
 	return sortFormData{
 		Action:         action,
 		Options:        options,
-		Selected:       selection.Field,
-		Order:          selection.Order,
+		Selected:       query.Sort.Field,
+		Order:          query.Sort.Order,
 		OrderToggleURL: orderToggleURL,
 	}
 }

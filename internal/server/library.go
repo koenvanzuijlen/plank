@@ -121,7 +121,7 @@ func (server *Server) handleLibrary(w http.ResponseWriter, r *http.Request) {
 		StatusToggles:   query.StatusToggles(),
 		Genres:          genres,
 		Genre:           query.Genre,
-		SortForm:        librarySorts.Form("/library", query.Sort, query.OrderToggleURL()),
+		SortForm:        librarySorts.Form("/library", query.listQuery, query.OrderToggleURL()),
 		Selecting:       query.Selecting,
 		SelectToggleURL: query.SelectToggleURL(),
 		EditURL:         query.EditURL(),
@@ -279,9 +279,9 @@ func (server *Server) handleRemoveFromLibrary(w http.ResponseWriter, r *http.Req
 // libraryQuery holds the query values of the library page: the active statuses, the genre IGDB ID (0 for all genres),
 // the sort with its order, and select mode.
 type libraryQuery struct {
-	Statuses  []database.GameStatus
-	Genre     int64
-	Sort      sortSelection
+	Statuses []database.GameStatus
+	Genre    int64
+	listQuery
 	Selecting bool
 }
 
@@ -306,7 +306,7 @@ func parseLibraryQuery(values url.Values) (libraryQuery, bool) {
 		return libraryQuery{}, false
 	}
 
-	sort, ok := librarySorts.Parse(values)
+	list, ok := librarySorts.Parse(values)
 	if !ok {
 		return libraryQuery{}, false
 	}
@@ -319,7 +319,7 @@ func parseLibraryQuery(values url.Values) (libraryQuery, bool) {
 	return libraryQuery{
 		Statuses:  statuses,
 		Genre:     genre,
-		Sort:      sort,
+		listQuery: list,
 		Selecting: selecting,
 	}, true
 }
@@ -336,7 +336,7 @@ func (q libraryQuery) URL() string {
 // values returns the status, genre, sort and order of q as query values. The statuses are in the order of
 // database.GameStatuses, each status once. A query without a genre has no genre value.
 func (q libraryQuery) values() url.Values {
-	values := url.Values{}
+	values := q.sharedValues()
 	for _, status := range database.GameStatuses {
 		if slices.Contains(q.Statuses, status) {
 			values.Add("status", string(status))
@@ -345,8 +345,6 @@ func (q libraryQuery) values() url.Values {
 	if q.Genre != 0 {
 		values.Set("genre", strconv.FormatInt(q.Genre, 10))
 	}
-	values.Set("sort", q.Sort.Field)
-	values.Set("order", string(q.Sort.Order))
 	return values
 }
 
@@ -419,8 +417,8 @@ func filterLibrary(entries []database.LibraryEntry, statuses []database.GameStat
 // default sort and order.
 func libraryGenreURL(genreIGDBID int64) string {
 	query := libraryQuery{
-		Genre: genreIGDBID,
-		Sort:  librarySorts.Default(),
+		Genre:     genreIGDBID,
+		listQuery: listQuery{Sort: librarySorts.Default()},
 	}
 	return query.URL()
 }

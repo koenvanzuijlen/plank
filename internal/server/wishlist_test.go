@@ -213,10 +213,14 @@ func TestParseWishlistQuery(t *testing.T) {
 		want   wishlistQuery
 		wantOK bool
 	}{
-		{query: "", want: wishlistQuery{Genre: 0, Sort: sortSelection{"released", "asc"}}, wantOK: true},
+		{
+			query:  "",
+			want:   wishlistQuery{Genre: 0, listQuery: listQuery{Sort: sortSelection{"released", "asc"}}},
+			wantOK: true,
+		},
 		{
 			query:  "genre=12&sort=title&order=desc",
-			want:   wishlistQuery{Genre: 12, Sort: sortSelection{"title", "desc"}},
+			want:   wishlistQuery{Genre: 12, listQuery: listQuery{Sort: sortSelection{"title", "desc"}}},
 			wantOK: true,
 		},
 		{query: "genre=abc"},
@@ -241,14 +245,14 @@ func TestParseWishlistQuery(t *testing.T) {
 
 func TestWishlistQueryURL(t *testing.T) {
 	t.Parallel()
-	released := sortSelection{Field: "released", Order: sortOrderAsc}
+	released := listQuery{Sort: sortSelection{Field: "released", Order: sortOrderAsc}}
 	tests := []struct {
 		name  string
 		query wishlistQuery
 		want  string
 	}{
-		{"genre", wishlistQuery{Genre: 12, Sort: released}, "/wishlist?genre=12&order=asc&sort=released"},
-		{"no genre", wishlistQuery{Sort: released}, "/wishlist?order=asc&sort=released"},
+		{"genre", wishlistQuery{Genre: 12, listQuery: released}, "/wishlist?genre=12&order=asc&sort=released"},
+		{"no genre", wishlistQuery{listQuery: released}, "/wishlist?order=asc&sort=released"},
 	}
 
 	for _, tt := range tests {

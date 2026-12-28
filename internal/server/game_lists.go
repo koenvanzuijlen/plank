@@ -247,7 +247,7 @@ func (server *Server) renderGameList(w http.ResponseWriter, r *http.Request, sta
 
 	page.List = list
 	page.Games = gameListSorts.Sort(entries, query.Sort)
-	page.SortForm = gameListSorts.Form(gameListURL(list.ID), query.Sort, query.OrderToggleURL())
+	page.SortForm = gameListSorts.Form(gameListURL(list.ID), query.listQuery, query.OrderToggleURL())
 	page.ReturnURL = query.URL()
 	page.Selecting = query.Selecting
 	page.SelectToggleURL = query.SelectToggleURL()
@@ -353,15 +353,15 @@ func gameListDetailsFromForm(r *http.Request) (details database.GameListDetails,
 
 // gameListQuery holds the list ID and the query values of a list page: the sort with its order, and select mode.
 type gameListQuery struct {
-	ListID    int64
-	Sort      sortSelection
+	ListID int64
+	listQuery
 	Selecting bool
 }
 
 // parseGameListQuery returns the query of the list page of listID from values. It reads sort and order
 // (see gameListSorts), and select (true for select mode, or empty). ok is false if a value is unknown.
 func parseGameListQuery(listID int64, values url.Values) (gameListQuery, bool) {
-	sort, ok := gameListSorts.Parse(values)
+	list, ok := gameListSorts.Parse(values)
 	if !ok {
 		return gameListQuery{}, false
 	}
@@ -373,26 +373,18 @@ func parseGameListQuery(listID int64, values url.Values) (gameListQuery, bool) {
 
 	return gameListQuery{
 		ListID:    listID,
-		Sort:      sort,
+		listQuery: list,
 		Selecting: selecting,
 	}, true
 }
 
 // URL returns the list page URL for q, with select=true in select mode.
 func (q gameListQuery) URL() string {
-	values := q.values()
+	values := q.sharedValues()
 	if q.Selecting {
 		values.Set("select", "true")
 	}
 	return gameListURL(q.ListID) + "?" + values.Encode()
-}
-
-// values returns the sort and the order of q as query values.
-func (q gameListQuery) values() url.Values {
-	values := url.Values{}
-	values.Set("sort", q.Sort.Field)
-	values.Set("order", string(q.Sort.Order))
-	return values
 }
 
 // OrderToggleURL returns the list page URL for q with the order reversed. q is not changed.
@@ -412,7 +404,7 @@ func (q gameListQuery) SelectToggleURL() string {
 // RemoveURL returns the URL that removes the selected games from the list of q. Its query is the list page to return
 // to after the remove, without select mode.
 func (q gameListQuery) RemoveURL() string {
-	return gameListURL(q.ListID) + "/remove?" + q.values().Encode()
+	return gameListURL(q.ListID) + "/remove?" + q.sharedValues().Encode()
 }
 
 // gameListURL returns the path of the page of the list with the given ID.

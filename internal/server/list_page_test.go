@@ -16,12 +16,12 @@ func TestListSortParse(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		query  string
-		want   sortSelection
+		want   listQuery
 		wantOK bool
 	}{
-		{query: "", want: sortSelection{Field: "released", Order: "asc"}, wantOK: true},
-		{query: "sort=added", want: sortSelection{Field: "added", Order: "desc"}, wantOK: true},
-		{query: "sort=added&order=asc", want: sortSelection{Field: "added", Order: "asc"}, wantOK: true},
+		{query: "", want: listQuery{Sort: sortSelection{"released", "asc"}}, wantOK: true},
+		{query: "sort=added", want: listQuery{Sort: sortSelection{"added", "desc"}}, wantOK: true},
+		{query: "sort=added&order=asc", want: listQuery{Sort: sortSelection{"added", "asc"}}, wantOK: true},
 		{query: "sort=bogus"},
 		{query: "order=bogus"},
 	}

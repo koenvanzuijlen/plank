@@ -178,7 +178,7 @@ func TestHandleGameListShowsGames(t *testing.T) {
 }
 
 // TestHandleGameListSelectMode checks that select mode shows the checkbox of a game, that the remove form and the
-// Cancel link keep the sort, and that the sort form keeps select mode.
+// Cancel link keep the sort, and that the sort form shows the sort and keeps select mode.
 func TestHandleGameListSelectMode(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
@@ -189,6 +189,7 @@ func TestHandleGameListSelectMode(t *testing.T) {
 		`action="/lists/1/remove?order=asc&amp;sort=title"`,
 		`name="igdb_id" value="1942"`,
 		`<input type="hidden" name="select" value="true">`,
+		`<option value="title" selected>`,
 		`href="/lists/1?order=asc&amp;sort=title">Cancel</a>`,
 	} {
 		assertBodyContains(t, w, want)
@@ -622,7 +623,7 @@ func TestParseGameListQuery(t *testing.T) {
 			if !ok {
 				return
 			}
-			want := gameListQuery{ListID: 5, Sort: tt.wantSort, Selecting: tt.wantSelecting}
+			want := gameListQuery{ListID: 5, listQuery: listQuery{Sort: tt.wantSort}, Selecting: tt.wantSelecting}
 			if got != want {
 				t.Errorf("parseGameListQuery(%q) = %+v, want %+v", tt.query, got, want)
 			}
@@ -633,8 +634,8 @@ func TestParseGameListQuery(t *testing.T) {
 // TestGameListQueryURL checks the URLs that a list page query builds, in and outside select mode.
 func TestGameListQueryURL(t *testing.T) {
 	t.Parallel()
-	added := sortSelection{Field: "added", Order: sortOrderDesc}
-	title := sortSelection{Field: "title", Order: sortOrderAsc}
+	added := listQuery{Sort: sortSelection{Field: "added", Order: sortOrderDesc}}
+	title := listQuery{Sort: sortSelection{Field: "title", Order: sortOrderAsc}}
 	tests := []struct {
 		name   string
 		query  gameListQuery
@@ -643,43 +644,43 @@ func TestGameListQueryURL(t *testing.T) {
 	}{
 		{
 			name:   "URL",
-			query:  gameListQuery{ListID: 5, Sort: added, Selecting: false},
+			query:  gameListQuery{ListID: 5, listQuery: added, Selecting: false},
 			method: gameListQuery.URL,
 			want:   "/lists/5?order=desc&sort=added",
 		},
 		{
 			name:   "URL in select mode",
-			query:  gameListQuery{ListID: 5, Sort: title, Selecting: true},
+			query:  gameListQuery{ListID: 5, listQuery: title, Selecting: true},
 			method: gameListQuery.URL,
 			want:   "/lists/5?order=asc&select=true&sort=title",
 		},
 		{
 			name:   "order toggle",
-			query:  gameListQuery{ListID: 5, Sort: title, Selecting: false},
+			query:  gameListQuery{ListID: 5, listQuery: title, Selecting: false},
 			method: gameListQuery.OrderToggleURL,
 			want:   "/lists/5?order=desc&sort=title",
 		},
 		{
 			name:   "order toggle in select mode",
-			query:  gameListQuery{ListID: 5, Sort: title, Selecting: true},
+			query:  gameListQuery{ListID: 5, listQuery: title, Selecting: true},
 			method: gameListQuery.OrderToggleURL,
 			want:   "/lists/5?order=desc&select=true&sort=title",
 		},
 		{
 			name:   "select on",
-			query:  gameListQuery{ListID: 5, Sort: added, Selecting: false},
+			query:  gameListQuery{ListID: 5, listQuery: added, Selecting: false},
 			method: gameListQuery.SelectToggleURL,
 			want:   "/lists/5?order=desc&select=true&sort=added",
 		},
 		{
 			name:   "select off",
-			query:  gameListQuery{ListID: 5, Sort: added, Selecting: true},
+			query:  gameListQuery{ListID: 5, listQuery: added, Selecting: true},
 			method: gameListQuery.SelectToggleURL,
 			want:   "/lists/5?order=desc&sort=added",
 		},
 		{
 			name:   "remove",
-			query:  gameListQuery{ListID: 5, Sort: title, Selecting: true},
+			query:  gameListQuery{ListID: 5, listQuery: title, Selecting: true},
 			method: gameListQuery.RemoveURL,
 			want:   "/lists/5/remove?order=asc&sort=title",
 		},
