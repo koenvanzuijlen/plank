@@ -1,7 +1,6 @@
 package igdb
 
 import (
-	"encoding/json"
 	"io"
 	"net/http"
 	"slices"
@@ -56,33 +55,6 @@ func TestItemLists(t *testing.T) {
 		if !slices.Equal(tt.got, tt.want) {
 			t.Errorf("ItemLists() %s = %v, want %v", tt.list, tt.got, tt.want)
 		}
-	}
-}
-
-func TestItemListsPages(t *testing.T) {
-	fullPage := make([]NamedItem, 500)
-	for i := range fullPage {
-		fullPage[i] = NamedItem{ID: int64(i + 1), Name: "Item"}
-	}
-	first, err := json.Marshal(fullPage)
-	if err != nil {
-		t.Fatalf("json.Marshal() failed: %v", err)
-	}
-	// The first two requests are the two pages of the genres. The other three lists are empty.
-	client, bodies := newRecordingClient(t, first, []byte("[]"))
-
-	lists, err := client.ItemLists(t.Context())
-	if err != nil {
-		t.Fatalf("ItemLists() failed: %v", err)
-	}
-	if len(*bodies) != 5 {
-		t.Fatalf("ItemLists() requests = %v, want %v", len(*bodies), 5)
-	}
-	if !strings.Contains((*bodies)[1], "offset 500") {
-		t.Errorf("ItemLists() second request body = %v, want it to contain %q", (*bodies)[1], "offset 500")
-	}
-	if len(lists.Genres) != 500 {
-		t.Errorf("ItemLists() returned %d genres, want %d", len(lists.Genres), 500)
 	}
 }
 

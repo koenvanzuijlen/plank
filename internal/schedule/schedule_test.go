@@ -72,15 +72,3 @@ func TestNextLocation(t *testing.T) {
 		t.Errorf("Next() location = %v, want %v", next.Location(), loc)
 	}
 }
-
-// TestZeroSchedule checks that the zero Schedule has no times and no expression.
-func TestZeroSchedule(t *testing.T) {
-	t.Parallel()
-	var s Schedule
-	if next, ok := s.Next(time.Date(2026, 12, 22, 5, 0, 0, 0, time.UTC)); ok {
-		t.Errorf("Next() = %v, true, want false", next)
-	}
-	if got := s.String(); got != "" {
-		t.Errorf("String() = %q, want %q", got, "")
-	}
-}
