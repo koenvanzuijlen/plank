@@ -45,12 +45,16 @@ docker build --build-arg VERSION=1.2.3 -t plank .
 
 CI runs these checks and govulncheck on every pull request. Run `mise run check` before you push.
 
-## Pull requests
+## Commits and pull requests
 
-- Each pull request is one change that is useful on its own. A large feature is split into several pull requests.
-- Pull requests are squash merged. The pull request title becomes the commit message on `main` and the changelog line, so it must be a [Conventional Commit](https://www.conventionalcommits.org/): `feat(library): …`, `fix: …`.
+- Each commit is one change that builds and passes the tests on its own.
+- Each pull request is one change that is useful on its own, with one or more commits. A large feature is split into several pull requests.
+- Start each pull request on a new branch from an updated `main`.
+- Each commit message and each pull request title is a [Conventional Commit](https://www.conventionalcommits.org/): `feat(library): …`, `fix: …`. Pull requests are squash merged, so the title becomes the commit message on `main` and the line in the changelog.
+- The types `feat`, `fix`, `perf`, `revert` and `deps` appear in the changelog. The types `build`, `ci`, `docs`, `refactor`, `style` and `test` do not. Do not use `chore`.
 - Use a feature as the scope (`library`, `wishlist`, `lists`, `game`, `search`, `home`, `dlc`, `account`, `admin`, `stats`), not a Go package. Leave the scope out when no feature fits.
-- Use a specific type instead of `chore`: `build`, `ci`, `docs`, `refactor`, `style` or `test`. Only `feat`, `fix`, `perf`, `revert` and `deps` appear in the changelog.
+- The description has the sections Summary, Changes and Tests. It contains no instructions for the reader, such as steps before the merge.
+- Do not use `BEGIN_COMMIT_OVERRIDE`.
 
 ## Code
 

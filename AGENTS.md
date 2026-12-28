@@ -12,15 +12,7 @@ AI tools never run a server that keeps running. They never run `git stash` or ot
 
 ## Commits and pull requests
 
-- Each commit is one change that builds and passes the tests on its own. Do not bundle unrelated changes.
-- Write each commit message as a [Conventional Commit](https://www.conventionalcommits.org/).
-- Types that appear in the changelog: `feat`, `fix`, `perf`, `revert`, `deps`.
-- Types that do not appear in the changelog: `build`, `ci`, `docs`, `refactor`, `style`, `test`. Do not use `chore`.
-- Use a feature as the scope (`library`, `wishlist`, `lists`, `game`, `search`, `home`, `dlc`, `account`, `admin`, `stats`), not a Go package. Leave the scope out when no feature fits.
-- One pull request is one change that is useful on its own, with one or more commits. Split large features into several pull requests.
-- Do not use `BEGIN_COMMIT_OVERRIDE`.
-- Start each pull request on a new branch from an updated `main`.
-- The pull request title is a Conventional Commit. The description has the sections Summary, Changes and Tests. It contains no instructions for the reader, such as "before merge" steps.
+Follow the section "Commits and pull requests" of [CONTRIBUTING.md](CONTRIBUTING.md) before you write a commit message or a pull request.
 
 ## Design rules
 
@@ -77,8 +69,7 @@ Check each change for these signs. A red flag is a reason to look again. It is n
 - Write plain forms first. Add JavaScript only where plain forms are not enough.
 - Put JavaScript in `static/js/` and CSS in `static/css/`. The Content-Security-Policy blocks inline scripts, event
   handlers such as `onchange`, and `style` attributes.
-- Run `mise run gen-templ` after every `.templ` change. Generated files (`*_templ.go`, `dbgen`) are committed.
-- Never edit an existing migration. Add a new one with `mise run migrate-new <name>`.
+- Run `mise run gen` after a change to a template or a query. Generated files (`*_templ.go`, `dbgen`) are committed.
 
 ### Doc comments
 
