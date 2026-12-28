@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"strconv"
 	"sync"
 	"syscall"
 	"time"
@@ -19,17 +18,12 @@ import (
 
 	"github.com/koenvanzuijlen/plank/internal/database"
 	"github.com/koenvanzuijlen/plank/internal/igdb"
-	"github.com/koenvanzuijlen/plank/internal/schedule"
 	"github.com/koenvanzuijlen/plank/internal/server"
 )
 
 // version is the release version of Plank, for example "1.0.0". The build sets it with
 // -ldflags "-X main.version=…". A build without that flag reports "dev".
 var version = "dev"
-
-// defaultRefreshSchedule is the cron expression of the IGDB refresh when IGDB_REFRESH_SCHEDULE is not set: every day at
-// 04:00 in the server time zone.
-const defaultRefreshSchedule = "0 4 * * *"
 
 // main runs the server. With the argument "healthcheck", main checks a running server instead and exits with 1 if the
 // server is not healthy.
@@ -58,8 +52,12 @@ func run(logger *slog.Logger) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	dbPath := envOrDefault("DATABASE_PATH", "plank.db")
-	store, err := database.Open(ctx, logger, dbPath)
+	cfg, err := loadConfig(os.LookupEnv)
+	if err != nil {
+		return fmt.Errorf("load settings: %w", err)
+	}
+
+	store, err := database.Open(ctx, logger, cfg.DatabasePath)
 	if err != nil {
 		return fmt.Errorf("open database: %w", err)
 	}
@@ -67,32 +65,12 @@ func run(logger *slog.Logger) error {
 		_ = store.Close()
 	}()
 
-	clientID, ok := os.LookupEnv("TWITCH_CLIENT_ID")
-	if !ok || clientID == "" {
-		return errors.New("TWITCH_CLIENT_ID is required (see .env.example)")
-	}
-	clientSecret, ok := os.LookupEnv("TWITCH_CLIENT_SECRET")
-	if !ok || clientSecret == "" {
-		return errors.New("TWITCH_CLIENT_SECRET is required (see .env.example)")
-	}
-	client := igdb.New(clientID, clientSecret)
-
-	secureCookies, err := envBool("SECURE_COOKIES", false)
-	if err != nil {
-		return err
-	}
-
-	refreshSchedule, err := schedule.Parse(
-		envOrDefault("IGDB_REFRESH_SCHEDULE", defaultRefreshSchedule),
-	)
-	if err != nil {
-		return fmt.Errorf("IGDB_REFRESH_SCHEDULE must be a cron expression or \"off\": %w", err)
-	}
+	client := igdb.New(cfg.TwitchClientID, cfg.TwitchClientSecret)
 
 	app := server.New(logger, store, client, server.Config{
 		Version:         version,
-		SecureCookies:   secureCookies,
-		RefreshSchedule: refreshSchedule,
+		SecureCookies:   cfg.SecureCookies,
+		RefreshSchedule: cfg.RefreshSchedule,
 	})
 
 	tasksCtx, cancelTasks := context.WithCancel(ctx)
@@ -105,9 +83,8 @@ func run(logger *slog.Logger) error {
 		app.RunTasks(tasksCtx)
 	})
 
-	port := envOrDefault("PORT", "8080")
 	srv := &http.Server{
-		Addr:              ":" + port,
+		Addr:              ":" + cfg.Port,
 		Handler:           app,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
@@ -142,29 +119,4 @@ func run(logger *slog.Logger) error {
 		}
 	}
 	return nil
-}
-
-// envOrDefault returns the value of the environment variable specified by key, or the provided defaultValue if the
-// environment variable is not set.
-func envOrDefault(key, defaultValue string) string {
-	if value, exists := os.LookupEnv(key); exists {
-		return value
-	}
-	return defaultValue
-}
-
-// envBool returns the environment variable key as a boolean, or defaultValue if the variable is not set.
-// It accepts the values of strconv.ParseBool, such as true, false, 1 and 0.
-// Returns an error if the value is not a boolean.
-func envBool(key string, defaultValue bool) (bool, error) {
-	value, exists := os.LookupEnv(key)
-	if !exists {
-		return defaultValue, nil
-	}
-
-	b, err := strconv.ParseBool(value)
-	if err != nil {
-		return false, fmt.Errorf("%s must be true or false: %w", key, err)
-	}
-	return b, nil
 }

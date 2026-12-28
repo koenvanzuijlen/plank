@@ -30,6 +30,8 @@ Plank stores everything in one SQLite file in `/data`. To back it up, stop the c
 
 Plank is configured with environment variables.
 
+Plank does not start when one of these variables is empty. Remove a variable to use its default value. `TZ` is an exception: an empty `TZ` means UTC.
+
 | Variable                | Default                                 | Description                                                                                                                                                                                                                                  |
 | ----------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `TWITCH_CLIENT_ID`      | required                                | Client ID of your Twitch app, for IGDB access.                                                                                                                                                                                               |

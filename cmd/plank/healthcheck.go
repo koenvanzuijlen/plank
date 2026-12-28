@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"os"
 	"time"
 )
 
@@ -26,10 +27,15 @@ func checkHealth(ctx context.Context, url string) error {
 }
 
 // runHealthcheck checks the health endpoint of the server on this host, at the port from PORT. The check times out
-// after 3 seconds. The Docker HEALTHCHECK runs it through "plank healthcheck". Returns an error if the server
-// is not healthy.
+// after 3 seconds. The Docker HEALTHCHECK runs it through "plank healthcheck". Returns an error if PORT is
+// empty or the server is not healthy.
 func runHealthcheck() error {
-	url := "http://127.0.0.1:" + envOrDefault("PORT", "8080") + "/health"
+	port, err := serverPort(os.LookupEnv)
+	if err != nil {
+		return err
+	}
+
+	url := "http://127.0.0.1:" + port + "/health"
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	return checkHealth(ctx, url)
