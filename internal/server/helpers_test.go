@@ -18,6 +18,7 @@ import (
 
 	"github.com/koenvanzuijlen/plank/internal/auth"
 	"github.com/koenvanzuijlen/plank/internal/database"
+	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 	"github.com/koenvanzuijlen/plank/internal/database/dbtest"
 	"github.com/koenvanzuijlen/plank/internal/igdb"
 	"github.com/koenvanzuijlen/plank/internal/schedule"
@@ -231,6 +232,35 @@ func addTestGame(t *testing.T, server *Server) *fakeIGDB {
 	return fake
 }
 
+// addTestGamePS4 adds The Witcher 3 on PC and PS4 (48).
+func addTestGamePS4(t *testing.T, server *Server) {
+	t.Helper()
+	addTestGame(t, server)
+	if w := postForm(t, server, "/games/1942/library", "platform_id=48"); w.Code != http.StatusSeeOther {
+		t.Fatalf("add to library status = %d, want %d", w.Code, http.StatusSeeOther)
+	}
+}
+
+// refreshTime is the time of the refresh in the tests.
+var refreshTime = time.Date(2026, 12, 2, 4, 0, 0, 0, time.UTC)
+
+// staleTime is the time of the old catalog data in the tests, before refreshTime.
+var staleTime = time.Date(2026, 11, 1, 4, 0, 0, 0, time.UTC)
+
+// addStaleTestGame adds The Witcher 3 (1942) to the library with addTestGame, then overwrites its catalog data with the
+// title "Old title", fetched at staleTime, and no platforms. It sets the clock of server to refreshTime and returns the
+// fake IGDB client.
+func addStaleTestGame(t *testing.T, server *Server) *fakeIGDB {
+	t.Helper()
+	fake := addTestGame(t, server)
+	stale := database.CatalogGame{IGDBID: 1942, Title: "Old title", GameType: igdb.GameTypeMain}
+	if err := server.store.SaveGame(t.Context(), stale, staleTime); err != nil {
+		t.Fatalf("SaveGame() failed: %v", err)
+	}
+	server.now = func() time.Time { return refreshTime }
+	return fake
+}
+
 // wishlistTestGame adds The Witcher 3 (1942) to the wishlist and returns the fake IGDB client.
 func wishlistTestGame(t *testing.T, server *Server) *fakeIGDB {
 	t.Helper()
@@ -341,6 +371,9 @@ func mustParse(t *testing.T, value string) schedule.Schedule {
 	return s
 }
 
+// testDLCPath is the ownership toggle for Hearts of Stone (12503) on The Witcher 3's PC copy (6).
+const testDLCPath = "/games/1942/copies/6/dlcs/12503"
+
 // testAddDLCPath adds Hearts of Stone (12503), a DLC of The Witcher 3, to the library separately.
 const testAddDLCPath = "/games/12503/library"
 
@@ -408,6 +441,72 @@ func addToTestGameList(t *testing.T, server *Server, listID int64) {
 	if err := server.store.AddToGameList(t.Context(), testUserID, listID, game, time.Now().UTC()); err != nil {
 		t.Fatalf("AddToGameList(%d) failed: %v", listID, err)
 	}
+}
+
+// entryBuilder returns a function that builds library entries with IGDB IDs counting up from 1.
+func entryBuilder() func(title string, status database.GameStatus, started, finished *time.Time) database.LibraryEntry {
+	var nextID int64
+	return func(title string, status database.GameStatus, started, finished *time.Time) database.LibraryEntry {
+		nextID++
+		return database.LibraryEntry{
+			Game:           dbgen.Game{Title: title, IgdbID: nextID},
+			Status:         status,
+			LastStartedAt:  started,
+			LastFinishedAt: finished,
+		}
+	}
+}
+
+// day returns a pointer to the given date in 2026.
+func day(month time.Month, d int) *time.Time {
+	t := time.Date(2026, month, d, 0, 0, 0, 0, time.UTC)
+	return &t
+}
+
+// addedOn sets the added date of entry to added and returns it.
+func addedOn(entry database.LibraryEntry, added *time.Time) database.LibraryEntry {
+	entry.AddedAt = *added
+	return entry
+}
+
+// titles returns the titles of entries in order.
+func titles(entries []database.LibraryEntry) []string {
+	out := make([]string, 0, len(entries))
+	for _, e := range entries {
+		out = append(out, e.Game.Title)
+	}
+	return out
+}
+
+// timelineDate returns the calendar date s, in the form 2006-01-02, at midnight UTC.
+func timelineDate(t *testing.T, s string) time.Time {
+	t.Helper()
+	d, err := time.Parse(time.DateOnly, s)
+	if err != nil {
+		t.Fatalf("time.Parse(%q) failed: %v", s, err)
+	}
+	return d
+}
+
+// timelineTestRow returns a playthrough of the year for the timeline tests. An empty date or platform means none.
+func timelineTestRow(
+	t *testing.T, title string, name *string, outcome, started, finished, platform string,
+) database.YearPlaythrough {
+	t.Helper()
+	row := database.YearPlaythrough{
+		Playthrough: dbgen.Playthrough{Name: name, Outcome: outcome},
+		Game:        dbgen.Game{Title: title},
+	}
+	if started != "" {
+		row.Playthrough.StartedAt = new(timelineDate(t, started))
+	}
+	if finished != "" {
+		row.Playthrough.FinishedAt = new(timelineDate(t, finished))
+	}
+	if platform != "" {
+		row.PlatformName = new(platform)
+	}
+	return row
 }
 
 // formByAction returns the form of the response body whose action attribute equals action, with whitespace collapsed.

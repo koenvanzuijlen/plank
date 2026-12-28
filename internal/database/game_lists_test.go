@@ -220,28 +220,11 @@ func TestDeleteGameList(t *testing.T) {
 	}
 }
 
-// gameListT1 is the first date of a list item in the tests. Later dates add hours to it.
-var gameListT1 = time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
-
 // newCoverGame returns a main game with the given IGDB ID and title, and a cover URL that contains the IGDB ID.
 func newCoverGame(igdbID int64, title string) CatalogGame {
 	game := newCatalogGame(igdbID, title)
 	game.CoverURL = new(fmt.Sprintf("https://example.com/%d.jpg", igdbID))
 	return game
-}
-
-// addToGameList adds game to the list of the user at addedAt. It fails the test if the game cannot be added.
-func addToGameList(
-	t *testing.T,
-	store *Store,
-	userID, listID int64,
-	game CatalogGame,
-	addedAt time.Time,
-) {
-	t.Helper()
-	if err := store.AddToGameList(t.Context(), userID, listID, game, addedAt); err != nil {
-		t.Fatalf("AddToGameList(%d, %d) failed: %v", listID, game.IGDBID, err)
-	}
 }
 
 // gameListIGDBIDs returns the IGDB IDs of the games in the list of the user, in the order of ListGameListEntries. It

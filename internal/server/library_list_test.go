@@ -4,46 +4,9 @@ import (
 	"net/url"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/koenvanzuijlen/plank/internal/database"
-	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 )
-
-// entryBuilder returns a function that builds library entries with IGDB IDs counting up from 1.
-func entryBuilder() func(title string, status database.GameStatus, started, finished *time.Time) database.LibraryEntry {
-	var nextID int64
-	return func(title string, status database.GameStatus, started, finished *time.Time) database.LibraryEntry {
-		nextID++
-		return database.LibraryEntry{
-			Game:           dbgen.Game{Title: title, IgdbID: nextID},
-			Status:         status,
-			LastStartedAt:  started,
-			LastFinishedAt: finished,
-		}
-	}
-}
-
-// day returns a pointer to the given date in 2026.
-func day(month time.Month, d int) *time.Time {
-	t := time.Date(2026, month, d, 0, 0, 0, 0, time.UTC)
-	return &t
-}
-
-// addedOn sets the added date of entry to added and returns it.
-func addedOn(entry database.LibraryEntry, added *time.Time) database.LibraryEntry {
-	entry.AddedAt = *added
-	return entry
-}
-
-// titles returns the titles of entries in order.
-func titles(entries []database.LibraryEntry) []string {
-	out := make([]string, 0, len(entries))
-	for _, e := range entries {
-		out = append(out, e.Game.Title)
-	}
-	return out
-}
 
 func TestFilterLibrary(t *testing.T) {
 	t.Parallel()

@@ -9,16 +9,6 @@ import (
 	"github.com/koenvanzuijlen/plank/internal/database"
 )
 
-// timelineDate returns the calendar date s, in the form 2006-01-02, at midnight UTC.
-func timelineDate(t *testing.T, s string) time.Time {
-	t.Helper()
-	d, err := time.Parse(time.DateOnly, s)
-	if err != nil {
-		t.Fatalf("time.Parse(%q) failed: %v", s, err)
-	}
-	return d
-}
-
 // timelineBar returns a completed timeline item from start to end, both in the form 2006-01-02.
 func timelineBar(t *testing.T, label, start, end string) timelineItem {
 	t.Helper()

@@ -8,11 +8,6 @@ import (
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 )
 
-// date returns a pointer to midnight UTC of the given day, the form of a stored playthrough date.
-func date(y int, m time.Month, d int) *time.Time {
-	return new(time.Date(y, m, d, 0, 0, 0, 0, time.UTC))
-}
-
 // addDatedPlaythrough adds a playthrough with the given name, outcome and dates to the user game. It writes the rows
 // directly, so the dates can be in any year. It fails the test if a query fails.
 func addDatedPlaythrough(

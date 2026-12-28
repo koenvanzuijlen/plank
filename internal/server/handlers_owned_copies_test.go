@@ -11,15 +11,6 @@ const (
 	testRemovePS4Path = "/games/1942/copies/48/remove"
 )
 
-// addTestGamePS4 adds The Witcher 3 on PC and PS4 (48).
-func addTestGamePS4(t *testing.T, server *Server) {
-	t.Helper()
-	addTestGame(t, server)
-	if w := postForm(t, server, "/games/1942/library", "platform_id=48"); w.Code != http.StatusSeeOther {
-		t.Fatalf("add to library status = %d, want %d", w.Code, http.StatusSeeOther)
-	}
-}
-
 func TestHandleRemoveOwnedCopy(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)

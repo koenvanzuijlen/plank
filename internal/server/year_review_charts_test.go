@@ -284,27 +284,6 @@ func TestSplitChartItems(t *testing.T) {
 	}
 }
 
-// timelineTestRow returns a playthrough of the year for the timeline tests. An empty date or platform means none.
-func timelineTestRow(
-	t *testing.T, title string, name *string, outcome, started, finished, platform string,
-) database.YearPlaythrough {
-	t.Helper()
-	row := database.YearPlaythrough{
-		Playthrough: dbgen.Playthrough{Name: name, Outcome: outcome},
-		Game:        dbgen.Game{Title: title},
-	}
-	if started != "" {
-		row.Playthrough.StartedAt = new(timelineDate(t, started))
-	}
-	if finished != "" {
-		row.Playthrough.FinishedAt = new(timelineDate(t, finished))
-	}
-	if platform != "" {
-		row.PlatformName = new(platform)
-	}
-	return row
-}
-
 // TestTimelineItems checks the dates, the diamonds and the tooltips of each kind of playthrough, and their order.
 func TestTimelineItems(t *testing.T) {
 	t.Parallel()

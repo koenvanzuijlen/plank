@@ -3,31 +3,10 @@ package server
 import (
 	"errors"
 	"testing"
-	"time"
 
 	"github.com/koenvanzuijlen/plank/internal/database"
 	"github.com/koenvanzuijlen/plank/internal/igdb"
 )
-
-// refreshTime is the time of the refresh in the tests.
-var refreshTime = time.Date(2026, 12, 2, 4, 0, 0, 0, time.UTC)
-
-// staleTime is the time of the old catalog data in the tests, before refreshTime.
-var staleTime = time.Date(2026, 11, 1, 4, 0, 0, 0, time.UTC)
-
-// addStaleTestGame adds The Witcher 3 (1942) to the library with addTestGame, then overwrites its catalog data with the
-// title "Old title", fetched at staleTime, and no platforms. It sets the clock of server to refreshTime and returns the
-// fake IGDB client.
-func addStaleTestGame(t *testing.T, server *Server) *fakeIGDB {
-	t.Helper()
-	fake := addTestGame(t, server)
-	stale := database.CatalogGame{IGDBID: 1942, Title: "Old title", GameType: igdb.GameTypeMain}
-	if err := server.store.SaveGame(t.Context(), stale, staleTime); err != nil {
-		t.Fatalf("SaveGame() failed: %v", err)
-	}
-	server.now = func() time.Time { return refreshTime }
-	return fake
-}
 
 func TestRefreshCatalogGames(t *testing.T) {
 	t.Parallel()

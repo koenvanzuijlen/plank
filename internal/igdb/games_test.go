@@ -328,29 +328,6 @@ func TestDLCsEmpty(t *testing.T) {
 	}
 }
 
-// readFixture returns the content of the file name in testdata.
-func readFixture(t *testing.T, name string) []byte {
-	t.Helper()
-	b, err := os.ReadFile("testdata/" + name)
-	if err != nil {
-		t.Fatalf("os.ReadFile() failed: %v", err)
-	}
-	return b
-}
-
-// newRecordingClient returns a Client whose IGDB API endpoint answers each request with the next element of
-// responses, and the last element after that. The returned slice pointer holds the body of each request, in order.
-func newRecordingClient(t *testing.T, responses ...[]byte) (*Client, *[]string) {
-	t.Helper()
-	var bodies []string
-	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
-		b, _ := io.ReadAll(r.Body)
-		bodies = append(bodies, string(b))
-		_, _ = w.Write(responses[min(len(bodies), len(responses))-1])
-	})
-	return client, &bodies
-}
-
 // numbers returns the integers 1 to n, in order.
 func numbers(n int) []int64 {
 	ids := make([]int64, n)

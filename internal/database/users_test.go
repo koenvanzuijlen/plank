@@ -111,22 +111,6 @@ func TestGetUserByUsernameNotFound(t *testing.T) {
 	}
 }
 
-// newTwoUserStore returns a store with the admin "koen" (ID 1) and the user "anna" (ID 2).
-func newTwoUserStore(t *testing.T) *Store {
-	t.Helper()
-	store := newTestStore(t)
-	ctx := t.Context()
-
-	if _, err := store.CompleteSetup(ctx, "koen", "hash"); err != nil {
-		t.Fatalf("CompleteSetup() failed: %v", err)
-	}
-	_, err := store.db.ExecContext(ctx, "INSERT INTO users(id, username, password_hash) VALUES (2, 'anna', '!')")
-	if err != nil {
-		t.Fatalf("insert user anna: %v", err)
-	}
-	return store
-}
-
 // TestRenameUser checks which renames succeed. The own username counts as success.
 func TestRenameUser(t *testing.T) {
 	t.Parallel()

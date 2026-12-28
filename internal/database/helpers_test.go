@@ -71,6 +71,22 @@ func newTestStore(t *testing.T) *Store {
 	return db
 }
 
+// newTwoUserStore returns a store with the admin "koen" (ID 1) and the user "anna" (ID 2).
+func newTwoUserStore(t *testing.T) *Store {
+	t.Helper()
+	store := newTestStore(t)
+	ctx := t.Context()
+
+	if _, err := store.CompleteSetup(ctx, "koen", "hash"); err != nil {
+		t.Fatalf("CompleteSetup() failed: %v", err)
+	}
+	_, err := store.db.ExecContext(ctx, "INSERT INTO users(id, username, password_hash) VALUES (2, 'anna', '!')")
+	if err != nil {
+		t.Fatalf("insert user anna: %v", err)
+	}
+	return store
+}
+
 // addOwnedGame adds a game to user 1's collection on a default platform. It fails the test if the game cannot be added.
 func addOwnedGame(t *testing.T, store *Store, igdbID int64) {
 	t.Helper()
@@ -135,6 +151,28 @@ func createGameList(t *testing.T, store *Store, userID int64, name string) dbgen
 		t.Fatalf("CreateGameList(%q) failed: %v", name, err)
 	}
 	return list
+}
+
+// gameListT1 is the first date of a list item in the tests. Later dates add hours to it.
+var gameListT1 = time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+
+// addToGameList adds game to the list of the user at addedAt. It fails the test if the game cannot be added.
+func addToGameList(
+	t *testing.T,
+	store *Store,
+	userID, listID int64,
+	game CatalogGame,
+	addedAt time.Time,
+) {
+	t.Helper()
+	if err := store.AddToGameList(t.Context(), userID, listID, game, addedAt); err != nil {
+		t.Fatalf("AddToGameList(%d, %d) failed: %v", listID, game.IGDBID, err)
+	}
+}
+
+// date returns a pointer to midnight UTC of the given day, the form of a stored playthrough date.
+func date(y int, m time.Month, d int) *time.Time {
+	return new(time.Date(y, m, d, 0, 0, 0, 0, time.UTC))
 }
 
 // derefOrNil returns the value p points to, or nil, so failure messages show a value instead of an address.
