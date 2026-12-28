@@ -41,7 +41,8 @@ Never run a server that keeps running. Never run `git stash` or other commands t
 
 ### Doc comments
 
-Every function, type, handler and templ component has a doc comment, exported or not.
+Every function, type, handler, templ component and test helper has a doc comment, exported or not. A test function has
+one only when its name does not say what the test checks.
 
 - Write full sentences in the form `Name <verb>s …`. Write rules as short sentences.
 - Write errors last: "Returns ErrA if …, or ErrB if …".
