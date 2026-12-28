@@ -162,6 +162,7 @@ func postAddDLCVariant(t *testing.T, dlc igdb.Game, body string) *httptest.Respo
 	return postForm(t, server, "/games/"+strconv.FormatInt(dlc.ID, 10)+"/library", body)
 }
 
+// TestHandleAddToLibraryDLCWithPlatform checks that an add of a DLC with a platform gets a 400.
 func TestHandleAddToLibraryDLCWithPlatform(t *testing.T) {
 	t.Parallel()
 	w := postAddDLCVariant(t, testDLCGame(t), "platform_id=6")
@@ -170,6 +171,7 @@ func TestHandleAddToLibraryDLCWithPlatform(t *testing.T) {
 	}
 }
 
+// TestHandleAddToLibraryDLCWithoutParent checks that a DLC for which IGDB has no base game gets a 400.
 func TestHandleAddToLibraryDLCWithoutParent(t *testing.T) {
 	t.Parallel()
 	dlc := testDLCGame(t)
@@ -181,6 +183,7 @@ func TestHandleAddToLibraryDLCWithoutParent(t *testing.T) {
 	}
 }
 
+// TestHandleAddToLibraryDLCNotOfBase checks that a DLC that is not in the stored DLC of its base game gets a 404.
 func TestHandleAddToLibraryDLCNotOfBase(t *testing.T) {
 	t.Parallel()
 	dlc := testDLCGame(t)
@@ -404,6 +407,7 @@ func TestHandleLibraryFiltersByGenre(t *testing.T) {
 	}
 }
 
+// TestHandleLibraryKeepsGenre checks that the status links of the library keep the genre filter.
 func TestHandleLibraryKeepsGenre(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
@@ -413,6 +417,8 @@ func TestHandleLibraryKeepsGenre(t *testing.T) {
 	assertBodyContains(t, w, `/library?genre=12&amp;order=asc&amp;sort=title&amp;status=backlog`)
 }
 
+// TestHandleLibrarySelectedOptions checks that the page marks the sort and the statuses of the URL, and that its links
+// and its form keep them.
 func TestHandleLibrarySelectedOptions(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -933,6 +939,8 @@ func TestLibraryPerUser(t *testing.T) {
 	}
 }
 
+// TestHandleAddSavesPlatforms checks that an add to the library, to the wishlist and to a list each save all 7
+// platforms of the game, not only the platform of the form.
 func TestHandleAddSavesPlatforms(t *testing.T) {
 	t.Parallel()
 	tests := []struct {

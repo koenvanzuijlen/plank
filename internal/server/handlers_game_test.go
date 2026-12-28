@@ -117,6 +117,7 @@ func TestHandleGameWithoutReleaseDate(t *testing.T) {
 	assertBodyNotContains(t, w, "game-info__year")
 }
 
+// TestHandleGameCached checks that a second view reads the game from the catalog, without a request to IGDB.
 func TestHandleGameCached(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
@@ -212,6 +213,7 @@ func TestHandleRefreshGameSaves(t *testing.T) {
 	}
 }
 
+// TestHandleRefreshGameDLC checks that the refresh of a DLC does not request a list of DLC from IGDB.
 func TestHandleRefreshGameDLC(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
@@ -228,6 +230,7 @@ func TestHandleRefreshGameDLC(t *testing.T) {
 	}
 }
 
+// TestHandleGameUpdatedAt checks that the page shows the fetch time of the game in the time zone of the user.
 func TestHandleGameUpdatedAt(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
@@ -244,6 +247,7 @@ func TestHandleGameUpdatedAt(t *testing.T) {
 	assertBodyContains(t, w, `action="/games/1942/refresh"`)
 }
 
+// TestHandleGameDLCParentInLibrary checks that the page of a DLC has the form that adds the DLC to the library.
 func TestHandleGameDLCParentInLibrary(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
@@ -255,6 +259,7 @@ func TestHandleGameDLCParentInLibrary(t *testing.T) {
 	assertBodyContains(t, w, "Add to library")
 }
 
+// TestHandleGameDLCParentNotInLibrary checks that the page of a DLC has no form that adds the DLC to the library.
 func TestHandleGameDLCParentNotInLibrary(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
@@ -405,6 +410,8 @@ func TestHandleGameRatingInputChecked(t *testing.T) {
 	}
 }
 
+// TestHandleGameInLibraryWishlisted checks that the page of a wishlisted game has the form that adds the game to the
+// library, but not the status field, the playthroughs or the wishlist form.
 func TestHandleGameInLibraryWishlisted(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
@@ -546,6 +553,8 @@ func TestHandleGameDLCsNotInLibrary(t *testing.T) {
 	assertBodyContains(t, w, `<span class="game-card__title">Hearts of Stone</span>`)
 }
 
+// TestHandleGameDLCsIncludeCopyDLC checks that the page has a card for each of the 8 DLC, also for a DLC that an owned
+// copy lists.
 func TestHandleGameDLCsIncludeCopyDLC(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
@@ -557,6 +566,8 @@ func TestHandleGameDLCsIncludeCopyDLC(t *testing.T) {
 	}
 }
 
+// TestHandleGameDLCsError checks that a failed DLC request shows a message, and that the next view sends the request
+// again.
 func TestHandleGameDLCsError(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
@@ -575,6 +586,8 @@ func TestHandleGameDLCsError(t *testing.T) {
 	}
 }
 
+// TestHandleGameNoDLCs checks that a game without DLC has no section "DLC", and that the next view does not send the
+// DLC request again.
 func TestHandleGameNoDLCs(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)

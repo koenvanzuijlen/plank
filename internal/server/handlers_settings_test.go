@@ -212,7 +212,6 @@ func TestHandleSettingsPreferencesTheme(t *testing.T) {
 	}
 }
 
-// TestHandleChangeUsernameStoresNormalized checks that a username change stores the normalized username.
 func TestHandleChangeUsernameStoresNormalized(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)

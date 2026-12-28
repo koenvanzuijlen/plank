@@ -111,6 +111,8 @@ func TestHandleWishlistFiltersByGenre(t *testing.T) {
 	}
 }
 
+// TestHandleWishlistSelectedOptions checks that the page marks the sort of the URL, and that its order link keeps the
+// sort.
 func TestHandleWishlistSelectedOptions(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -195,6 +197,7 @@ func TestHandleAddToWishlistNext(t *testing.T) {
 	}
 }
 
+// TestHandleWishlistsGames checks that the wishlist page shows a wishlisted game.
 func TestHandleWishlistsGames(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
@@ -262,6 +265,7 @@ func TestHandleRemoveFromWishlistKeepsLibraryGame(t *testing.T) {
 	assertBodyContains(t, w, `href="/games/1942"`)
 }
 
+// TestHandleAddToWishlistDLC checks that a DLC gets a 400 and is not added to the wishlist.
 func TestHandleAddToWishlistDLC(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)

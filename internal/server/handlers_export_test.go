@@ -80,7 +80,6 @@ func TestHandleExportJSON(t *testing.T) {
 	}
 }
 
-// TestHandleExportJSONDatabaseError checks that a database failure gives the 500 page.
 func TestHandleExportJSONDatabaseError(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)

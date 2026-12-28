@@ -10,7 +10,6 @@ import (
 	"testing"
 )
 
-// TestIconRendersSVG checks that a known icon renders its SVG markup.
 func TestIconRendersSVG(t *testing.T) {
 	t.Parallel()
 	var sb strings.Builder
@@ -22,7 +21,6 @@ func TestIconRendersSVG(t *testing.T) {
 	}
 }
 
-// TestIconUnknownName checks that an unknown icon name returns an error.
 func TestIconUnknownName(t *testing.T) {
 	t.Parallel()
 	var sb strings.Builder

@@ -120,6 +120,7 @@ func TestSaveDLCsEmpty(t *testing.T) {
 	}
 }
 
+// TestSaveDLCsMissingParent checks that a save fails and stores nothing when the base game is not in the catalog.
 func TestSaveDLCsMissingParent(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -274,6 +275,7 @@ func TestSetDLCOwnedTwice(t *testing.T) {
 	assertCopyDLCs(t, getGame(t, store, 100).CopyDLCs[6], map[int64]bool{201: true, 202: false})
 }
 
+// TestSetDLCOwnedUnown checks that SetDLCOwned with false removes the ownership of an owned DLC.
 func TestSetDLCOwnedUnown(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -290,6 +292,7 @@ func TestSetDLCOwnedUnown(t *testing.T) {
 	assertCopyDLCs(t, getGame(t, store, 100).CopyDLCs[6], map[int64]bool{201: false, 202: false})
 }
 
+// TestSetDLCOwnedUnownNotOwned checks that SetDLCOwned with false counts as success for a DLC that is not owned.
 func TestSetDLCOwnedUnownNotOwned(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -461,6 +464,7 @@ func TestAddDLCToLibraryUserGameNotFound(t *testing.T) {
 	}
 }
 
+// TestGetGameOwnedDLC checks that a DLC has its base game and the platform on which the user owns the DLC.
 func TestGetGameOwnedDLC(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)
@@ -473,6 +477,8 @@ func TestGetGameOwnedDLC(t *testing.T) {
 	assertPlatformIDs(t, details.OwnedPlatforms, 6)
 }
 
+// TestGetGameUnownedLibraryDLC checks that a DLC that is in the library but not owned has its base game and no owned
+// platforms.
 func TestGetGameUnownedLibraryDLC(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)
@@ -485,6 +491,7 @@ func TestGetGameUnownedLibraryDLC(t *testing.T) {
 	assertPlatformIDs(t, details.OwnedPlatforms)
 }
 
+// TestGetGameParentOfLibraryDLC checks that a base game has no base game itself, and keeps its own owned platforms.
 func TestGetGameParentOfLibraryDLC(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)
@@ -497,6 +504,8 @@ func TestGetGameParentOfLibraryDLC(t *testing.T) {
 	assertPlatformIDs(t, details.OwnedPlatforms, 6, 48)
 }
 
+// TestGetGameStandaloneExpansion checks that a standalone expansion counts as a game of its own: it has no base game,
+// although IGDB gives it a parent, and it has its own owned platforms.
 func TestGetGameStandaloneExpansion(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

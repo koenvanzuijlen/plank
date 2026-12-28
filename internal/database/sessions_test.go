@@ -78,7 +78,6 @@ func TestGetSession(t *testing.T) {
 	}
 }
 
-// TestSessionRenewalDue checks the renewal threshold.
 func TestSessionRenewalDue(t *testing.T) {
 	t.Parallel()
 	now := sessionT0
@@ -102,7 +101,6 @@ func TestSessionRenewalDue(t *testing.T) {
 	}
 }
 
-// TestCreateSessionDeletesExpired checks that CreateSession removes expired sessions.
 func TestCreateSessionDeletesExpired(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)

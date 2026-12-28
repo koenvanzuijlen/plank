@@ -457,7 +457,6 @@ func TestHandleYearReviewSections(t *testing.T) {
 	}
 }
 
-// TestParseYear checks which path values parseYear accepts as a year.
 func TestParseYear(t *testing.T) {
 	t.Parallel()
 	tests := []struct {

@@ -125,6 +125,7 @@ func TestHandleStartPlaythroughNotInLibrary(t *testing.T) {
 	}
 }
 
+// TestHandleStartPlaythroughDLC checks that a playthrough of a DLC can use a platform on which the user owns the DLC.
 func TestHandleStartPlaythroughDLC(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
@@ -153,6 +154,7 @@ func TestHandleStartPlaythroughDLC(t *testing.T) {
 	assertBodyNotContains(t, w, "Not owned on any platform.")
 }
 
+// TestHandleStartPlaythroughWishlisted checks that a game that is only on the wishlist gets a 404.
 func TestHandleStartPlaythroughWishlisted(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)

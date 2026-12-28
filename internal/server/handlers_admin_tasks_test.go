@@ -135,7 +135,6 @@ func TestAdminTasksMessage(t *testing.T) {
 	}
 }
 
-// TestTaskRunStatusLabel checks the UI text of each task run status.
 func TestTaskRunStatusLabel(t *testing.T) {
 	t.Parallel()
 	tests := []struct {

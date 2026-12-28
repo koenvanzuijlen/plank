@@ -5,6 +5,8 @@ import (
 	"testing"
 )
 
+// TestHandleSetDLCOwnedStatus checks that the ownership toggle redirects to the game page, and that the page then shows
+// the DLC as owned.
 func TestHandleSetDLCOwnedStatus(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)

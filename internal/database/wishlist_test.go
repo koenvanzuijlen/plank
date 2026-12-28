@@ -85,7 +85,6 @@ func TestAddToWishlistDuplicate(t *testing.T) {
 	}
 }
 
-// TestAddToWishlistSavesGameForExistingEntry checks that a repeated add commits the new game data.
 func TestAddToWishlistSavesGameForExistingEntry(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)

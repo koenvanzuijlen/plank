@@ -11,7 +11,6 @@ import (
 // throttleT0 is the start time of the throttle tests.
 var throttleT0 = time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC)
 
-// TestSignInLockDuration tests the lock period for each number of attempts.
 func TestSignInLockDuration(t *testing.T) {
 	t.Parallel()
 	tests := []struct {

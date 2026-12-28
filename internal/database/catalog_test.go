@@ -490,6 +490,8 @@ func TestDeleteUnusedGamesWithCatalogData(t *testing.T) {
 	}
 }
 
+// TestAddSavesCatalogData checks that an add to the library, to the wishlist and to a list each save the platforms, the
+// genres, the themes and the fetch time of the game.
 func TestAddSavesCatalogData(t *testing.T) {
 	t.Parallel()
 	game := newCatalogGame(100, "Test Game", newCatalogPlatform(6, "PC"), newCatalogPlatform(48, "PS4"))

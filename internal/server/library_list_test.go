@@ -268,6 +268,7 @@ func TestLibraryQueryEditURL(t *testing.T) {
 	}
 }
 
+// TestLibraryQueryStatusTogglesKeepsQuery checks that StatusToggles does not change the statuses of the query.
 func TestLibraryQueryStatusTogglesKeepsQuery(t *testing.T) {
 	t.Parallel()
 	// The query slice has room for one more status, so an append without a copy writes into backing[1].

@@ -219,6 +219,8 @@ func TestMigrateUpDownUp(t *testing.T) {
 	addOwnedGame(t, store, 100)
 }
 
+// TestPlaythroughChecks checks which rows the constraints of the table playthroughs refuse. It inserts the rows
+// directly, without the methods of the store.
 func TestPlaythroughChecks(t *testing.T) {
 	t.Parallel()
 	day1 := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -256,6 +258,7 @@ func TestPlaythroughChecks(t *testing.T) {
 	}
 }
 
+// TestTypeRoundTrip checks that a time and a NULL value have the same value after a write and a read.
 func TestTypeRoundTrip(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

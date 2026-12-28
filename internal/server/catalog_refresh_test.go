@@ -103,6 +103,7 @@ func TestRefreshCatalogDLCs(t *testing.T) {
 	}
 }
 
+// TestRefreshCatalogSkipsDLCLists checks that the refresh requests the DLC of a base game, but not of a DLC.
 func TestRefreshCatalogSkipsDLCLists(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
@@ -118,6 +119,7 @@ func TestRefreshCatalogSkipsDLCLists(t *testing.T) {
 	}
 }
 
+// TestRefreshCatalogMissingGame checks that a game that IGDB does not return keeps its stored data.
 func TestRefreshCatalogMissingGame(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)

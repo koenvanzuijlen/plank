@@ -32,6 +32,7 @@ func TestParseGenreID(t *testing.T) {
 	}
 }
 
+// TestKnownGenre checks which genre IDs are known. The ID 0 stands for all genres, so it is known too.
 func TestKnownGenre(t *testing.T) {
 	t.Parallel()
 	genres := []dbgen.Genre{{IgdbID: 12}, {IgdbID: 31}}

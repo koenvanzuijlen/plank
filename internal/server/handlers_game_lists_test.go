@@ -299,7 +299,6 @@ func TestHandleCreateGameList(t *testing.T) {
 	}
 }
 
-// TestHandleCreateGameListDescription checks that a new list stores its description.
 func TestHandleCreateGameListDescription(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
@@ -348,7 +347,6 @@ func TestHandleGameListsRendersCards(t *testing.T) {
 	assertBodyContains(t, w, `0 games`)
 }
 
-// TestHandleGameListsEmpty checks the text of the overview for a user without lists.
 func TestHandleGameListsEmpty(t *testing.T) {
 	t.Parallel()
 	w := getPage(t, newTestServer(t), "/lists")

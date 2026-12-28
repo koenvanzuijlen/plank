@@ -30,6 +30,7 @@ func TestHandleRemoveOwnedCopy(t *testing.T) {
 	assertBodyContains(t, w, `action="`+testRemovePS4Path+`"`)
 }
 
+// TestHandleRemoveOnlyCopy checks that a game stays in the library after its last owned copy is removed.
 func TestHandleRemoveOnlyCopy(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
@@ -84,6 +85,7 @@ func TestHandleRemoveOwnedCopyValidation(t *testing.T) {
 	}
 }
 
+// TestHandleAddOwnedCopyForm checks that the form offers only platforms on which the user does not own the game.
 func TestHandleAddOwnedCopyForm(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)

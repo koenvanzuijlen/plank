@@ -195,6 +195,8 @@ func TestSetPlaythroughOutcome(t *testing.T) {
 	}
 }
 
+// TestSetPlaythroughOutcomeOtherPlaying checks that the game keeps the status playing when one of its two playthroughs
+// is completed.
 func TestSetPlaythroughOutcomeOtherPlaying(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -220,6 +222,8 @@ func TestSetPlaythroughOutcomeOtherPlaying(t *testing.T) {
 	}
 }
 
+// TestSetPlaythroughOutcomeReopen checks that a completed playthrough loses its finish date when its outcome goes back
+// to playing.
 func TestSetPlaythroughOutcomeReopen(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

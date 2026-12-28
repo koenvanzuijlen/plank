@@ -74,7 +74,6 @@ func TestCompleteSetup(t *testing.T) {
 	}
 }
 
-// TestCompleteSetupKeepsLibrary checks that setup keeps the library of the seeded user.
 func TestCompleteSetupKeepsLibrary(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)
@@ -100,7 +99,6 @@ func TestCompleteSetupKeepsLibrary(t *testing.T) {
 	}
 }
 
-// TestGetUserByUsernameNotFound checks that an unknown username returns ErrUserNotFound.
 func TestGetUserByUsernameNotFound(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)
@@ -138,7 +136,6 @@ func TestRenameUser(t *testing.T) {
 	}
 }
 
-// TestRenameUserStoresUsername checks that the user has the new username after a rename.
 func TestRenameUserStoresUsername(t *testing.T) {
 	t.Parallel()
 	store := newTwoUserStore(t)
@@ -229,7 +226,6 @@ func TestChangePasswordAllSessions(t *testing.T) {
 	}
 }
 
-// TestChangePasswordUnknownUser checks that a password change of an unknown user returns ErrUserNotFound.
 func TestChangePasswordUnknownUser(t *testing.T) {
 	t.Parallel()
 	store := newTwoUserStore(t)
@@ -240,7 +236,6 @@ func TestChangePasswordUnknownUser(t *testing.T) {
 	}
 }
 
-// TestGetPasswordHashUnknownUser checks that the password hash of an unknown user returns ErrUserNotFound.
 func TestGetPasswordHashUnknownUser(t *testing.T) {
 	t.Parallel()
 	store := newTwoUserStore(t)
@@ -327,7 +322,6 @@ func TestListUsers(t *testing.T) {
 	}
 }
 
-// TestSetUserRole checks which role changes succeed.
 func TestSetUserRole(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -413,7 +407,6 @@ func timeZoneText(timeZone *string) string {
 	return fmt.Sprintf("%q", *timeZone)
 }
 
-// TestSetUserTimeZoneUnknownUser checks that an unknown user ID returns ErrUserNotFound.
 func TestSetUserTimeZoneUnknownUser(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)
