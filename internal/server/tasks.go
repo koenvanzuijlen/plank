@@ -42,6 +42,30 @@ func taskByName(tasks []*task, name string) *task {
 	return tasks[i]
 }
 
+// newTasks returns the background tasks of Plank, in the order of the tasks page. The refreshes from IGDB run at the
+// times of refresh.
+func (server *Server) newTasks(refresh schedule.Schedule) []*task {
+	return []*task{
+		{
+			Name:        taskRefreshGameData,
+			Label:       "Refresh game data",
+			Description: "Updates the data of every game from IGDB, and deletes the games that nobody uses.",
+			Schedule:    refresh,
+			Run:         server.refreshCatalog,
+			runNow:      make(chan struct{}),
+		},
+		{
+			Name:        taskRefreshCatalogItems,
+			Label:       "Refresh genres, themes, game modes and platforms",
+			Description: "Updates the full lists of genres, themes, game modes and platforms from IGDB. Also runs at every start.",
+			Schedule:    refresh,
+			RunAtStart:  true,
+			Run:         server.refreshCatalogItems,
+			runNow:      make(chan struct{}),
+		},
+	}
+}
+
 // runOnSchedule calls job at each time of sched, and each time runNow receives a value, until ctx ends. When sched has
 // no next time, job runs only on request. It computes the next time from now, in the location of the time that now
 // returns, and waits again after job returns, so two calls never overlap. It returns when ctx ends.

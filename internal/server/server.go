@@ -62,25 +62,7 @@ func New(logger *slog.Logger, store *database.Store, igdbClient IGDBClient, conf
 		signInThrottle: newSignInThrottle(),
 		now:            time.Now,
 	}
-	server.tasks = []*task{
-		{
-			Name:        taskRefreshGameData,
-			Label:       "Refresh game data",
-			Description: "Updates the data of every game from IGDB, and deletes the games that nobody uses.",
-			Schedule:    config.RefreshSchedule,
-			Run:         server.RefreshCatalog,
-			runNow:      make(chan struct{}),
-		},
-		{
-			Name:        taskRefreshCatalogItems,
-			Label:       "Refresh genres, themes, game modes and platforms",
-			Description: "Updates the full lists of genres, themes, game modes and platforms from IGDB. Also runs at every start.",
-			Schedule:    config.RefreshSchedule,
-			RunAtStart:  true,
-			Run:         server.RefreshCatalogItems,
-			runNow:      make(chan struct{}),
-		},
-	}
+	server.tasks = server.newTasks(config.RefreshSchedule)
 	server.routes()
 
 	crossOrigin := http.NewCrossOriginProtection()

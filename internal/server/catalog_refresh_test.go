@@ -35,31 +35,31 @@ func TestRefreshCatalogGames(t *testing.T) {
 	fake := addStaleTestGame(t, server)
 	fake.games = []igdb.Game{loadIGDBGame(t, "game_by_id.json")}
 
-	if err := server.RefreshCatalog(t.Context()); err != nil {
-		t.Fatalf("RefreshCatalog() failed: %v", err)
+	if err := server.refreshCatalog(t.Context()); err != nil {
+		t.Fatalf("refreshCatalog()failed: %v", err)
 	}
 
 	if len(fake.gamesIDs) != 1 || fake.gamesIDs[0] != 1942 {
-		t.Errorf("RefreshCatalog() GamesByIDs IDs = %v, want %v", fake.gamesIDs, []int64{1942})
+		t.Errorf("refreshCatalog()GamesByIDs IDs = %v, want %v", fake.gamesIDs, []int64{1942})
 	}
 	details := getTestGame(t, server)
 	if details.Game.Title != "The Witcher 3: Wild Hunt" {
-		t.Errorf("RefreshCatalog() title = %v, want %v", details.Game.Title, "The Witcher 3: Wild Hunt")
+		t.Errorf("refreshCatalog()title = %v, want %v", details.Game.Title, "The Witcher 3: Wild Hunt")
 	}
 	if !details.Game.FetchedAt.Equal(refreshTime) {
-		t.Errorf("RefreshCatalog() FetchedAt = %v, want %v", details.Game.FetchedAt, refreshTime)
+		t.Errorf("refreshCatalog()FetchedAt = %v, want %v", details.Game.FetchedAt, refreshTime)
 	}
 	if len(details.Platforms) != 7 {
-		t.Errorf("RefreshCatalog() platforms = %d, want %d", len(details.Platforms), 7)
+		t.Errorf("refreshCatalog()platforms = %d, want %d", len(details.Platforms), 7)
 	}
 	if len(details.Genres) != 2 {
-		t.Errorf("RefreshCatalog() genres = %d, want %d", len(details.Genres), 2)
+		t.Errorf("refreshCatalog()genres = %d, want %d", len(details.Genres), 2)
 	}
 	if len(details.Developers) != 1 {
-		t.Errorf("RefreshCatalog() developers = %d, want %d", len(details.Developers), 1)
+		t.Errorf("refreshCatalog()developers = %d, want %d", len(details.Developers), 1)
 	}
 	if len(details.Publishers) != 4 {
-		t.Errorf("RefreshCatalog() publishers = %d, want %d", len(details.Publishers), 4)
+		t.Errorf("refreshCatalog()publishers = %d, want %d", len(details.Publishers), 4)
 	}
 }
 
@@ -74,12 +74,12 @@ func TestRefreshCatalogDeletesUnusedGames(t *testing.T) {
 	}
 	fake.games = []igdb.Game{loadIGDBGame(t, "game_by_id.json")}
 
-	if err := server.RefreshCatalog(ctx); err != nil {
-		t.Fatalf("RefreshCatalog() failed: %v", err)
+	if err := server.refreshCatalog(ctx); err != nil {
+		t.Fatalf("refreshCatalog()failed: %v", err)
 	}
 
 	if len(fake.gamesIDs) != 1 || fake.gamesIDs[0] != 1942 {
-		t.Errorf("RefreshCatalog() GamesByIDs IDs = %v, want %v", fake.gamesIDs, []int64{1942})
+		t.Errorf("refreshCatalog()GamesByIDs IDs = %v, want %v", fake.gamesIDs, []int64{1942})
 	}
 	if _, err := server.store.GetGame(ctx, testUserID, 1000); !errors.Is(err, database.ErrGameNotInCatalog) {
 		t.Errorf("GetGame(1000) error = %v, want %v", err, database.ErrGameNotInCatalog)
@@ -103,22 +103,22 @@ func TestRefreshCatalogDLCs(t *testing.T) {
 			fake.games = []igdb.Game{loadIGDBGame(t, "game_by_id.json")}
 			fake.dlcs = tt.dlcs
 
-			if err := server.RefreshCatalog(t.Context()); err != nil {
-				t.Fatalf("RefreshCatalog() failed: %v", err)
+			if err := server.refreshCatalog(t.Context()); err != nil {
+				t.Fatalf("refreshCatalog()failed: %v", err)
 			}
 
 			if len(fake.dlcsParentIDs) != 1 || fake.dlcsParentIDs[0] != 1942 {
-				t.Errorf("RefreshCatalog() DLCs parent IDs = %v, want %v", fake.dlcsParentIDs, []int64{1942})
+				t.Errorf("refreshCatalog()DLCs parent IDs = %v, want %v", fake.dlcsParentIDs, []int64{1942})
 			}
 			details := getTestGame(t, server)
 			if len(details.DLCs) != tt.wantDLCs {
-				t.Errorf("RefreshCatalog() DLCs = %d, want %d", len(details.DLCs), tt.wantDLCs)
+				t.Errorf("refreshCatalog()DLCs = %d, want %d", len(details.DLCs), tt.wantDLCs)
 			}
 			if details.Game.DlcsFetchedAt == nil {
-				t.Fatalf("RefreshCatalog() DlcsFetchedAt = nil, want %v", refreshTime)
+				t.Fatalf("refreshCatalog()DlcsFetchedAt = nil, want %v", refreshTime)
 			}
 			if !details.Game.DlcsFetchedAt.Equal(refreshTime) {
-				t.Errorf("RefreshCatalog() DlcsFetchedAt = %v, want %v", *details.Game.DlcsFetchedAt, refreshTime)
+				t.Errorf("refreshCatalog()DlcsFetchedAt = %v, want %v", *details.Game.DlcsFetchedAt, refreshTime)
 			}
 		})
 	}
@@ -130,12 +130,12 @@ func TestRefreshCatalogSkipsDLCLists(t *testing.T) {
 	fake := addStaleTestGame(t, server)
 	fake.games = []igdb.Game{loadIGDBGame(t, "game_by_id.json"), loadIGDBGame(t, "game_by_id_dlc.json")}
 
-	if err := server.RefreshCatalog(t.Context()); err != nil {
-		t.Fatalf("RefreshCatalog() failed: %v", err)
+	if err := server.refreshCatalog(t.Context()); err != nil {
+		t.Fatalf("refreshCatalog()failed: %v", err)
 	}
 
 	if len(fake.dlcsParentIDs) != 1 || fake.dlcsParentIDs[0] != 1942 {
-		t.Errorf("RefreshCatalog() DLCs parent IDs = %v, want %v", fake.dlcsParentIDs, []int64{1942})
+		t.Errorf("refreshCatalog()DLCs parent IDs = %v, want %v", fake.dlcsParentIDs, []int64{1942})
 	}
 }
 
@@ -145,15 +145,15 @@ func TestRefreshCatalogMissingGame(t *testing.T) {
 	fake := addStaleTestGame(t, server)
 	fake.games = nil
 
-	if err := server.RefreshCatalog(t.Context()); err != nil {
-		t.Fatalf("RefreshCatalog() failed: %v", err)
+	if err := server.refreshCatalog(t.Context()); err != nil {
+		t.Fatalf("refreshCatalog()failed: %v", err)
 	}
 
 	if title := getTestGame(t, server).Game.Title; title != "Old title" {
-		t.Errorf("RefreshCatalog() title = %v, want %v", title, "Old title")
+		t.Errorf("refreshCatalog()title = %v, want %v", title, "Old title")
 	}
 	if len(fake.dlcsParentIDs) != 0 {
-		t.Errorf("RefreshCatalog() DLCs parent IDs = %v, want none", fake.dlcsParentIDs)
+		t.Errorf("refreshCatalog()DLCs parent IDs = %v, want none", fake.dlcsParentIDs)
 	}
 }
 
@@ -179,12 +179,12 @@ func TestRefreshCatalogErrors(t *testing.T) {
 			fake.gamesErr = tt.gamesErr
 			fake.dlcsErr = tt.dlcsErr
 
-			if err := server.RefreshCatalog(t.Context()); err == nil {
-				t.Error("RefreshCatalog() error = nil, want an error")
+			if err := server.refreshCatalog(t.Context()); err == nil {
+				t.Error("refreshCatalog()error = nil, want an error")
 			}
 
 			if title := getTestGame(t, server).Game.Title; title != tt.wantTitle {
-				t.Errorf("RefreshCatalog() title = %v, want %v", title, tt.wantTitle)
+				t.Errorf("refreshCatalog()title = %v, want %v", title, tt.wantTitle)
 			}
 		})
 	}
@@ -196,11 +196,11 @@ func TestRefreshCatalogEmpty(t *testing.T) {
 	fake := &fakeIGDB{}
 	server.igdbClient = fake
 
-	if err := server.RefreshCatalog(t.Context()); err != nil {
-		t.Fatalf("RefreshCatalog() failed: %v", err)
+	if err := server.refreshCatalog(t.Context()); err != nil {
+		t.Fatalf("refreshCatalog()failed: %v", err)
 	}
 
 	if len(fake.gamesIDs) != 0 {
-		t.Errorf("RefreshCatalog() GamesByIDs IDs = %v, want none", fake.gamesIDs)
+		t.Errorf("refreshCatalog()GamesByIDs IDs = %v, want none", fake.gamesIDs)
 	}
 }

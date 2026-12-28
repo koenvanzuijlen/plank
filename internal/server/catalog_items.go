@@ -8,9 +8,9 @@ import (
 	"github.com/koenvanzuijlen/plank/internal/database"
 )
 
-// RefreshCatalogItems fetches the full lists of genres, themes, game modes and platforms from IGDB and saves them in
+// refreshCatalogItems fetches the full lists of genres, themes, game modes and platforms from IGDB and saves them in
 // the catalog. A failed request saves nothing. Returns an error if an IGDB request fails or the items can't be saved.
-func (server *Server) RefreshCatalogItems(ctx context.Context) error {
+func (server *Server) refreshCatalogItems(ctx context.Context) error {
 	started := time.Now()
 	fetchedAt := server.now().UTC()
 
