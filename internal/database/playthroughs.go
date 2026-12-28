@@ -28,6 +28,7 @@ type PlaythroughOutcome string
 const (
 	PlaythroughOutcomePlaying   PlaythroughOutcome = "playing"
 	PlaythroughOutcomeCompleted PlaythroughOutcome = "completed"
+	PlaythroughOutcomeShelved   PlaythroughOutcome = "shelved"
 	PlaythroughOutcomeRetired   PlaythroughOutcome = "retired"
 	PlaythroughOutcomeAbandoned PlaythroughOutcome = "abandoned"
 )
@@ -36,6 +37,7 @@ const (
 var PlaythroughOutcomes = []PlaythroughOutcome{
 	PlaythroughOutcomePlaying,
 	PlaythroughOutcomeCompleted,
+	PlaythroughOutcomeShelved,
 	PlaythroughOutcomeRetired,
 	PlaythroughOutcomeAbandoned,
 }

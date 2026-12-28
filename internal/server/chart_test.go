@@ -226,6 +226,22 @@ func TestBarChartBarClass(t *testing.T) {
 	}
 }
 
+// TestOutcomeColorClasses checks that the stylesheet has a color class for every outcome. A bar without the class has no
+// outcome color.
+func TestOutcomeColorClasses(t *testing.T) {
+	t.Parallel()
+	css, err := staticFiles.ReadFile("static/css/app.css")
+	if err != nil {
+		t.Fatalf("ReadFile() failed: %v", err)
+	}
+	for _, outcome := range database.PlaythroughOutcomes {
+		rule := ".outcome-color--" + string(outcome) + " {"
+		if !strings.Contains(string(css), rule) {
+			t.Errorf("app.css has no rule %q", rule)
+		}
+	}
+}
+
 // TestPlaceRowTooltip checks each placement of the tooltip of a chart row: at the start or the end of the bar, and
 // below the row, above it, or filling the chart from the side with more room when neither side fits.
 func TestPlaceRowTooltip(t *testing.T) {
