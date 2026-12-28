@@ -22,6 +22,25 @@ func TestSvgNumber(t *testing.T) {
 	}
 }
 
+// TestSvgPoints checks that svgPoints rounds each coordinate and separates the points with a space, and that no points
+// give an empty string.
+func TestSvgPoints(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name   string
+		points []svgPoint
+		want   string
+	}{
+		{"no points", nil, ""},
+		{"two points", []svgPoint{{10, 0}, {20, 5.55}}, "10,0 20,5.6"},
+	}
+	for _, tt := range tests {
+		if got := svgPoints(tt.points...); got != tt.want {
+			t.Errorf("svgPoints() with %s = %q, want %q", tt.name, got, tt.want)
+		}
+	}
+}
+
 // TestPlaceChartTooltip checks that placeChartTooltip centers the tooltip on its bar, lines it up with the bar near an
 // edge of the chart, and keeps it inside the top of the chart.
 func TestPlaceChartTooltip(t *testing.T) {

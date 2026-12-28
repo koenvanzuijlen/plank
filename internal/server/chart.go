@@ -3,6 +3,7 @@ package server
 import (
 	"math"
 	"strconv"
+	"strings"
 )
 
 // svgNumber returns v as the value of an SVG attribute, rounded to one decimal and without trailing zeros, such as
@@ -10,6 +11,20 @@ import (
 func svgNumber(v float64) string {
 	rounded := math.Round(v*10) / 10
 	return strconv.FormatFloat(rounded, 'f', -1, 64)
+}
+
+// svgPoint is a point of an SVG shape in viewBox units.
+type svgPoint struct {
+	X, Y float64
+}
+
+// svgPoints returns points as the value of the attribute points of a polygon, such as "10,0 20,5.5".
+func svgPoints(points ...svgPoint) string {
+	parts := make([]string, 0, len(points))
+	for _, p := range points {
+		parts = append(parts, svgNumber(p.X)+","+svgNumber(p.Y))
+	}
+	return strings.Join(parts, " ")
 }
 
 // The size of a chart tooltip in viewBox units, and the space between a tooltip and its bar. The tooltip box is HTML,

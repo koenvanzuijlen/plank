@@ -202,22 +202,35 @@ func TestNewTimelineChartArrows(t *testing.T) {
 	}
 }
 
-// TestNewTimelineChartToday checks that the line for today shows only when today is in the year of the chart.
+// TestNewTimelineChartMarkerTooltip checks that the tooltip of a diamond lines up with the left edge of the diamond when
+// the chart has room to the right.
+func TestNewTimelineChartMarkerTooltip(t *testing.T) {
+	t.Parallel()
+	marker := timelineItem{Label: "A", Start: timelineDate(t, "2026-03-01"), Marker: true, Tooltip: []string{"A"}}
+	chart := newTimelineChart("Timeline", 2026, []timelineItem{marker}, nil)
+	tooltip := chart.Hits[0].Tooltip
+	if svgNumber(tooltip.X) != "314.3" || tooltip.Align != chartTooltipStart {
+		t.Errorf("newTimelineChart() tooltip = x %s, %s, want x 314.3, start", svgNumber(tooltip.X), tooltip.Align)
+	}
+}
+
+// TestNewTimelineChartToday checks that the line for today shows only when today is in the year of the chart, from
+// 1 January to 31 December.
 func TestNewTimelineChartToday(t *testing.T) {
 	t.Parallel()
-	today := timelineDate(t, "2026-12-14")
 	tests := []struct {
 		name  string
-		year  int
 		today *time.Time
 		want  bool
 	}{
-		{"current year", 2026, &today, true},
-		{"past year", 2025, &today, false},
-		{"no today", 2026, nil, false},
+		{"last day of the year before", new(timelineDate(t, "2025-12-31")), false},
+		{"first day of the year", new(timelineDate(t, "2026-01-01")), true},
+		{"last day of the year", new(timelineDate(t, "2026-12-31")), true},
+		{"first day of the next year", new(timelineDate(t, "2027-01-01")), false},
+		{"no today", nil, false},
 	}
 	for _, tt := range tests {
-		chart := newTimelineChart("Timeline", tt.year, nil, tt.today)
+		chart := newTimelineChart("Timeline", 2026, nil, tt.today)
 		if chart.ShowToday != tt.want {
 			t.Errorf("newTimelineChart() %s: ShowToday = %v, want %v", tt.name, chart.ShowToday, tt.want)
 		}
