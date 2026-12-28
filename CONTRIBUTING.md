@@ -166,6 +166,7 @@ Use these components before you write a new rule.
 - Color is never the only signal. A status also has an icon, and a text or an `aria-label`.
 - The contrast is at least WCAG AA.
 - Information that shows on hover also shows on keyboard focus.
+- Plank supports current browsers only. `light-dark()` needs Chrome 123, Firefox 120 or Safari 17.5.
 
 ### Checks
 
@@ -180,6 +181,8 @@ The browser caches `app.css` for an hour. After a CSS change, restart the server
 ## Dependencies
 
 - Dependabot opens weekly pull requests for Go modules, npm packages, Docker images and GitHub actions.
+- Add the directory of a new local GitHub action to `.github/dependabot.yml`.
+- Do not use `allow` or `ignore` in `.github/dependabot.yml`, because they also apply to security updates.
 - Update the Go version in `go.mod`, in `mise.toml` and in the `golang` image of the `Dockerfile` together.
 - Update a tool with `go get tool`. Do not use `go get -u tool`, because it also updates the dependencies of the tools to versions that the tools do not support.
 - After an update, run `go mod tidy` and `mise run check`.
