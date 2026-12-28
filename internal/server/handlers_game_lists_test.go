@@ -657,10 +657,10 @@ func TestHandleRemoveGamesFromGameList(t *testing.T) {
 func TestHandleGameListSelectMode(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name     string
-		path     string
-		want     []string
-		unwanted []string
+		name    string
+		path    string
+		want    []string
+		wantNot []string
 	}{
 		{
 			name: "normal mode",
@@ -669,7 +669,7 @@ func TestHandleGameListSelectMode(t *testing.T) {
 				`<a class="button" href="/lists/1?order=desc&amp;select=true&amp;sort=added">Select</a>`,
 				`href="/games/1942"`,
 			},
-			unwanted: []string{`class="select-form"`, `name="igdb_id"`},
+			wantNot: []string{`class="select-form"`, `name="igdb_id"`},
 		},
 		{
 			name: "select mode",
@@ -681,7 +681,7 @@ func TestHandleGameListSelectMode(t *testing.T) {
 				`<a class="text-muted" href="/lists/1?order=asc&amp;sort=title">Cancel</a>`,
 				`data-selection-tools hidden`,
 			},
-			unwanted: []string{`href="/games/1942"`, `>Select</a>`},
+			wantNot: []string{`href="/games/1942"`, `>Select</a>`},
 		},
 	}
 
@@ -698,7 +698,7 @@ func TestHandleGameListSelectMode(t *testing.T) {
 			for _, want := range tt.want {
 				assertBodyContains(t, w, want)
 			}
-			for _, unwanted := range tt.unwanted {
+			for _, unwanted := range tt.wantNot {
 				assertBodyNotContains(t, w, unwanted)
 			}
 		})

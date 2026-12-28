@@ -492,14 +492,14 @@ func TestListGameLists(t *testing.T) {
 
 	tests := []struct {
 		name       string
-		gameCount  int
+		wantCount  int
 		wantCovers []string
 	}{
-		{name: "Arcade", gameCount: 0, wantCovers: []string{}},
-		{name: "co-op", gameCount: 0, wantCovers: []string{}},
+		{name: "Arcade", wantCount: 0, wantCovers: []string{}},
+		{name: "co-op", wantCount: 0, wantCovers: []string{}},
 		{
 			name:      "RPGs",
-			gameCount: 6,
+			wantCount: 6,
 			wantCovers: []string{
 				"https://example.com/106.jpg",
 				"https://example.com/105.jpg",
@@ -514,8 +514,8 @@ func TestListGameLists(t *testing.T) {
 			t.Errorf("ListGameLists()[%d] Name = %q, want %q", i, summary.List.Name, tt.name)
 			continue
 		}
-		if summary.GameCount != tt.gameCount {
-			t.Errorf("%s GameCount = %d, want %d", tt.name, summary.GameCount, tt.gameCount)
+		if summary.GameCount != tt.wantCount {
+			t.Errorf("%s GameCount = %d, want %d", tt.name, summary.GameCount, tt.wantCount)
 		}
 		if !slices.Equal(summary.Covers, tt.wantCovers) {
 			t.Errorf("%s Covers = %v, want %v", tt.name, summary.Covers, tt.wantCovers)

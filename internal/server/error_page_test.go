@@ -16,13 +16,13 @@ import (
 func TestErrorPage(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name    string
-		method  string
-		path    string
-		body    string
-		closeDB bool
-		status  int
-		message string
+		name        string
+		method      string
+		path        string
+		body        string
+		closeDB     bool
+		wantStatus  int
+		wantMessage string
 	}{
 		{"bad request", http.MethodGet, "/library?sort=bogus", "", false, http.StatusBadRequest, "Invalid filter or sort"},
 		{"invalid path", http.MethodGet, "/games/abc", "", false, http.StatusNotFound, "Page not found"},
@@ -39,13 +39,13 @@ func TestErrorPage(t *testing.T) {
 			}
 			w := sendRequest(t, server, tt.method, tt.path, tt.body)
 
-			if w.Code != tt.status {
-				t.Errorf("ServeHTTP() status = %d, want %d", w.Code, tt.status)
+			if w.Code != tt.wantStatus {
+				t.Errorf("ServeHTTP() status = %d, want %d", w.Code, tt.wantStatus)
 			}
 			if got := w.Header().Get("Content-Type"); got != "text/html; charset=utf-8" {
 				t.Errorf("ServeHTTP() Content-Type = %q, want %q", got, "text/html; charset=utf-8")
 			}
-			assertBodyContains(t, w, tt.message)
+			assertBodyContains(t, w, tt.wantMessage)
 		})
 	}
 }
@@ -53,11 +53,11 @@ func TestErrorPage(t *testing.T) {
 func TestRenderFailure(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name    string
-		err     error
-		status  int
-		message string
-		wantLog []string // the parts of the log line, or empty when nothing is logged
+		name        string
+		err         error
+		wantStatus  int
+		wantMessage string
+		wantLog     []string // the parts of the log line, or empty when nothing is logged
 	}{
 		{"known error", database.ErrUserGameNotFound, http.StatusNotFound, "Game not in library", nil},
 		{
@@ -80,10 +80,10 @@ func TestRenderFailure(t *testing.T) {
 
 			server.renderFailure(w, httptest.NewRequest(http.MethodGet, "/games/1942", nil), "add game", tt.err)
 
-			if w.Code != tt.status {
-				t.Errorf("renderFailure() status = %d, want %d", w.Code, tt.status)
+			if w.Code != tt.wantStatus {
+				t.Errorf("renderFailure() status = %d, want %d", w.Code, tt.wantStatus)
 			}
-			assertBodyContains(t, w, tt.message)
+			assertBodyContains(t, w, tt.wantMessage)
 			if strings.Contains(w.Body.String(), "disk full") {
 				t.Error("renderFailure() body contains the error details, want only the message")
 			}

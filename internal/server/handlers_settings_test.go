@@ -13,18 +13,18 @@ import (
 func TestHandleSettingsSaved(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		path       string
-		query      string
-		wantBody   string
-		unwantBody string
+		path        string
+		query       string
+		wantBody    string
+		wantNotBody string
 	}{
 		{path: "/settings/account", query: "?saved=username", wantBody: "Username saved."},
 		{path: "/settings/account", query: "?saved=password", wantBody: "Password changed."},
-		{path: "/settings/account", query: "?saved=time-zone", unwantBody: `role="status"`},
-		{path: "/settings/account", query: "?saved=bogus", unwantBody: `role="status"`},
+		{path: "/settings/account", query: "?saved=time-zone", wantNotBody: `role="status"`},
+		{path: "/settings/account", query: "?saved=bogus", wantNotBody: `role="status"`},
 		{path: "/settings/preferences", query: "?saved=time-zone", wantBody: "Time zone saved."},
 		{path: "/settings/preferences", query: "?saved=theme", wantBody: "Theme saved."},
-		{path: "/settings/preferences", query: "?saved=username", unwantBody: `role="status"`},
+		{path: "/settings/preferences", query: "?saved=username", wantNotBody: `role="status"`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.path+tt.query, func(t *testing.T) {
@@ -34,8 +34,8 @@ func TestHandleSettingsSaved(t *testing.T) {
 			if tt.wantBody != "" {
 				assertBodyContains(t, w, tt.wantBody)
 			}
-			if tt.unwantBody != "" {
-				assertBodyNotContains(t, w, tt.unwantBody)
+			if tt.wantNotBody != "" {
+				assertBodyNotContains(t, w, tt.wantNotBody)
 			}
 		})
 	}
@@ -191,7 +191,7 @@ func TestHandleSettingsPreferencesTheme(t *testing.T) {
 		name        string
 		stored      database.Theme
 		wantChecked string
-		unwanted    string
+		wantNot     string
 	}{
 		{"default", "", `value="system" checked`, `value="dark" checked`},
 		{"dark", database.ThemeDark, `value="dark" checked`, `value="system" checked`},
@@ -207,7 +207,7 @@ func TestHandleSettingsPreferencesTheme(t *testing.T) {
 
 			w := getPage(t, server, "/settings/preferences")
 			assertBodyContains(t, w, tt.wantChecked)
-			assertBodyNotContains(t, w, tt.unwanted)
+			assertBodyNotContains(t, w, tt.wantNot)
 		})
 	}
 }

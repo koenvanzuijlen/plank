@@ -173,9 +173,9 @@ func TestHandleAddToWishlist(t *testing.T) {
 func TestHandleAddToWishlistNext(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name     string
-		body     string
-		location string
+		name         string
+		body         string
+		wantLocation string
 	}{
 		{"no next", "", "/games/1942"},
 		{"search page", "next=%2Fsearch%3Fq%3Dwitcher%23result-1942", "/search?q=witcher#result-1942"},
@@ -190,7 +190,7 @@ func TestHandleAddToWishlistNext(t *testing.T) {
 			if w.Code != http.StatusSeeOther {
 				t.Errorf("status = %d, want %d", w.Code, http.StatusSeeOther)
 			}
-			assertLocation(t, w, tt.location)
+			assertLocation(t, w, tt.wantLocation)
 		})
 	}
 }

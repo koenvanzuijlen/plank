@@ -246,7 +246,7 @@ func TestPlaythroughChecks(t *testing.T) {
 				"INSERT INTO playthroughs(user_game_id, name, outcome, started_at, finished_at) VALUES (?, ?, ?, ?, ?)",
 				userGameID, tt.playName, tt.outcome, tt.startedAt, tt.finishedAt)
 			if (err != nil) != tt.wantErr {
-				t.Errorf("insert err = %v, wantErr %v", err, tt.wantErr)
+				t.Errorf("ExecContext() error = %v, want error %v", err, tt.wantErr)
 			}
 		})
 	}

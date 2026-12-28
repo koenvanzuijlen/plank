@@ -97,9 +97,9 @@ func TestHandleAddToLibrary(t *testing.T) {
 func TestHandleAddToLibraryNext(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name     string
-		body     string
-		location string
+		name         string
+		body         string
+		wantLocation string
 	}{
 		{"no next", "platform_id=6", "/games/1942"},
 		{"search page", "platform_id=6&next=%2Fsearch%3Fq%3Dwitcher%23result-1942", "/search?q=witcher#result-1942"},
@@ -114,7 +114,7 @@ func TestHandleAddToLibraryNext(t *testing.T) {
 			if w.Code != http.StatusSeeOther {
 				t.Errorf("status = %d, want %d", w.Code, http.StatusSeeOther)
 			}
-			assertLocation(t, w, tt.location)
+			assertLocation(t, w, tt.wantLocation)
 		})
 	}
 }
@@ -712,11 +712,11 @@ func TestHandleEditLibraryOtherUser(t *testing.T) {
 func TestHandleLibrarySelectModeGameLists(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name     string
-		lists    []string
-		path     string
-		want     []string
-		unwanted []string
+		name    string
+		lists   []string
+		path    string
+		want    []string
+		wantNot []string
 	}{
 		{
 			name:  "select mode with a list",
@@ -725,15 +725,15 @@ func TestHandleLibrarySelectModeGameLists(t *testing.T) {
 			want:  []string{`name="list_id"`, `<option value="">No list</option>`, `<option value="1">RPGs</option>`},
 		},
 		{
-			name:     "select mode without lists",
-			path:     "/library?select=true",
-			unwanted: []string{`name="list_id"`},
+			name:    "select mode without lists",
+			path:    "/library?select=true",
+			wantNot: []string{`name="list_id"`},
 		},
 		{
-			name:     "normal mode",
-			lists:    []string{"RPGs"},
-			path:     "/library",
-			unwanted: []string{`name="list_id"`},
+			name:    "normal mode",
+			lists:   []string{"RPGs"},
+			path:    "/library",
+			wantNot: []string{`name="list_id"`},
 		},
 	}
 
@@ -750,7 +750,7 @@ func TestHandleLibrarySelectModeGameLists(t *testing.T) {
 			for _, want := range tt.want {
 				assertBodyContains(t, w, want)
 			}
-			for _, unwanted := range tt.unwanted {
+			for _, unwanted := range tt.wantNot {
 				assertBodyNotContains(t, w, unwanted)
 			}
 		})

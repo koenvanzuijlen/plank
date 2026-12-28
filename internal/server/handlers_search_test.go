@@ -24,9 +24,9 @@ func searchTestGames(n int) []igdb.Game {
 func TestHandleSearchPages(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		path     string
-		want     []string
-		unwanted []string
+		path    string
+		want    []string
+		wantNot []string
 	}{
 		{
 			path: "/search?q=game",
@@ -37,7 +37,7 @@ func TestHandleSearchPages(t *testing.T) {
 				`Page 1 of 3`,
 				`href="/search?page=2&amp;q=game" rel="next"`,
 			},
-			unwanted: []string{`href="/games/1025"`, `rel="prev"`},
+			wantNot: []string{`href="/games/1025"`, `rel="prev"`},
 		},
 		{
 			path: "/search?q=game&page=2",
@@ -48,12 +48,12 @@ func TestHandleSearchPages(t *testing.T) {
 				`href="/search?q=game" rel="prev"`,
 				`href="/search?page=3&amp;q=game" rel="next"`,
 			},
-			unwanted: []string{`href="/games/1024"`, `href="/games/1049"`},
+			wantNot: []string{`href="/games/1024"`, `href="/games/1049"`},
 		},
 		{
-			path:     "/search?q=game&page=3",
-			want:     []string{`href="/games/1049"`, `href="/games/1050"`, `Page 3 of 3`},
-			unwanted: []string{`href="/games/1048"`, `rel="next"`},
+			path:    "/search?q=game&page=3",
+			want:    []string{`href="/games/1049"`, `href="/games/1050"`, `Page 3 of 3`},
+			wantNot: []string{`href="/games/1048"`, `rel="next"`},
 		},
 	}
 
@@ -66,7 +66,7 @@ func TestHandleSearchPages(t *testing.T) {
 			for _, want := range tt.want {
 				assertBodyContains(t, w, want)
 			}
-			for _, unwanted := range tt.unwanted {
+			for _, unwanted := range tt.wantNot {
 				assertBodyNotContains(t, w, unwanted)
 			}
 		})
@@ -134,12 +134,12 @@ func TestHandleSearchResults(t *testing.T) {
 func TestHandleSearchGameLists(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name     string
-		games    []igdb.Game
-		path     string
-		lists    []string
-		want     []string
-		unwanted []string
+		name    string
+		games   []igdb.Game
+		path    string
+		lists   []string
+		want    []string
+		wantNot []string
 	}{
 		{
 			name:  "with a list",
@@ -154,9 +154,9 @@ func TestHandleSearchGameLists(t *testing.T) {
 			},
 		},
 		{
-			name:     "without lists",
-			want:     []string{`id="result-194662"`},
-			unwanted: []string{`action="/games/194662/lists"`, `popovertarget="list-194662"`},
+			name:    "without lists",
+			want:    []string{`id="result-194662"`},
+			wantNot: []string{`action="/games/194662/lists"`, `popovertarget="list-194662"`},
 		},
 		{
 			name:  "page 2",
@@ -183,7 +183,7 @@ func TestHandleSearchGameLists(t *testing.T) {
 			for _, want := range tt.want {
 				assertBodyContains(t, w, want)
 			}
-			for _, unwanted := range tt.unwanted {
+			for _, unwanted := range tt.wantNot {
 				assertBodyNotContains(t, w, unwanted)
 			}
 		})
@@ -288,27 +288,27 @@ func TestHandleSearchUserGameState(t *testing.T) {
 		setup        func(t *testing.T, server *Server) *fakeIGDB
 		lists        []string
 		want         []string
-		unwanted     []string
+		wantNot      []string
 		wantWishlist bool
 	}{
 		{
-			name:     "library game, no lists",
-			setup:    addTestGame,
-			want:     []string{`badge--backlog`},
-			unwanted: []string{`popovertarget="library-1942"`, `action="/games/1942/wishlist"`},
+			name:    "library game, no lists",
+			setup:   addTestGame,
+			want:    []string{`badge--backlog`},
+			wantNot: []string{`popovertarget="library-1942"`, `action="/games/1942/wishlist"`},
 		},
 		{
-			name:     "library game, a list",
-			setup:    addTestGame,
-			lists:    []string{"RPGs"},
-			want:     []string{`popovertarget="list-1942"`},
-			unwanted: []string{`popovertarget="library-1942"`, `action="/games/1942/wishlist"`},
+			name:    "library game, a list",
+			setup:   addTestGame,
+			lists:   []string{"RPGs"},
+			want:    []string{`popovertarget="list-1942"`},
+			wantNot: []string{`popovertarget="library-1942"`, `action="/games/1942/wishlist"`},
 		},
 		{
 			name:         "wishlist game",
 			setup:        wishlistTestGame,
 			want:         []string{`popovertarget="library-1942"`},
-			unwanted:     []string{`action="/games/1942/wishlist"`},
+			wantNot:      []string{`action="/games/1942/wishlist"`},
 			wantWishlist: true,
 		},
 		{
@@ -331,7 +331,7 @@ func TestHandleSearchUserGameState(t *testing.T) {
 			for _, want := range tt.want {
 				assertBodyContains(t, w, want)
 			}
-			for _, unwanted := range tt.unwanted {
+			for _, unwanted := range tt.wantNot {
 				assertBodyNotContains(t, w, unwanted)
 			}
 			if got := wishlistBadgeShown(w.Body.String()); got != tt.wantWishlist {

@@ -25,25 +25,25 @@ func TestHandleGameListsSection(t *testing.T) {
 		createList bool
 		addGame    bool
 		want       []string
-		notWant    []string
+		wantNot    []string
 	}{
 		{
 			name:    "no lists",
 			want:    []string{`You have no lists yet.`},
-			notWant: []string{`action="/games/1942/lists"`},
+			wantNot: []string{`action="/games/1942/lists"`},
 		},
 		{
 			name:       "not in a list",
 			createList: true,
 			want:       []string{`Not in any of your lists.`, `action="/games/1942/lists"`},
-			notWant:    []string{`action="/games/1942/lists/1/remove"`},
+			wantNot:    []string{`action="/games/1942/lists/1/remove"`},
 		},
 		{
 			name:       "in the list",
 			createList: true,
 			addGame:    true,
 			want:       []string{`href="/lists/1"`, `action="/games/1942/lists/1/remove"`},
-			notWant:    []string{`action="/games/1942/lists"`},
+			wantNot:    []string{`action="/games/1942/lists"`},
 		},
 	}
 
@@ -62,8 +62,8 @@ func TestHandleGameListsSection(t *testing.T) {
 			for _, want := range tt.want {
 				assertBodyContains(t, w, want)
 			}
-			for _, notWant := range tt.notWant {
-				assertBodyNotContains(t, w, notWant)
+			for _, unwanted := range tt.wantNot {
+				assertBodyNotContains(t, w, unwanted)
 			}
 		})
 	}

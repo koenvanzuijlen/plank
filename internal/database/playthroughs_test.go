@@ -79,7 +79,7 @@ func TestStartPlaythroughNotInLibrary(t *testing.T) {
 
 	_, err := store.StartPlaythrough(ctx, 1, 100, nil, nil, time.Now().UTC())
 	if !errors.Is(err, ErrUserGameNotFound) {
-		t.Fatalf("err = %v, want %v", err, ErrUserGameNotFound)
+		t.Fatalf("StartPlaythrough() error = %v, want %v", err, ErrUserGameNotFound)
 	}
 }
 
@@ -95,7 +95,7 @@ func TestStartPlaythroughWishlistedGame(t *testing.T) {
 
 	_, err = store.StartPlaythrough(ctx, 1, 100, nil, nil, time.Now().UTC())
 	if !errors.Is(err, ErrUserGameNotFound) {
-		t.Fatalf("err = %v, want %v", err, ErrUserGameNotFound)
+		t.Fatalf("StartPlaythrough() error = %v, want %v", err, ErrUserGameNotFound)
 	}
 }
 
@@ -109,7 +109,7 @@ func TestStartPlaythroughUnknownPlatform(t *testing.T) {
 	unknownPlatformID := int64(999)
 	_, err := store.StartPlaythrough(ctx, 1, 100, &unknownPlatformID, nil, time.Now().UTC())
 	if !errors.Is(err, ErrPlatformNotFound) {
-		t.Fatalf("err = %v, want %v", err, ErrPlatformNotFound)
+		t.Fatalf("StartPlaythrough() error = %v, want %v", err, ErrPlatformNotFound)
 	}
 }
 
@@ -310,7 +310,7 @@ func TestSetPlaythroughOutcomeErrors(t *testing.T) {
 
 			err = store.SetPlaythroughOutcome(ctx, 1, tt.igdbID, playthrough.ID, tt.outcome, time.Now().UTC())
 			if !errors.Is(err, tt.wantErr) {
-				t.Fatalf("err = %v, want %v", err, tt.wantErr)
+				t.Fatalf("SetPlaythroughOutcome() error = %v, want %v", err, tt.wantErr)
 			}
 		})
 	}
@@ -425,7 +425,7 @@ func TestUpdatePlaythroughDetailsErrors(t *testing.T) {
 
 			err = store.UpdatePlaythroughDetails(ctx, 1, tt.igdbID, playthrough.ID, tt.details)
 			if !errors.Is(err, tt.wantErr) {
-				t.Fatalf("err = %v, want %v", err, tt.wantErr)
+				t.Fatalf("UpdatePlaythroughDetails() error = %v, want %v", err, tt.wantErr)
 			}
 		})
 	}
@@ -522,7 +522,7 @@ func TestDeletePlaythroughNotInLibrary(t *testing.T) {
 
 	err := store.DeletePlaythrough(ctx, 1, 100, 1)
 	if !errors.Is(err, ErrUserGameNotFound) {
-		t.Fatalf("err = %v, want %v", err, ErrUserGameNotFound)
+		t.Fatalf("DeletePlaythrough() error = %v, want %v", err, ErrUserGameNotFound)
 	}
 }
 

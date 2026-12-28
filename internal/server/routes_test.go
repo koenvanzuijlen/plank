@@ -10,10 +10,10 @@ func TestBasicRouting(t *testing.T) {
 	server := newTestServer(t)
 
 	tests := []struct {
-		name           string
-		method         string
-		route          string
-		expectedStatus int
+		name       string
+		method     string
+		route      string
+		wantStatus int
 	}{
 		{"health", "GET", "/health", http.StatusOK},
 		{"library", "GET", "/", http.StatusOK},
@@ -25,8 +25,8 @@ func TestBasicRouting(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			w := sendRequest(t, server, tt.method, tt.route, "")
 
-			if w.Code != tt.expectedStatus {
-				t.Errorf("ServeHTTP() status = %d, want %d", w.Code, tt.expectedStatus)
+			if w.Code != tt.wantStatus {
+				t.Errorf("ServeHTTP() status = %d, want %d", w.Code, tt.wantStatus)
 			}
 		})
 	}
