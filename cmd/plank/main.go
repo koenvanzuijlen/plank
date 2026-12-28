@@ -45,7 +45,8 @@ func main() {
 	}
 }
 
-// run starts the Plank server and handles graceful shutdown.
+// run starts Plank and stops it at an interrupt or SIGTERM. The HTTP server stops first, then the tasks, then the
+// database. Returns an error if a setting is wrong, the database does not open, or serve fails.
 func run(logger *slog.Logger) error {
 	logger.Info("Starting Plank", "version", version)
 
@@ -83,9 +84,16 @@ func run(logger *slog.Logger) error {
 		app.RunTasks(tasksCtx)
 	})
 
+	return serve(ctx, logger, cfg.Port, app)
+}
+
+// serve answers HTTP requests with handler on port until ctx ends. It then stops accepting requests and waits up to 10
+// seconds for the open requests. Returns an error if the port is not available, the server stops, or open requests take
+// too long.
+func serve(ctx context.Context, logger *slog.Logger, port string, handler http.Handler) error {
 	srv := &http.Server{
-		Addr:              ":" + cfg.Port,
-		Handler:           app,
+		Addr:              ":" + port,
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      10 * time.Second,
