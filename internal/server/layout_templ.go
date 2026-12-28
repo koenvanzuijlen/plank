@@ -9,6 +9,12 @@ package server
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
+import (
+	"context"
+
+	"github.com/koenvanzuijlen/plank/internal/database"
+)
+
 // layout is the HTML document around every page, with the menu bar and the footer. The html element carries the
 // theme of the signed-in user in data-theme, which the CSS reads. The search box in the menu bar is prefilled with
 // query. The page content goes in children. The footer shows the version from the context.
@@ -37,7 +43,7 @@ func layout(query string) templ.Component {
 		var templ_7745c5c3_Var2 string
 		templ_7745c5c3_Var2, templ_7745c5c3_Err = templruntime.NewAttributeExpression(string(layoutTheme(ctx))).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/server/layout.templ`, Line: 8, Col: 54}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/server/layout.templ`, Line: 14, Col: 54}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var2)
 		if templ_7745c5c3_Err != nil {
@@ -73,6 +79,16 @@ func layout(query string) templ.Component {
 		}
 		return nil
 	})
+}
+
+// layoutTheme returns the theme of the signed-in user in ctx. It returns ThemeSystem if ctx has no user, or if the
+// theme of the user is not valid.
+func layoutTheme(ctx context.Context) database.Theme {
+	user, ok := userFromContext(ctx)
+	if !ok || !user.Theme.Valid() {
+		return database.ThemeSystem
+	}
+	return user.Theme
 }
 
 var _ = templruntime.GeneratedTemplate

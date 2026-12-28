@@ -24,6 +24,16 @@ func signInURL(r *http.Request) string {
 	return "/sign-in?" + values.Encode()
 }
 
+// formNextPath returns form value next from the POST body as a local path (see nextPath), or fallback when next is
+// empty.
+func formNextPath(r *http.Request, fallback string) string {
+	next := r.PostFormValue("next")
+	if next == "" {
+		return fallback
+	}
+	return nextPath(next)
+}
+
 // nextPath returns raw if it is a local path, and "/" otherwise. The sign-in pages and the forms that add a game to the
 // library, the wishlist or a list, or remove it from a list, redirect to the result, so a link or a form cannot send
 // the user to another site. A
@@ -42,14 +52,4 @@ func nextPath(raw string) string {
 	}
 
 	return raw
-}
-
-// formNextPath returns form value next from the POST body as a local path (see nextPath), or fallback when next is
-// empty.
-func formNextPath(r *http.Request, fallback string) string {
-	next := r.PostFormValue("next")
-	if next == "" {
-		return fallback
-	}
-	return nextPath(next)
 }

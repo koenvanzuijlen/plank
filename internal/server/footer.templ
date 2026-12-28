@@ -1,5 +1,12 @@
 package server
 
+// sourceURL is the location of the Plank source code. The footer links to it. A modified version of
+// Plank sets sourceURL to its own source code, as the AGPL requires.
+const sourceURL = "https://github.com/koenvanzuijlen/plank"
+
+// igdbURL is the location of IGDB, the source of the game data. The footer links to it.
+const igdbURL = "https://www.igdb.com/"
+
 // siteFooter is the footer shown at the bottom of every page: the Plank version, a link to the source code on
 // GitHub and a link to IGDB, the source of the game data. A separator goes between the items.
 templ siteFooter(version string) {

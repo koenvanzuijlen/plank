@@ -1,5 +1,11 @@
 package server
 
+import (
+	"context"
+
+	"github.com/koenvanzuijlen/plank/internal/database"
+)
+
 // layout is the HTML document around every page, with the menu bar and the footer. The html element carries the
 // theme of the signed-in user in data-theme, which the CSS reads. The search box in the menu bar is prefilled with
 // query. The page content goes in children. The footer shows the version from the context.
@@ -24,4 +30,14 @@ templ layout(query string) {
 			@siteFooter(versionFromContext(ctx))
 		</body>
 	</html>
+}
+
+// layoutTheme returns the theme of the signed-in user in ctx. It returns ThemeSystem if ctx has no user, or if the
+// theme of the user is not valid.
+func layoutTheme(ctx context.Context) database.Theme {
+	user, ok := userFromContext(ctx)
+	if !ok || !user.Theme.Valid() {
+		return database.ThemeSystem
+	}
+	return user.Theme
 }

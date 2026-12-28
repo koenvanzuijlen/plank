@@ -33,3 +33,12 @@ func shortDateLabel(date time.Time) string {
 func dateTimeLabel(t time.Time) string {
 	return t.Format("2 January 2006, 15:04")
 }
+
+// dateInputValue returns the date as the value of a date input (2006-01-02). It returns an empty string if the date is
+// nil, so that the input is empty.
+func dateInputValue(t *time.Time) string {
+	if t == nil {
+		return ""
+	}
+	return t.Format(time.DateOnly)
+}

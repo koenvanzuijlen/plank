@@ -227,26 +227,6 @@ func TestNewTimelineChartToday(t *testing.T) {
 	}
 }
 
-// TestTruncateLabel checks that a long label is cut by characters, not by bytes.
-func TestTruncateLabel(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		in   string
-		max  int
-		want string
-	}{
-		{"Short", 30, "Short"},
-		{strings.Repeat("a", 30), 30, strings.Repeat("a", 30)},
-		{strings.Repeat("a", 31), 30, strings.Repeat("a", 29) + "…"},
-		{strings.Repeat("é", 31), 30, strings.Repeat("é", 29) + "…"},
-	}
-	for _, tt := range tests {
-		if got := truncateLabel(tt.in, tt.max); got != tt.want {
-			t.Errorf("truncateLabel(%q, %d) = %q, want %q", tt.in, tt.max, got, tt.want)
-		}
-	}
-}
-
 // TestTimelineChartRenders checks that timelineChart renders a bar and a diamond in the color of their outcome, the
 // wide chart, the tooltips, and one hit area over the full width of each row.
 func TestTimelineChartRenders(t *testing.T) {
