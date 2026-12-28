@@ -5,14 +5,6 @@ import (
 	"strconv"
 )
 
-// userRoleLabel returns the UI text of role: "Admin" or "User".
-func userRoleLabel(role database.UserRole) string {
-	if role == database.UserRoleAdmin {
-		return "Admin"
-	}
-	return "User"
-}
-
 // adminUsersView is the admin page of the users: all users with their role and actions, and the form that creates a
 // user. page.Error shows above the list after a failed action.
 templ adminUsersView(page adminUsersPage) {
@@ -21,7 +13,7 @@ templ adminUsersView(page adminUsersPage) {
 		if page.Error != "" {
 			@formError(page.Error)
 		}
-		<ul class="admin-users">
+		<ul class="admin-list">
 			for _, user := range page.Users {
 				@adminUser(user, user.ID == page.SelfID)
 			}
@@ -48,7 +40,7 @@ templ adminUser(user database.User, self bool) {
 					(you)
 				}
 			</span>
-			<span class="admin-user__role">{ userRoleLabel(user.Role) }</span>
+			<span class="text-muted text-small">{ userRoleLabel(user.Role) }</span>
 		</div>
 		<div class="action-row">
 			<details class="action-row__panel" name={ group }>
@@ -76,7 +68,7 @@ templ adminUser(user database.User, self bool) {
 					<form class="stacked-form" method="post" action={ base + "/password" }>
 						<label class="field">
 							New password
-							<input class="input" type="password" name="password" autocomplete="new-password" required minlength="12"/>
+							@newPasswordInput("password")
 						</label>
 						<button class="button" type="submit">Save password</button>
 					</form>
@@ -93,6 +85,14 @@ templ adminUser(user database.User, self bool) {
 	</li>
 }
 
+// userRoleLabel returns the UI text of role: "Admin" or "User".
+func userRoleLabel(role database.UserRole) string {
+	if role == database.UserRoleAdmin {
+		return "Admin"
+	}
+	return "User"
+}
+
 // adminUserCreateForm is the form that creates a user with a username, a password and a role. It is prefilled with
 // the values of a failed attempt, except the password.
 templ adminUserCreateForm(page adminUsersPage) {
@@ -104,7 +104,7 @@ templ adminUserCreateForm(page adminUsersPage) {
 		</label>
 		<label class="field">
 			Password
-			<input class="input" type="password" name="password" autocomplete="new-password" required minlength="12"/>
+			@newPasswordInput("password")
 		</label>
 		<label class="field">
 			Role

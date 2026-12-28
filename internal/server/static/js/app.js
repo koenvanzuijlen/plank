@@ -74,6 +74,9 @@ document.addEventListener("change", function (event) {
   }
 });
 
+// gameCheckBox is the selector of the checkboxes that choose games in a form with data-selection.
+const gameCheckBox = 'input[name="igdb_id"]';
+
 // updateSelectionCount shows the number of checked games of form in its [data-selection-count] element. It does nothing
 // if the form has no such element.
 function updateSelectionCount(form) {
@@ -81,7 +84,7 @@ function updateSelectionCount(form) {
   if (!countField) {
     return;
   }
-  const count = form.querySelectorAll('input[name="igdb_id"]:checked').length;
+  const count = form.querySelectorAll(`${gameCheckBox}:checked`).length;
   countField.textContent = `${count} selected`;
 }
 
@@ -96,7 +99,7 @@ document.addEventListener("click", function (event) {
   if (!form?.matches("[data-selection]")) {
     return;
   }
-  for (const input of form.querySelectorAll('input[name="igdb_id"]')) {
+  for (const input of form.querySelectorAll(gameCheckBox)) {
     input.checked = button.dataset.select === "all";
   }
   updateSelectionCount(form);
@@ -104,7 +107,7 @@ document.addEventListener("click", function (event) {
 
 // A change of a game checkbox in a form with data-selection updates the count of its form.
 document.addEventListener("change", function (event) {
-  if (event.target.matches('input[name="igdb_id"]')) {
+  if (event.target.matches(gameCheckBox)) {
     const form = event.target.form;
     if (form?.matches("[data-selection]")) {
       updateSelectionCount(form);

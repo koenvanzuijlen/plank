@@ -2,16 +2,13 @@ package database
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
-	"os"
-	"path/filepath"
 	"slices"
-	"sync"
 	"testing"
 	"time"
 
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
+	"github.com/koenvanzuijlen/plank/internal/database/dbtest"
 	"github.com/koenvanzuijlen/plank/internal/igdb"
 )
 
@@ -49,44 +46,21 @@ func itemNames[T any](items []T, name func(T) string) []string {
 	return names
 }
 
-// migratedDatabase returns the content of a database file with all migrations applied and no other data. It runs the
-// migrations once per test run. Returns an error if the database cannot be created or read.
-var migratedDatabase = sync.OnceValues(func() ([]byte, error) {
-	dir, err := os.MkdirTemp("", "plank-test")
-	if err != nil {
-		return nil, fmt.Errorf("create directory: %w", err)
-	}
-	defer func() { _ = os.RemoveAll(dir) }()
-
-	path := filepath.Join(dir, "migrated.db")
+// migratedDatabase is a database file with all migrations applied and no other data.
+var migratedDatabase = dbtest.NewTemplate(func(path string) error {
 	store, err := Open(context.Background(), slog.New(slog.DiscardHandler), path)
 	if err != nil {
-		return nil, fmt.Errorf("open database: %w", err)
+		return err
 	}
 	// Close moves the write-ahead log into the database file, so the file is complete when ReadFile reads it.
-	if err := store.Close(); err != nil {
-		return nil, fmt.Errorf("close database: %w", err)
-	}
-	content, err := os.ReadFile(path)
-	if err != nil {
-		return nil, fmt.Errorf("read database: %w", err)
-	}
-	return content, nil
+	return store.Close()
 })
 
 // newTestStore returns a Store for a copy of migratedDatabase in a temporary directory. It fails the test if the store
 // cannot be opened.
 func newTestStore(t *testing.T) *Store {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "test.db")
-	content, err := migratedDatabase()
-	if err != nil {
-		t.Fatalf("migratedDatabase() failed: %v", err)
-	}
-	if err := os.WriteFile(path, content, 0o600); err != nil {
-		t.Fatalf("os.WriteFile() failed: %v", err)
-	}
-	db, err := Open(t.Context(), slog.New(slog.DiscardHandler), path)
+	db, err := Open(t.Context(), slog.New(slog.DiscardHandler), migratedDatabase.Copy(t))
 	if err != nil {
 		t.Fatalf("Open() failed: %v", err)
 	}
@@ -95,6 +69,22 @@ func newTestStore(t *testing.T) *Store {
 		_ = db.Close()
 	})
 	return db
+}
+
+// newTwoUserStore returns a store with the admin "koen" (ID 1) and the user "anna" (ID 2).
+func newTwoUserStore(t *testing.T) *Store {
+	t.Helper()
+	store := newTestStore(t)
+	ctx := t.Context()
+
+	if _, err := store.CompleteSetup(ctx, "koen", "hash"); err != nil {
+		t.Fatalf("CompleteSetup() failed: %v", err)
+	}
+	_, err := store.db.ExecContext(ctx, "INSERT INTO users(id, username, password_hash) VALUES (2, 'anna', '!')")
+	if err != nil {
+		t.Fatalf("insert user anna: %v", err)
+	}
+	return store
 }
 
 // addOwnedGame adds a game to user 1's collection on a default platform. It fails the test if the game cannot be added.
@@ -118,14 +108,29 @@ func getGame(t *testing.T, store *Store, igdbID int64) GameOverview {
 	return details
 }
 
-// getUserGame returns user 1's library or wishlist entry for the given IGDB ID. It fails the test if there is none.
-func getUserGame(t *testing.T, store *Store, igdbID int64) dbgen.UserGame {
+// getUserGame returns the overview of a game in user 1's library or wishlist. It fails the test if the game is in
+// neither.
+func getUserGame(t *testing.T, store *Store, igdbID int64) GameOverview {
 	t.Helper()
 	details := getGame(t, store, igdbID)
-	if details.UserGame == nil {
-		t.Fatalf("GetGame(%d) UserGame = nil, want an entry", igdbID)
+	if !details.InLibrary && !details.Wishlisted {
+		t.Fatalf("GetGame(%d) is in neither place, want library or wishlist", igdbID)
 	}
-	return *details.UserGame
+	return details
+}
+
+// getUserGameID returns the internal ID of the user's library or wishlist entry for the given IGDB ID. It fails the
+// test if there is none.
+func getUserGameID(t *testing.T, store *Store, userID, igdbID int64) int64 {
+	t.Helper()
+	entry, err := store.queries.GetUserGameByIGDBID(t.Context(), dbgen.GetUserGameByIGDBIDParams{
+		UserID: userID,
+		IgdbID: igdbID,
+	})
+	if err != nil {
+		t.Fatalf("GetUserGameByIGDBID(%d, %d) failed: %v", userID, igdbID, err)
+	}
+	return entry.UserGame.ID
 }
 
 // onlyPlaythrough returns the single playthrough of details. It fails the test if there isn't exactly one.
@@ -146,6 +151,28 @@ func createGameList(t *testing.T, store *Store, userID int64, name string) dbgen
 		t.Fatalf("CreateGameList(%q) failed: %v", name, err)
 	}
 	return list
+}
+
+// gameListT1 is the first date of a list item in the tests. Later dates add hours to it.
+var gameListT1 = time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+
+// addToGameList adds game to the list of the user at addedAt. It fails the test if the game cannot be added.
+func addToGameList(
+	t *testing.T,
+	store *Store,
+	userID, listID int64,
+	game CatalogGame,
+	addedAt time.Time,
+) {
+	t.Helper()
+	if err := store.AddToGameList(t.Context(), userID, listID, game, addedAt); err != nil {
+		t.Fatalf("AddToGameList(%d, %d) failed: %v", listID, game.IGDBID, err)
+	}
+}
+
+// date returns a pointer to midnight UTC of the given day, the form of a stored playthrough date.
+func date(y int, m time.Month, d int) *time.Time {
+	return new(time.Date(y, m, d, 0, 0, 0, 0, time.UTC))
 }
 
 // derefOrNil returns the value p points to, or nil, so failure messages show a value instead of an address.

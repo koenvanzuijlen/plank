@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"mime"
+	"net/http"
 	"time"
 
 	"github.com/koenvanzuijlen/plank/internal/database"
@@ -13,6 +15,58 @@ import (
 // exportFormatVersion is the version of the export file format. It changes when a change to the format can break a
 // reader of older files.
 const exportFormatVersion = 1
+
+// handleSettingsExport renders the settings page with the download of the export of the user. It reads no input.
+func (server *Server) handleSettingsExport(w http.ResponseWriter, r *http.Request) {
+	server.renderComponent(w, r, http.StatusOK, settingsExportView())
+}
+
+// handleExportJSON sends the library, the wishlist and the lists of the user as a JSON file download. The file name
+// holds the date of the export in the time zone of the user. It reads no input.
+func (server *Server) handleExportJSON(w http.ResponseWriter, r *http.Request) {
+	data, err := server.store.GetExportData(r.Context(), currentUser(r).ID)
+	if err != nil {
+		server.renderFailure(w, r, "export", err)
+		return
+	}
+	exportedAt := server.userNow(r)
+
+	body, err := marshalExportJSON(newExportFile(data, server.version, exportedAt))
+	if err != nil {
+		server.renderFailure(w, r, "encode export", err)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": exportFilename(exportedAt)}))
+	_, _ = w.Write(body)
+}
+
+// handleAdminExport renders the admin page with the download of the export of all users. It reads no input.
+func (server *Server) handleAdminExport(w http.ResponseWriter, r *http.Request) {
+	server.renderComponent(w, r, http.StatusOK, adminExportView())
+}
+
+// handleExportAllJSON sends the library, the wishlist and the lists of every user as a JSON file download. The file
+// name holds the date of the export in the time zone of the user. It reads no input.
+func (server *Server) handleExportAllJSON(w http.ResponseWriter, r *http.Request) {
+	users, err := server.store.ListExportData(r.Context())
+	if err != nil {
+		server.renderFailure(w, r, "export all users", err)
+		return
+	}
+	exportedAt := server.userNow(r)
+
+	body, err := marshalExportJSON(newExportAllFile(users, server.version, exportedAt))
+	if err != nil {
+		server.renderFailure(w, r, "encode export", err)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": exportAllFilename(exportedAt)}))
+	_, _ = w.Write(body)
+}
 
 // exportFile is the content of the JSON export file.
 type exportFile struct {
@@ -123,43 +177,6 @@ func newExportFile(data database.ExportData, version string, exportedAt time.Tim
 	}
 }
 
-// newExportLists converts the library and the wishlist of one user for the export. Both lists are non-nil, so they
-// encode as [] when they are empty.
-func newExportLists(data database.ExportData) ([]exportLibraryGame, []exportWishlistGame) {
-	library := make([]exportLibraryGame, 0, len(data.Library))
-	for _, entry := range data.Library {
-		library = append(library, newExportLibraryGame(entry))
-	}
-
-	wishlist := make([]exportWishlistGame, 0, len(data.Wishlist))
-	for _, entry := range data.Wishlist {
-		wishlist = append(wishlist, newExportWishlistGame(entry))
-	}
-
-	return library, wishlist
-}
-
-// newExportGameLists converts the lists of one user for the export. The result and the games of each list are
-// non-nil, so they encode as [] when they are empty.
-func newExportGameLists(lists []database.ExportGameList) []exportGameList {
-	result := make([]exportGameList, 0, len(lists))
-	for _, list := range lists {
-		games := make([]exportGameListGame, 0, len(list.Games))
-		for _, item := range list.Games {
-			games = append(games, exportGameListGame{
-				exportGame: newExportGame(item.Game),
-				AddedAt:    item.AddedAt,
-			})
-		}
-		result = append(result, exportGameList{
-			Name:        list.List.Name,
-			Description: list.List.Description,
-			Games:       games,
-		})
-	}
-	return result
-}
-
 // newExportAllFile converts the data of all users into the export file format. ExportedAt is exportedAt in UTC,
 // truncated to whole seconds. Users is non-nil.
 func newExportAllFile(users []database.UserExportData, version string, exportedAt time.Time) exportAllFile {
@@ -183,14 +200,20 @@ func newExportAllFile(users []database.UserExportData, version string, exportedA
 	}
 }
 
-// newExportGame returns the catalog fields of game for the export.
-func newExportGame(game dbgen.Game) exportGame {
-	return exportGame{
-		IGDBID:       game.IgdbID,
-		Title:        game.Title,
-		ReleasedOn:   exportDate(game.ReleasedAt),
-		ParentIGDBID: game.ParentIgdbID,
+// newExportLists converts the library and the wishlist of one user for the export. Both lists are non-nil, so they
+// encode as [] when they are empty.
+func newExportLists(data database.ExportData) ([]exportLibraryGame, []exportWishlistGame) {
+	library := make([]exportLibraryGame, 0, len(data.Library))
+	for _, entry := range data.Library {
+		library = append(library, newExportLibraryGame(entry))
 	}
+
+	wishlist := make([]exportWishlistGame, 0, len(data.Wishlist))
+	for _, entry := range data.Wishlist {
+		wishlist = append(wishlist, newExportWishlistGame(entry))
+	}
+
+	return library, wishlist
 }
 
 // newExportLibraryGame converts a library entry for the export.
@@ -237,6 +260,16 @@ func newExportWishlistGame(entry database.ExportGame) exportWishlistGame {
 	}
 }
 
+// newExportGame returns the catalog fields of game for the export.
+func newExportGame(game dbgen.Game) exportGame {
+	return exportGame{
+		IGDBID:       game.IgdbID,
+		Title:        game.Title,
+		ReleasedOn:   exportDate(game.ReleasedAt),
+		ParentIGDBID: game.ParentIgdbID,
+	}
+}
+
 // newExportPlaythrough converts a playthrough for the export. Platform is nil for a playthrough without a platform.
 func newExportPlaythrough(entry database.PlaythroughEntry) exportPlaythrough {
 	var platform *exportPlatform
@@ -251,6 +284,27 @@ func newExportPlaythrough(entry database.PlaythroughEntry) exportPlaythrough {
 		StartedOn:  exportDate(entry.Playthrough.StartedAt),
 		FinishedOn: exportDate(entry.Playthrough.FinishedAt),
 	}
+}
+
+// newExportGameLists converts the lists of one user for the export. The result and the games of each list are
+// non-nil, so they encode as [] when they are empty.
+func newExportGameLists(lists []database.ExportGameList) []exportGameList {
+	result := make([]exportGameList, 0, len(lists))
+	for _, list := range lists {
+		games := make([]exportGameListGame, 0, len(list.Games))
+		for _, item := range list.Games {
+			games = append(games, exportGameListGame{
+				exportGame: newExportGame(item.Game),
+				AddedAt:    item.AddedAt,
+			})
+		}
+		result = append(result, exportGameList{
+			Name:        list.List.Name,
+			Description: list.List.Description,
+			Games:       games,
+		})
+	}
+	return result
 }
 
 // exportDate formats a calendar date as YYYY-MM-DD in UTC, the time zone in which the database stores dates.

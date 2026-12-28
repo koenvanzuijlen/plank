@@ -16,9 +16,9 @@ templ yearReviewView(page yearReviewPage) {
 				for _, number := range page.Numbers {
 					<li class="card stat">
 						<span class="stat__value">{ number.Value }</span>
-						<span class="stat__label text-muted">{ number.Label }</span>
+						<span class="text-muted text-small">{ number.Label }</span>
 						if number.Change != nil {
-							<span class="stat__label text-muted">
+							<span class="text-muted text-small">
 								@statChangeText(*number.Change)
 							</span>
 						}
@@ -50,10 +50,10 @@ templ yearReviewCompletions(page yearReviewPage) {
 			<h2>Playthroughs completed per year</h2>
 			@columnChart(page.CompletionsChart)
 		</section>
-		if page.HasCompletions {
+		if page.MonthsChart != nil {
 			<section class="card chart-card page-section">
 				<h2>Completions per month</h2>
-				@columnChart(page.MonthsChart)
+				@columnChart(*page.MonthsChart)
 			</section>
 		}
 	</div>
@@ -69,11 +69,7 @@ templ yearReviewTopRated(games []topRatedGame) {
 				<li>
 					<a class="game-card" href={ gameURL(game.Game.IgdbID) }>
 						<span class="cover game-card__cover">
-							if game.Game.CoverUrl != nil {
-								<img class="cover__image" src={ *game.Game.CoverUrl } alt="" width="264" height="374" loading="lazy"/>
-							} else {
-								@icon("image-off")
-							}
+							@coverImage(game.Game.CoverUrl, true)
 						</span>
 						<span class="top-rated__rank" aria-hidden="true">{ game.Rank }</span>
 						<span class="game-card__title">{ game.Game.Title }</span>
@@ -113,17 +109,17 @@ templ yearReviewFinishTimes(times finishTimes) {
 		<ul class="stat-list stat-list--compact">
 			<li class="card stat">
 				<span class="stat__value">{ times.AverageDays }</span>
-				<span class="stat__label text-muted">Average</span>
+				<span class="text-muted text-small">Average</span>
 			</li>
 			<li class="card stat">
 				<span class="stat__value">{ times.Longest.Days }</span>
-				<span class="stat__label text-muted">
+				<span class="text-muted text-small">
 					Longest: <a href={ gameURL(times.Longest.IgdbID) }>{ times.Longest.Label }</a>
 				</span>
 			</li>
 			<li class="card stat">
 				<span class="stat__value">{ times.Shortest.Days }</span>
-				<span class="stat__label text-muted">
+				<span class="text-muted text-small">
 					Shortest: <a href={ gameURL(times.Shortest.IgdbID) }>{ times.Shortest.Label }</a>
 				</span>
 			</li>
@@ -135,8 +131,8 @@ templ yearReviewFinishTimes(times finishTimes) {
 // without a time to finish has no section "Time to finish in days".
 templ yearReviewFinishTimesAndOutcomes(page yearReviewPage) {
 	<div class="column-pair">
-		if page.HasFinishTimes {
-			@yearReviewFinishTimes(page.FinishTimes)
+		if page.FinishTimes != nil {
+			@yearReviewFinishTimes(*page.FinishTimes)
 		}
 		<section class="card chart-card page-section">
 			<h2>Outcomes</h2>
@@ -169,4 +165,22 @@ templ yearReviewPager(page yearReviewPage) {
 			<a class="button pager__next" href={ page.NextURL } rel="next">{ page.Year + 1 }</a>
 		}
 	</nav>
+}
+
+// statChangeText renders a change as inline content: a colored trend arrow and the amount, then the earlier period,
+// such as "↗5 from 2024". Screen readers read the label instead. No change renders as plain text. The caller puts it in
+// an element that sets the font size and the muted color.
+templ statChangeText(change statChange) {
+	if change.Direction() == "" {
+		{ change.Label() }
+	} else {
+		<span class="visually-hidden">{ change.Label() }</span>
+		<span aria-hidden="true">
+			<span class={ "stat-change", "stat-change--" + change.Direction() }>
+				@icon("trending-" + change.Direction())
+				{ change.Amount() }
+			</span>
+			{ " from " + change.Previous }
+		</span>
+	}
 }

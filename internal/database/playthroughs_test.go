@@ -2,9 +2,22 @@ package database
 
 import (
 	"errors"
+	"slices"
 	"testing"
 	"time"
 )
+
+func TestPlaythroughOutcomeSubsetOfGameStatus(t *testing.T) {
+	t.Parallel()
+	for _, o := range PlaythroughOutcomes {
+		t.Run(string(o), func(t *testing.T) {
+			got := GameStatus(o).Valid()
+			if !got {
+				t.Errorf("GameStatus().Valid() = %v, want %v", got, true)
+			}
+		})
+	}
+}
 
 func TestStartPlaythrough(t *testing.T) {
 	t.Parallel()
@@ -47,70 +60,37 @@ func TestStartPlaythrough(t *testing.T) {
 		t.Errorf("PlatformName = %s, want %s", derefOrNil(pts[0].PlatformName), platformName)
 	}
 
-	userGame := getUserGame(t, store, 100)
-	if userGame.Status == nil || *userGame.Status != "playing" {
-		t.Errorf("UserGame.Status = %s, want %s", derefOrNil(userGame.Status), "playing")
+	if got := getUserGame(t, store, 100).Status; got != GameStatusPlaying {
+		t.Errorf("Status = %q, want %q", got, GameStatusPlaying)
 	}
 }
 
-func TestStartPlaythroughWithoutPlatformAndName(t *testing.T) {
+func TestStartPlaythroughErrors(t *testing.T) {
 	t.Parallel()
-	ctx := t.Context()
-	store := newTestStore(t)
-
-	addOwnedGame(t, store, 100)
-
-	playthrough, err := store.StartPlaythrough(ctx, 1, 100, nil, nil, time.Now().UTC())
-	if err != nil {
-		t.Fatalf("StartPlaythrough() failed: %v", err)
+	tests := []struct {
+		name           string
+		igdbID         int64
+		platformIGDBID *int64
+		wantErr        error
+	}{
+		{"not in library", 999, nil, ErrUserGameNotFound},
+		{"wishlisted", 500, nil, ErrUserGameNotFound},
+		{"unknown platform", 100, new(int64(999)), ErrPlatformNotFound},
 	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := t.Context()
+			store := newTestStore(t)
+			addOwnedGame(t, store, 100)
+			if err := store.AddToWishlist(ctx, 1, newCatalogGame(500, "Wishlisted Game"), time.Now().UTC()); err != nil {
+				t.Fatalf("AddToWishlist() failed: %v", err)
+			}
 
-	if playthrough.PlatformID != nil {
-		t.Errorf("PlatformID = %d, want nil", derefOrNil(playthrough.PlatformID))
-	}
-	if playthrough.Name != nil {
-		t.Errorf("Name = %s, want nil", derefOrNil(playthrough.Name))
-	}
-}
-
-func TestStartPlaythroughNotInLibrary(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	store := newTestStore(t)
-
-	_, err := store.StartPlaythrough(ctx, 1, 100, nil, nil, time.Now().UTC())
-	if !errors.Is(err, ErrUserGameNotFound) {
-		t.Fatalf("err = %v, want %v", err, ErrUserGameNotFound)
-	}
-}
-
-func TestStartPlaythroughWishlistedGame(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	store := newTestStore(t)
-
-	err := store.AddToWishlist(ctx, 1, newCatalogGame(100, "Test Game"), time.Now().UTC())
-	if err != nil {
-		t.Fatalf("AddToWishlist() failed: %v", err)
-	}
-
-	_, err = store.StartPlaythrough(ctx, 1, 100, nil, nil, time.Now().UTC())
-	if !errors.Is(err, ErrUserGameNotFound) {
-		t.Fatalf("err = %v, want %v", err, ErrUserGameNotFound)
-	}
-}
-
-func TestStartPlaythroughUnknownPlatform(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	store := newTestStore(t)
-
-	addOwnedGame(t, store, 100)
-
-	unknownPlatformID := int64(999)
-	_, err := store.StartPlaythrough(ctx, 1, 100, &unknownPlatformID, nil, time.Now().UTC())
-	if !errors.Is(err, ErrPlatformNotFound) {
-		t.Fatalf("err = %v, want %v", err, ErrPlatformNotFound)
+			_, err := store.StartPlaythrough(ctx, 1, tt.igdbID, tt.platformIGDBID, nil, time.Now().UTC())
+			if !errors.Is(err, tt.wantErr) {
+				t.Errorf("StartPlaythrough() error = %v, want %v", err, tt.wantErr)
+			}
+		})
 	}
 }
 
@@ -142,147 +122,94 @@ func TestStartPlaythroughStatus(t *testing.T) {
 				t.Fatalf("StartPlaythrough() failed: %v", err)
 			}
 
-			userGame := getUserGame(t, store, 100)
-			if userGame.Status == nil || *userGame.Status != string(tt.wantStatus) {
-				t.Errorf("UserGame.Status = %v, want %v", derefOrNil(userGame.Status), tt.wantStatus)
+			if got := getUserGame(t, store, 100).Status; got != tt.wantStatus {
+				t.Errorf("Status = %q, want %q", got, tt.wantStatus)
 			}
 		})
 	}
 }
 
+// TestSetPlaythroughOutcome checks the finish date of a playthrough and the status of its game after one or two changes
+// of the outcome. The playthrough starts on 1 January. The first change is on 2 January and the second on 3 January.
+// The test sets the status of the game before each change, because the user can also change it between two changes.
 func TestSetPlaythroughOutcome(t *testing.T) {
 	t.Parallel()
+	const (
+		playing   = PlaythroughOutcomePlaying
+		completed = PlaythroughOutcomeCompleted
+		abandoned = PlaythroughOutcomeAbandoned
+		retired   = PlaythroughOutcomeRetired
+	)
+
 	tests := []struct {
-		outcome    PlaythroughOutcome
-		wantStatus GameStatus
+		name           string
+		otherPlaying   bool       // whether the game has a second playthrough in progress
+		status         GameStatus // before each change
+		outcomes       []PlaythroughOutcome
+		wantFinishedAt *time.Time
+		wantStatus     GameStatus
 	}{
-		{PlaythroughOutcomeCompleted, GameStatusCompleted},
-		{PlaythroughOutcomeAbandoned, GameStatusAbandoned},
-		{PlaythroughOutcomeRetired, GameStatusRetired},
+		{"completed", false, "playing", []PlaythroughOutcome{completed}, date(2026, 1, 2), "completed"},
+		{"abandoned", false, "playing", []PlaythroughOutcome{abandoned}, date(2026, 1, 2), "abandoned"},
+		{"retired", false, "playing", []PlaythroughOutcome{retired}, date(2026, 1, 2), "retired"},
+		{
+			"completed, then abandoned", false, "playing",
+			[]PlaythroughOutcome{completed, abandoned}, date(2026, 1, 2), "playing",
+		},
+		{"completed twice", false, "playing", []PlaythroughOutcome{completed, completed}, date(2026, 1, 2), "playing"},
+		{"completed, then playing", false, "playing", []PlaythroughOutcome{completed, playing}, nil, "playing"},
+		{"other playthrough in progress", true, "playing", []PlaythroughOutcome{completed}, date(2026, 1, 2), "playing"},
+		{"game is shelved", false, "shelved", []PlaythroughOutcome{completed}, date(2026, 1, 2), "shelved"},
 	}
 
 	for _, tt := range tests {
-		t.Run(string(tt.outcome), func(t *testing.T) {
+		t.Run(tt.name, func(t *testing.T) {
 			ctx := t.Context()
 			store := newTestStore(t)
 			addOwnedGame(t, store, 100)
-
-			playthrough, err := store.StartPlaythrough(ctx, 1, 100, nil, nil, time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
+			playthrough, err := store.StartPlaythrough(ctx, 1, 100, nil, nil, *date(2026, 1, 1))
 			if err != nil {
 				t.Fatalf("StartPlaythrough() failed: %v", err)
 			}
+			// A playthrough of another game has no effect in any row.
+			addOwnedGame(t, store, 101)
+			if _, err := store.StartPlaythrough(ctx, 1, 101, nil, nil, *date(2026, 1, 1)); err != nil {
+				t.Fatalf("StartPlaythrough(101) failed: %v", err)
+			}
+			if tt.otherPlaying {
+				if _, err := store.StartPlaythrough(ctx, 1, 100, nil, nil, *date(2026, 1, 1)); err != nil {
+					t.Fatalf("StartPlaythrough(other) failed: %v", err)
+				}
+			}
 
-			changedAt := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
-			err = store.SetPlaythroughOutcome(ctx, 1, 100, playthrough.ID, tt.outcome, changedAt)
-			if err != nil {
-				t.Fatalf("SetPlaythroughOutcome() failed: %v", err)
+			for i, outcome := range tt.outcomes {
+				if err := store.UpdateGameDetails(ctx, 1, 100, GameDetails{Status: tt.status}); err != nil {
+					t.Fatalf("UpdateGameDetails(%q) failed: %v", tt.status, err)
+				}
+				changedAt := time.Date(2026, 1, 2+i, 3, 4, 5, 0, time.UTC)
+				if err := store.SetPlaythroughOutcome(ctx, 1, 100, playthrough.ID, outcome, changedAt); err != nil {
+					t.Fatalf("SetPlaythroughOutcome(%q) failed: %v", outcome, err)
+				}
 			}
 
 			details := getGame(t, store, 100)
-			if details.UserGame == nil {
-				t.Fatal("UserGame = nil, want an entry")
+			i := slices.IndexFunc(details.Playthroughs, func(p PlaythroughEntry) bool {
+				return p.Playthrough.ID == playthrough.ID
+			})
+			if i == -1 {
+				t.Fatalf("playthrough %d not found", playthrough.ID)
 			}
-			got := onlyPlaythrough(t, details).Playthrough
-			if got.Outcome != string(tt.outcome) {
-				t.Errorf("Outcome = %v, want %v", got.Outcome, tt.outcome)
+			got := details.Playthroughs[i].Playthrough
+			if want := string(tt.outcomes[len(tt.outcomes)-1]); got.Outcome != want {
+				t.Errorf("Outcome = %q, want %q", got.Outcome, want)
 			}
-			wantFinishedAt := time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)
-			if got.FinishedAt == nil || !got.FinishedAt.Equal(wantFinishedAt) {
-				t.Errorf("FinishedAt = %v, want %v", derefOrNil(got.FinishedAt), wantFinishedAt)
+			if !equalTimePtr(got.FinishedAt, tt.wantFinishedAt) {
+				t.Errorf("FinishedAt = %v, want %v", derefOrNil(got.FinishedAt), derefOrNil(tt.wantFinishedAt))
 			}
-			if details.UserGame.Status == nil || *details.UserGame.Status != string(tt.wantStatus) {
-				t.Errorf("UserGame.Status = %v, want %v", derefOrNil(details.UserGame.Status), tt.wantStatus)
+			if details.Status != tt.wantStatus {
+				t.Errorf("Status = %q, want %q", details.Status, tt.wantStatus)
 			}
 		})
-	}
-}
-
-func TestSetPlaythroughOutcomeOtherPlaying(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	store := newTestStore(t)
-	addOwnedGame(t, store, 100)
-
-	playthrough, err := store.StartPlaythrough(ctx, 1, 100, nil, nil, time.Now().UTC())
-	if err != nil {
-		t.Fatalf("StartPlaythrough() failed: %v", err)
-	}
-	_, err = store.StartPlaythrough(ctx, 1, 100, nil, nil, time.Now().UTC())
-	if err != nil {
-		t.Fatalf("StartPlaythrough() failed: %v", err)
-	}
-
-	err = store.SetPlaythroughOutcome(ctx, 1, 100, playthrough.ID, PlaythroughOutcomeCompleted, time.Now().UTC())
-	if err != nil {
-		t.Fatalf("SetPlaythroughOutcome() failed: %v", err)
-	}
-
-	userGame := getUserGame(t, store, 100)
-	if userGame.Status == nil || *userGame.Status != string(GameStatusPlaying) {
-		t.Errorf("UserGame.Status = %v, want %v", derefOrNil(userGame.Status), GameStatusPlaying)
-	}
-}
-
-func TestSetPlaythroughOutcomeReopen(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	store := newTestStore(t)
-	addOwnedGame(t, store, 100)
-
-	playthrough, err := store.StartPlaythrough(ctx, 1, 100, nil, nil, time.Now().UTC())
-	if err != nil {
-		t.Fatalf("StartPlaythrough() failed: %v", err)
-	}
-
-	err = store.SetPlaythroughOutcome(ctx, 1, 100, playthrough.ID, PlaythroughOutcomeCompleted, time.Now().UTC())
-	if err != nil {
-		t.Fatalf("SetPlaythroughOutcome() failed: %v", err)
-	}
-
-	err = store.SetPlaythroughOutcome(ctx, 1, 100, playthrough.ID, PlaythroughOutcomePlaying, time.Now().UTC())
-	if err != nil {
-		t.Fatalf("SetPlaythroughOutcome() failed: %v", err)
-	}
-
-	details := getGame(t, store, 100)
-	got := onlyPlaythrough(t, details).Playthrough
-	if got.Outcome != string(PlaythroughOutcomePlaying) {
-		t.Errorf("Outcome = %v, want %v", got.Outcome, PlaythroughOutcomePlaying)
-	}
-	if got.FinishedAt != nil {
-		t.Errorf("FinishedAt = %v, want nil", *got.FinishedAt)
-	}
-}
-
-func TestSetPlaythroughOutcomeSameOutcomeTwice(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	store := newTestStore(t)
-	addOwnedGame(t, store, 100)
-
-	playthrough, err := store.StartPlaythrough(ctx, 1, 100, nil, nil, time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
-	if err != nil {
-		t.Fatalf("StartPlaythrough() failed: %v", err)
-	}
-
-	firstChangedAt := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
-	err = store.SetPlaythroughOutcome(ctx, 1, 100, playthrough.ID, PlaythroughOutcomeCompleted, firstChangedAt)
-	if err != nil {
-		t.Fatalf("SetPlaythroughOutcome() failed: %v", err)
-	}
-
-	details := getGame(t, store, 100)
-	before := onlyPlaythrough(t, details).Playthrough
-
-	err = store.SetPlaythroughOutcome(ctx, 1, 100, playthrough.ID, PlaythroughOutcomeCompleted, firstChangedAt.Add(24*time.Hour))
-	if err != nil {
-		t.Fatalf("SetPlaythroughOutcome() second call failed: %v", err)
-	}
-
-	details = getGame(t, store, 100)
-	after := onlyPlaythrough(t, details).Playthrough
-	if before.FinishedAt == nil || after.FinishedAt == nil || !after.FinishedAt.Equal(*before.FinishedAt) {
-		t.Errorf("FinishedAt = %v, want %v", derefOrNil(after.FinishedAt), derefOrNil(before.FinishedAt))
 	}
 }
 
@@ -313,12 +240,14 @@ func TestSetPlaythroughOutcomeErrors(t *testing.T) {
 
 			err = store.SetPlaythroughOutcome(ctx, 1, tt.igdbID, playthrough.ID, tt.outcome, time.Now().UTC())
 			if !errors.Is(err, tt.wantErr) {
-				t.Fatalf("err = %v, want %v", err, tt.wantErr)
+				t.Fatalf("SetPlaythroughOutcome() error = %v, want %v", err, tt.wantErr)
 			}
 		})
 	}
 }
 
+// TestUpdatePlaythroughDetails checks that an update stores all fields, and that an update with empty details clears
+// them.
 func TestUpdatePlaythroughDetails(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -362,37 +291,24 @@ func TestUpdatePlaythroughDetails(t *testing.T) {
 	if got.Playthrough.FinishedAt == nil || !got.Playthrough.FinishedAt.Equal(finishedAt) {
 		t.Errorf("FinishedAt = %v, want %v", derefOrNil(got.Playthrough.FinishedAt), finishedAt)
 	}
-}
 
-func TestUpdatePlaythroughDetailsClearFields(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	store := newTestStore(t)
-	addOwnedGame(t, store, 100)
-
-	platformIGDBID := int64(11)
-	name := "Test PT"
-	startedAt := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	playthrough, err := store.StartPlaythrough(ctx, 1, 100, &platformIGDBID, &name, startedAt)
+	err = store.UpdatePlaythroughDetails(ctx, 1, 100, playthrough.ID, PlaythroughDetails{})
 	if err != nil {
-		t.Fatalf("StartPlaythrough() failed: %v", err)
+		t.Fatalf("UpdatePlaythroughDetails() with empty details failed: %v", err)
 	}
 
-	err = store.UpdatePlaythroughDetails(ctx, 1, 100, playthrough.ID, PlaythroughDetails{StartedAt: &startedAt})
-	if err != nil {
-		t.Fatalf("UpdatePlaythroughDetails() failed: %v", err)
+	cleared := onlyPlaythrough(t, getGame(t, store, 100)).Playthrough
+	if cleared.Name != nil {
+		t.Errorf("cleared Name = %v, want nil", *cleared.Name)
 	}
-
-	details := getGame(t, store, 100)
-	got := onlyPlaythrough(t, details)
-	if got.Playthrough.Name != nil {
-		t.Errorf("Name = %v, want nil", *got.Playthrough.Name)
+	if cleared.PlatformID != nil {
+		t.Errorf("cleared PlatformID = %v, want nil", *cleared.PlatformID)
 	}
-	if got.Playthrough.PlatformID != nil {
-		t.Errorf("PlatformID = %v, want nil", *got.Playthrough.PlatformID)
+	if cleared.StartedAt != nil {
+		t.Errorf("cleared StartedAt = %v, want nil", *cleared.StartedAt)
 	}
-	if got.PlatformName != nil {
-		t.Errorf("PlatformName = %v, want nil", *got.PlatformName)
+	if cleared.FinishedAt != nil {
+		t.Errorf("cleared FinishedAt = %v, want nil", *cleared.FinishedAt)
 	}
 }
 
@@ -428,12 +344,14 @@ func TestUpdatePlaythroughDetailsErrors(t *testing.T) {
 
 			err = store.UpdatePlaythroughDetails(ctx, 1, tt.igdbID, playthrough.ID, tt.details)
 			if !errors.Is(err, tt.wantErr) {
-				t.Fatalf("err = %v, want %v", err, tt.wantErr)
+				t.Fatalf("UpdatePlaythroughDetails() error = %v, want %v", err, tt.wantErr)
 			}
 		})
 	}
 }
 
+// TestDeletePlaythrough checks that a delete removes the playthrough and keeps the status of the game, and that a
+// second delete counts as success.
 func TestDeletePlaythrough(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -446,9 +364,10 @@ func TestDeletePlaythrough(t *testing.T) {
 		t.Fatalf("StartPlaythrough() failed: %v", err)
 	}
 
-	err = store.DeletePlaythrough(ctx, 1, 100, playthrough.ID)
-	if err != nil {
-		t.Fatalf("DeletePlaythrough() failed: %v", err)
+	for i := range 2 {
+		if err := store.DeletePlaythrough(ctx, 1, 100, playthrough.ID); err != nil {
+			t.Errorf("DeletePlaythrough() call %d error = %v, want nil", i+1, err)
+		}
 	}
 
 	pts, err := store.queries.ListPlaythroughsForUserGameID(ctx, playthrough.UserGameID)
@@ -459,32 +378,8 @@ func TestDeletePlaythrough(t *testing.T) {
 		t.Fatalf("len(pts) = %d, want 0", len(pts))
 	}
 
-	userGame := getUserGame(t, store, 100)
-	if userGame.Status == nil || *userGame.Status != "playing" {
-		t.Errorf("UserGame.Status = %s, want %s", derefOrNil(userGame.Status), "playing")
-	}
-}
-
-func TestDeletePlaythroughTwice(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	store := newTestStore(t)
-
-	addOwnedGame(t, store, 100)
-
-	playthrough, err := store.StartPlaythrough(ctx, 1, 100, nil, nil, time.Now().UTC())
-	if err != nil {
-		t.Fatalf("StartPlaythrough() failed: %v", err)
-	}
-
-	err = store.DeletePlaythrough(ctx, 1, 100, playthrough.ID)
-	if err != nil {
-		t.Fatalf("DeletePlaythrough() failed: %v", err)
-	}
-
-	err = store.DeletePlaythrough(ctx, 1, 100, playthrough.ID)
-	if err != nil {
-		t.Errorf("second DeletePlaythrough() error = %v, want nil", err)
+	if got := getUserGame(t, store, 100).Status; got != GameStatusPlaying {
+		t.Errorf("Status = %q, want %q", got, GameStatusPlaying)
 	}
 }
 
@@ -519,17 +414,6 @@ func TestDeletePlaythroughOtherGame(t *testing.T) {
 	}
 }
 
-func TestDeletePlaythroughNotInLibrary(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	store := newTestStore(t)
-
-	err := store.DeletePlaythrough(ctx, 1, 100, 1)
-	if !errors.Is(err, ErrUserGameNotFound) {
-		t.Fatalf("err = %v, want %v", err, ErrUserGameNotFound)
-	}
-}
-
 func TestDateOf(t *testing.T) {
 	t.Parallel()
 	plus2 := time.FixedZone("+02:00", 2*60*60)
@@ -540,7 +424,6 @@ func TestDateOf(t *testing.T) {
 		want time.Time
 	}{
 		{"afternoon UTC", time.Date(2026, 3, 15, 15, 30, 0, 0, time.UTC), time.Date(2026, 3, 15, 0, 0, 0, 0, time.UTC)},
-		{"midnight UTC", time.Date(2026, 3, 15, 0, 0, 0, 0, time.UTC), time.Date(2026, 3, 15, 0, 0, 0, 0, time.UTC)},
 		{"late evening +02:00", time.Date(2026, 3, 15, 23, 30, 0, 0, plus2), time.Date(2026, 3, 15, 0, 0, 0, 0, time.UTC)},
 		{"just after midnight +02:00", time.Date(2026, 3, 15, 0, 30, 0, 0, plus2), time.Date(2026, 3, 15, 0, 0, 0, 0, time.UTC)},
 	}

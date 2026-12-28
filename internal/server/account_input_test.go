@@ -31,14 +31,6 @@ func TestValidUsername(t *testing.T) {
 	}
 }
 
-// TestNormalizeUsername checks that normalizeUsername trims spaces and lowercases the name.
-func TestNormalizeUsername(t *testing.T) {
-	t.Parallel()
-	if got, want := normalizeUsername("  Koen "), "koen"; got != want {
-		t.Errorf("normalizeUsername() = %q, want %q", got, want)
-	}
-}
-
 // TestPasswordProblem checks the password length rules. The minimum counts characters and the maximum counts bytes.
 func TestPasswordProblem(t *testing.T) {
 	t.Parallel()

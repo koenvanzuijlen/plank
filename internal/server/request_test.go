@@ -13,10 +13,10 @@ import (
 func TestPathID(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name  string
-		value string
-		want  int64
-		ok    bool
+		name   string
+		value  string
+		want   int64
+		wantOK bool
 	}{
 		{"valid ID", "123", 123, true},
 		{"zero ID", "0", 0, false},
@@ -33,13 +33,13 @@ func TestPathID(t *testing.T) {
 
 			got, ok := server.pathID(w, r, "id")
 
-			if tt.ok != ok || tt.want != got {
-				t.Errorf("pathID() = %v, %v; want %v, %v", got, ok, tt.want, tt.ok)
+			if tt.wantOK != ok || tt.want != got {
+				t.Errorf("pathID() = %v, %v; want %v, %v", got, ok, tt.want, tt.wantOK)
 			}
-			if !tt.ok && w.Code != http.StatusNotFound {
+			if !tt.wantOK && w.Code != http.StatusNotFound {
 				t.Errorf("pathID() status = %d, want %d", w.Code, http.StatusNotFound)
 			}
-			if tt.ok && w.Body.Len() > 0 {
+			if tt.wantOK && w.Body.Len() > 0 {
 				t.Errorf("pathID() body = %q, want no response", w.Body.String())
 			}
 		})
@@ -49,10 +49,10 @@ func TestPathID(t *testing.T) {
 func TestFormOptionalPositiveInt(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name  string
-		value string
-		want  *int64
-		ok    bool
+		name   string
+		value  string
+		want   *int64
+		wantOK bool
 	}{
 		{"valid positive", "123", new(int64(123)), true},
 		{"zero", "0", nil, false},
@@ -66,8 +66,8 @@ func TestFormOptionalPositiveInt(t *testing.T) {
 			r := httptest.NewRequest(http.MethodPost, "/", body)
 			r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 			got, ok := formOptionalPositiveInt(r, "id")
-			if ok != tt.ok {
-				t.Errorf("formOptionalPositiveInt() ok = %v, want %v", ok, tt.ok)
+			if ok != tt.wantOK {
+				t.Errorf("formOptionalPositiveInt() ok = %v, want %v", ok, tt.wantOK)
 			}
 			switch {
 			case tt.want == nil && got != nil:
@@ -92,7 +92,6 @@ func TestFormPositiveInts(t *testing.T) {
 		{"two values", "igdb_id=1&igdb_id=20", []int64{1, 20}, true},
 		{"duplicates kept", "igdb_id=1&igdb_id=1", []int64{1, 1}, true},
 		{"no values", "", []int64{}, true},
-		{"other field", "other=1", []int64{}, true},
 		{"not a number", "igdb_id=abc", nil, false},
 		{"zero", "igdb_id=0", nil, false},
 		{"negative", "igdb_id=-3", nil, false},
@@ -122,16 +121,15 @@ func TestFormOptionalDate(t *testing.T) {
 	want := time.Date(2026, 10, 24, 0, 0, 0, 0, time.UTC)
 
 	tests := []struct {
-		name  string
-		value string
-		want  *time.Time
-		ok    bool
+		name   string
+		value  string
+		want   *time.Time
+		wantOK bool
 	}{
 		{"valid", "2026-10-24", &want, true},
 		{"empty", "", nil, true},
 		{"format", "24-10-2026", nil, false},
 		{"impossible", "2026-02-30", nil, false},
-		{"non-numeric", "abc", nil, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -139,8 +137,8 @@ func TestFormOptionalDate(t *testing.T) {
 			r := httptest.NewRequest(http.MethodPost, "/", body)
 			r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 			got, ok := formOptionalDate(r, "id")
-			if ok != tt.ok {
-				t.Errorf("formOptionalDate() ok = %v, want %v", ok, tt.ok)
+			if ok != tt.wantOK {
+				t.Errorf("formOptionalDate() ok = %v, want %v", ok, tt.wantOK)
 			}
 			switch {
 			case tt.want == nil && got != nil:

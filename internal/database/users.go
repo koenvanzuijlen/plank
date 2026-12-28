@@ -10,10 +10,6 @@ import (
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 )
 
-// setupUserID is the user that the first migration seeds. The setup turns this user into the first admin,
-// so the library and the wishlist from before user accounts stay with that admin.
-const setupUserID = 1
-
 // ErrUserNotFound is returned when no user has the given username or ID.
 var ErrUserNotFound = errors.New("user not found")
 
@@ -25,6 +21,9 @@ var ErrUsernameTaken = errors.New("username taken")
 
 // ErrInvalidUserRole is returned when a role is not one of UserRoles.
 var ErrInvalidUserRole = errors.New("invalid user role")
+
+// ErrInvalidTheme is returned when a theme is not one of Themes.
+var ErrInvalidTheme = errors.New("invalid theme")
 
 // UserRole is the role of a user, one of the UserRole constants. Values are stored as text and validated in Go.
 type UserRole string
@@ -45,9 +44,6 @@ var UserRoles = []UserRole{
 func (r UserRole) Valid() bool {
 	return slices.Contains(UserRoles, r)
 }
-
-// ErrInvalidTheme is returned when a theme is not one of Themes.
-var ErrInvalidTheme = errors.New("invalid theme")
 
 // Theme is the color theme of the pages of a user, one of the Theme constants. Values are stored as text and
 // validated in Go.
@@ -88,17 +84,6 @@ func (u User) IsAdmin() bool {
 	return u.Role == UserRoleAdmin
 }
 
-// userFrom converts a users row to a User and leaves out the password hash.
-func userFrom(row dbgen.User) User {
-	return User{
-		ID:       row.ID,
-		Username: row.Username,
-		Role:     UserRole(row.Role),
-		TimeZone: row.TimeZone,
-		Theme:    Theme(row.Theme),
-	}
-}
-
 // SetupNeeded reports whether no admin exists yet. Until an admin exists, the setup page creates the first admin.
 func (s *Store) SetupNeeded(ctx context.Context) (bool, error) {
 	exists, err := adminExists(ctx, s.queries)
@@ -107,6 +92,10 @@ func (s *Store) SetupNeeded(ctx context.Context) (bool, error) {
 	}
 	return !exists, nil
 }
+
+// setupUserID is the user that the first migration seeds. The setup turns this user into the first admin,
+// so the library and the wishlist from before user accounts stay with that admin.
+const setupUserID = 1
 
 // CompleteSetup turns the seeded user into the first admin, with username and passwordHash.
 // The library and the wishlist of the seeded user stay with the admin.
@@ -162,6 +151,17 @@ func (s *Store) ListUsers(ctx context.Context) ([]User, error) {
 		users = append(users, userFrom(row))
 	}
 	return users, nil
+}
+
+// userFrom converts a users row to a User and leaves out the password hash.
+func userFrom(row dbgen.User) User {
+	return User{
+		ID:       row.ID,
+		Username: row.Username,
+		Role:     UserRole(row.Role),
+		TimeZone: row.TimeZone,
+		Theme:    Theme(row.Theme),
+	}
 }
 
 // GetUserByUsername returns the user with username and the password hash of that user.

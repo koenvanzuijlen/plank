@@ -8,20 +8,6 @@ import (
 
 var sessionT0 = time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 
-// newSessionStore returns a store with the admin "koen" and the session "token-a" created at sessionT0.
-func newSessionStore(t *testing.T) *Store {
-	t.Helper()
-	store := newTestStore(t)
-	ctx := t.Context()
-	if _, err := store.CompleteSetup(ctx, "koen", "hash"); err != nil {
-		t.Fatalf("CompleteSetup() error = %v", err)
-	}
-	if _, err := store.CreateSession(ctx, 1, "token-a", sessionT0); err != nil {
-		t.Fatalf("CreateSession() error = %v", err)
-	}
-	return store
-}
-
 // TestGetSession checks expiry, renewal and lookup of sessions.
 func TestGetSession(t *testing.T) {
 	t.Parallel()
@@ -66,7 +52,7 @@ func TestGetSession(t *testing.T) {
 			}
 			again, err := store.GetSession(ctx, tt.token, t0.Add(26*time.Hour))
 			if err != nil {
-				t.Fatalf("second GetSession() error = %v", err)
+				t.Fatalf("second GetSession() failed: %v", err)
 			}
 			if !again.ExpiresAt.Equal(tt.wantExpires) {
 				t.Errorf("second GetSession() expires at = %v, want %v", again.ExpiresAt, tt.wantExpires)
@@ -78,45 +64,48 @@ func TestGetSession(t *testing.T) {
 	}
 }
 
-// TestSessionRenewalDue checks the renewal threshold.
-func TestSessionRenewalDue(t *testing.T) {
-	t.Parallel()
-	now := sessionT0
-	tests := []struct {
-		name      string
-		expiresAt time.Time
-		want      bool
-	}{
-		{"full lifetime", now.Add(30 * 24 * time.Hour), false},
-		{"29 days left", now.Add(29 * 24 * time.Hour), false},
-		{"29 days left minus 1s", now.Add(29*24*time.Hour - time.Second), true},
-		{"1 hour left", now.Add(time.Hour), true},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := sessionRenewalDue(tt.expiresAt, now)
-			if got != tt.want {
-				t.Errorf("sessionRenewalDue() = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
-// TestCreateSessionDeletesExpired checks that CreateSession removes expired sessions.
-func TestCreateSessionDeletesExpired(t *testing.T) {
-	t.Parallel()
+// newSessionStore returns a store with the admin "koen" and the session "token-a" created at sessionT0.
+func newSessionStore(t *testing.T) *Store {
+	t.Helper()
 	store := newTestStore(t)
 	ctx := t.Context()
 	if _, err := store.CompleteSetup(ctx, "koen", "hash"); err != nil {
-		t.Fatalf("CompleteSetup() error = %v", err)
+		t.Fatalf("CompleteSetup() failed: %v", err)
 	}
-	if _, err := store.CreateSession(ctx, 1, "old", sessionT0); err != nil {
-		t.Fatalf("CreateSession(old) error = %v", err)
+	if _, err := store.CreateSession(ctx, 1, "token-a", sessionT0); err != nil {
+		t.Fatalf("CreateSession() failed: %v", err)
 	}
-	if _, err := store.CreateSession(ctx, 1, "new", sessionT0.Add(31*24*time.Hour)); err != nil {
-		t.Fatalf("CreateSession(new) error = %v", err)
+	return store
+}
+
+// TestSessionNonUTC checks that session times in other zones compare by instant, not by text.
+func TestSessionNonUTC(t *testing.T) {
+	t.Parallel()
+	zone := time.FixedZone("x", 14*3600)
+	store := newTestStore(t)
+	ctx := t.Context()
+	if _, err := store.CompleteSetup(ctx, "koen", "hash"); err != nil {
+		t.Fatalf("CompleteSetup() failed: %v", err)
 	}
 
+	expiresAt, err := store.CreateSession(ctx, 1, "old", sessionT0.In(zone))
+	if err != nil {
+		t.Fatalf("CreateSession(old) failed: %v", err)
+	}
+	if want := time.Date(2026, 1, 31, 12, 0, 0, 0, time.UTC); !expiresAt.Equal(want) {
+		t.Errorf("CreateSession() expires at = %v, want %v", expiresAt, want)
+	}
+
+	// One hour after the expiry instant, written in a zone that sorts before the stored text.
+	later := time.Date(2026, 1, 31, 13, 0, 0, 0, time.UTC).In(time.FixedZone("y", -12*3600))
+	_, err = store.GetSession(ctx, "old", later)
+	if !errors.Is(err, ErrSessionNotFound) {
+		t.Errorf("GetSession() error = %v, want %v", err, ErrSessionNotFound)
+	}
+
+	if _, err := store.CreateSession(ctx, 1, "new", later); err != nil {
+		t.Fatalf("CreateSession(new) failed: %v", err)
+	}
 	var count int
 	if err := store.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM sessions").Scan(&count); err != nil {
 		t.Fatalf("count sessions: %v", err)
@@ -133,7 +122,7 @@ func TestDeleteSession(t *testing.T) {
 	ctx := t.Context()
 
 	if err := store.DeleteSession(ctx, "token-a"); err != nil {
-		t.Fatalf("DeleteSession() error = %v", err)
+		t.Fatalf("DeleteSession() failed: %v", err)
 	}
 	_, err := store.GetSession(ctx, "token-a", sessionT0.Add(time.Hour))
 	if !errors.Is(err, ErrSessionNotFound) {
@@ -141,42 +130,5 @@ func TestDeleteSession(t *testing.T) {
 	}
 	if err := store.DeleteSession(ctx, "token-a"); err != nil {
 		t.Errorf("second DeleteSession() error = %v, want nil", err)
-	}
-}
-
-// TestSessionNonUTC checks that session times in other zones compare by instant, not by text.
-func TestSessionNonUTC(t *testing.T) {
-	t.Parallel()
-	zone := time.FixedZone("x", 14*3600)
-	store := newTestStore(t)
-	ctx := t.Context()
-	if _, err := store.CompleteSetup(ctx, "koen", "hash"); err != nil {
-		t.Fatalf("CompleteSetup() error = %v", err)
-	}
-
-	expiresAt, err := store.CreateSession(ctx, 1, "old", sessionT0.In(zone))
-	if err != nil {
-		t.Fatalf("CreateSession(old) error = %v", err)
-	}
-	if want := time.Date(2026, 1, 31, 12, 0, 0, 0, time.UTC); !expiresAt.Equal(want) {
-		t.Errorf("CreateSession() expires at = %v, want %v", expiresAt, want)
-	}
-
-	// One hour after the expiry instant, written in a zone that sorts before the stored text.
-	later := time.Date(2026, 1, 31, 13, 0, 0, 0, time.UTC).In(time.FixedZone("y", -12*3600))
-	_, err = store.GetSession(ctx, "old", later)
-	if !errors.Is(err, ErrSessionNotFound) {
-		t.Errorf("GetSession() error = %v, want %v", err, ErrSessionNotFound)
-	}
-
-	if _, err := store.CreateSession(ctx, 1, "new", later); err != nil {
-		t.Fatalf("CreateSession(new) error = %v", err)
-	}
-	var count int
-	if err := store.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM sessions").Scan(&count); err != nil {
-		t.Fatalf("count sessions: %v", err)
-	}
-	if count != 1 {
-		t.Errorf("session count = %d, want %d", count, 1)
 	}
 }

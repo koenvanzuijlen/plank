@@ -2,13 +2,12 @@ package server
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"sync"
 	"time"
 
-	"github.com/adhocore/gronx"
 	"github.com/koenvanzuijlen/plank/internal/database"
+	"github.com/koenvanzuijlen/plank/internal/schedule"
 )
 
 // The names of the tasks. A name is the stable ID of a task in URLs and in the database.
@@ -21,59 +20,40 @@ const (
 )
 
 // task is a job that Plank runs in the background, on its schedule or on request. Name is the stable ID in URLs
-// and in the database. Label and Description are the text of the tasks page. Schedule is a cron expression; an empty
-// Schedule means that the task runs only on request. RunAtStart runs the task once when RunTasks starts, before the
-// first wait for the schedule. runNow receives the requests to run the task now.
+// and in the database. Label and Description are the text of the tasks page. With the zero Schedule, the task runs only
+// on request. RunAtStart runs the task once when RunTasks starts, before the first wait for the schedule. runNow
+// receives the requests to run the task now.
 type task struct {
 	Name        string
 	Label       string
 	Description string
-	Schedule    string
+	Schedule    schedule.Schedule
 	RunAtStart  bool
 	Run         func(ctx context.Context) error
 	runNow      chan struct{}
 }
 
-// taskByName returns the task in tasks with the given name, or nil if there is none.
-func taskByName(tasks []*task, name string) *task {
-	i := slices.IndexFunc(tasks, func(t *task) bool { return t.Name == name })
-	if i == -1 {
-		return nil
-	}
-	return tasks[i]
-}
-
-// runOnSchedule calls job at each time of the cron expression schedule, and each time runNow receives a value, until
-// ctx ends. An empty schedule has no times, so job runs only on request. It computes the next time from now, in the
-// location of the time that now returns, and waits again after job returns, so two calls never overlap. Returns nil
-// when ctx ends, or an error if gronx can't compute the next time.
-func runOnSchedule(ctx context.Context, schedule string, now func() time.Time, runNow <-chan struct{}, job func(context.Context)) error {
-	for {
-		var timer *time.Timer
-		var timerC <-chan time.Time
-		if schedule != "" {
-			next, err := gronx.NextTickAfter(schedule, now(), false)
-			if err != nil {
-				return fmt.Errorf("next time of %q: %w", schedule, err)
-			}
-			timer = time.NewTimer(next.Sub(now()))
-			timerC = timer.C
-		}
-
-		select {
-		case <-ctx.Done():
-			if timer != nil {
-				timer.Stop()
-			}
-			return nil
-		case <-timerC:
-		case <-runNow:
-		}
-
-		if timer != nil {
-			timer.Stop()
-		}
-		job(ctx)
+// newTasks returns the background tasks of Plank, in the order of the tasks page. The refreshes from IGDB run at the
+// times of refresh.
+func (server *Server) newTasks(refresh schedule.Schedule) []*task {
+	return []*task{
+		{
+			Name:        taskRefreshGameData,
+			Label:       "Refresh game data",
+			Description: "Updates the data of every game from IGDB, and deletes the games that nobody uses.",
+			Schedule:    refresh,
+			Run:         server.refreshCatalog,
+			runNow:      make(chan struct{}),
+		},
+		{
+			Name:        taskRefreshCatalogItems,
+			Label:       "Refresh genres, themes, game modes and platforms",
+			Description: "Updates the full lists of genres, themes, game modes and platforms from IGDB. Also runs at every start.",
+			Schedule:    refresh,
+			RunAtStart:  true,
+			Run:         server.refreshCatalogItems,
+			runNow:      make(chan struct{}),
+		},
 	}
 }
 
@@ -92,22 +72,55 @@ func (server *Server) RunTasks(ctx context.Context) {
 	wg.Wait()
 }
 
-// runTaskLoop runs t once when t.RunAtStart is true, then on its schedule and on request until ctx ends. It logs when
-// the loop stops with an error.
+// runTaskLoop runs t once when t.RunAtStart is true, then on its schedule and on request until ctx ends.
 func (server *Server) runTaskLoop(ctx context.Context, t *task) {
-	if t.Schedule != "" {
-		server.logger.Info("Scheduled task", "task", t.Name, "schedule", t.Schedule)
+	if t.Schedule.String() != "" {
+		server.logger.Info("Scheduled task", "task", t.Name, "schedule", t.Schedule.String())
 	} else {
 		server.logger.Info("Task runs on request only", "task", t.Name)
 	}
 	if t.RunAtStart {
 		server.runTask(ctx, t)
 	}
-	err := runOnSchedule(ctx, t.Schedule, server.now, t.runNow, func(ctx context.Context) {
+	runOnSchedule(ctx, t.Schedule, server.now, t.runNow, func(ctx context.Context) {
 		server.runTask(ctx, t)
 	})
-	if err != nil {
-		server.logger.Error("stopped task", "task", t.Name, "error", err)
+}
+
+// runOnSchedule calls job at each time of sched, and each time runNow receives a value, until ctx ends. When sched has
+// no next time, job runs only on request. It computes the next time from now, in the location of the time that now
+// returns, and waits again after job returns, so two calls never overlap. It returns when ctx ends.
+func runOnSchedule(
+	ctx context.Context,
+	sched schedule.Schedule,
+	now func() time.Time,
+	runNow <-chan struct{},
+	job func(context.Context),
+) {
+	for {
+		var timer *time.Timer
+		var timerC <-chan time.Time
+
+		next, ok := sched.Next(now())
+		if ok {
+			timer = time.NewTimer(next.Sub(now()))
+			timerC = timer.C
+		}
+
+		select {
+		case <-ctx.Done():
+			if timer != nil {
+				timer.Stop()
+			}
+			return
+		case <-timerC:
+		case <-runNow:
+		}
+
+		if timer != nil {
+			timer.Stop()
+		}
+		job(ctx)
 	}
 }
 
@@ -150,4 +163,13 @@ func (server *Server) startTask(name string) (found, started bool) {
 	default:
 		return true, false
 	}
+}
+
+// taskByName returns the task in tasks with the given name, or nil if there is none.
+func taskByName(tasks []*task, name string) *task {
+	i := slices.IndexFunc(tasks, func(t *task) bool { return t.Name == name })
+	if i == -1 {
+		return nil
+	}
+	return tasks[i]
 }

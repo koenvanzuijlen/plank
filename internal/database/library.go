@@ -17,225 +17,6 @@ import (
 // library entry and the game is only on the wishlist.
 var ErrUserGameNotFound = errors.New("game not found in library")
 
-// ErrGameNotInCatalog is returned when a game isn't in the catalog: it hasn't been fetched from IGDB yet.
-var ErrGameNotInCatalog = errors.New("game not in the catalog")
-
-// GameOverview is a catalog game with everything the game page shows. Platforms are the platforms the game is released
-// on, from the catalog. Releases are the release platforms with their release dates, earliest first, with
-// unknown dates last. Genres, Themes, GameModes, Series and Franchises are sorted by name. Developers and Publishers
-// are the companies with that role, sorted by name; one company can be in both. UserGame is the user's library or
-// wishlist entry, or nil if the game is in neither. OwnedPlatforms are the platforms of the user's copies (for DLC:
-// the base game's copies it is owned on). DLCs and Parent come from the catalog; DLCs are sorted newest first, with
-// undated DLC last. Parent is nil for a DLC whose base game isn't in the catalog, or that has no base game in IGDB.
-// ParentInLibrary reports whether that base game is in the user's library (not on the wishlist). CopyDLCs lists, per
-// owned copy, the DLC released on its platform. CopyDLCs and Playthroughs need a user game and are empty without one.
-type GameOverview struct {
-	Game            dbgen.Game
-	Platforms       []dbgen.Platform
-	Releases        []GameRelease
-	Genres          []dbgen.Genre
-	Themes          []dbgen.Theme
-	GameModes       []dbgen.GameMode
-	Developers      []dbgen.Company
-	Publishers      []dbgen.Company
-	Series          []dbgen.Series
-	Franchises      []dbgen.Franchise
-	UserGame        *dbgen.UserGame
-	OwnedPlatforms  []dbgen.Platform
-	DLCs            []GameDLC
-	Parent          *dbgen.Game
-	ParentInLibrary bool
-	CopyDLCs        map[int64][]CopyDLC // key: platform IGDB ID
-	Playthroughs    []PlaythroughEntry
-}
-
-// GetGame returns the overview of the catalog game with the given IGDB ID for the user. A game that isn't in the
-// user's library or wishlist has a nil UserGame. Returns ErrGameNotInCatalog if the game isn't in the catalog.
-func (s *Store) GetGame(ctx context.Context, userID, igdbID int64) (GameOverview, error) {
-	game, err := s.queries.GetGameByIGDBID(ctx, igdbID)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return GameOverview{}, ErrGameNotInCatalog
-		}
-		return GameOverview{}, fmt.Errorf("get game by igdb id: %w", err)
-	}
-
-	platforms, err := s.queries.ListPlatformsForGame(ctx, game.ID)
-	if err != nil {
-		return GameOverview{}, fmt.Errorf("list platforms for game: %w", err)
-	}
-
-	releaseRows, err := s.queries.ListPlatformReleasesForGame(ctx, game.ID)
-	if err != nil {
-		return GameOverview{}, fmt.Errorf("list platform releases for game: %w", err)
-	}
-	releases := make([]GameRelease, 0, len(releaseRows))
-	for _, row := range releaseRows {
-		releases = append(releases, GameRelease{
-			PlatformName: row.Name,
-			ReleasedAt:   row.ReleasedAt,
-			DateFormat:   row.ReleaseDateFormat,
-			EarlyAccess:  row.EarlyAccess,
-		})
-	}
-
-	genres, err := s.queries.ListGenresForGame(ctx, game.ID)
-	if err != nil {
-		return GameOverview{}, fmt.Errorf("list genres for game: %w", err)
-	}
-
-	themes, err := s.queries.ListThemesForGame(ctx, game.ID)
-	if err != nil {
-		return GameOverview{}, fmt.Errorf("list themes for game: %w", err)
-	}
-
-	gameModes, err := s.queries.ListGameModesForGame(ctx, game.ID)
-	if err != nil {
-		return GameOverview{}, fmt.Errorf("list game modes for game: %w", err)
-	}
-
-	developers, err := s.queries.ListDevelopersForGame(ctx, game.ID)
-	if err != nil {
-		return GameOverview{}, fmt.Errorf("list developers for game: %w", err)
-	}
-
-	publishers, err := s.queries.ListPublishersForGame(ctx, game.ID)
-	if err != nil {
-		return GameOverview{}, fmt.Errorf("list publishers for game: %w", err)
-	}
-
-	series, err := s.queries.ListSeriesForGame(ctx, game.ID)
-	if err != nil {
-		return GameOverview{}, fmt.Errorf("list series for game: %w", err)
-	}
-
-	franchises, err := s.queries.ListFranchisesForGame(ctx, game.ID)
-	if err != nil {
-		return GameOverview{}, fmt.Errorf("list franchises for game: %w", err)
-	}
-
-	var userGame *dbgen.UserGame
-	found, err := s.queries.GetUserGame(ctx, dbgen.GetUserGameParams{
-		UserID: userID,
-		GameID: game.ID,
-	})
-	switch {
-	case err == nil:
-		userGame = &found
-	case !errors.Is(err, sql.ErrNoRows):
-		return GameOverview{}, fmt.Errorf("get user game: %w", err)
-	}
-
-	isDLC := igdb.GameType(game.GameType).DLC()
-
-	var dlcs []GameDLC
-	copyDLCs := make(map[int64][]CopyDLC)
-	var parentGame *dbgen.Game
-	var ownedPlatforms []dbgen.Platform
-	var parentInLibrary bool
-	if !isDLC {
-		dlcRows, err := s.queries.ListDLCGames(ctx, dbgen.ListDLCGamesParams{
-			UserID:       userID,
-			ParentIgdbID: &igdbID,
-			GameTypes:    dlcGameTypes(),
-		})
-		if err != nil {
-			return GameOverview{}, fmt.Errorf("list dlc games: %w", err)
-		}
-		dlcs = make([]GameDLC, 0, len(dlcRows))
-		for _, row := range dlcRows {
-			dlcs = append(dlcs, GameDLC{
-				Game:      row.Game,
-				InLibrary: row.InLibrary,
-				Status:    gameStatusFrom(row.Status),
-			})
-		}
-
-		if userGame != nil {
-			ownedPlatforms, err = s.queries.ListPlatformsForUserGameID(ctx, userGame.ID)
-			if err != nil {
-				return GameOverview{}, fmt.Errorf("list owned platforms: %w", err)
-			}
-
-			ownedCopyDLCs, err := s.queries.ListOwnedCopyDLCs(ctx, dbgen.ListOwnedCopyDLCsParams{
-				UserGameID:   userGame.ID,
-				ParentIgdbID: &igdbID,
-				GameTypes:    dlcGameTypes(),
-			})
-			if err != nil {
-				return GameOverview{}, fmt.Errorf("list owned copy dlcs: %w", err)
-			}
-			for _, ownedCopyDLC := range ownedCopyDLCs {
-				copyDLCs[ownedCopyDLC.PlatformIgdbID] = append(copyDLCs[ownedCopyDLC.PlatformIgdbID], CopyDLC{
-					Game:  ownedCopyDLC.Game,
-					Owned: ownedCopyDLC.Owned,
-				})
-			}
-		}
-	} else {
-		if game.ParentIgdbID != nil {
-			parent, err := s.queries.GetGameByIGDBID(ctx, *game.ParentIgdbID)
-			switch {
-			case err == nil:
-				parentGame = &parent
-			case !errors.Is(err, sql.ErrNoRows):
-				return GameOverview{}, fmt.Errorf("get parent game: %w", err)
-			}
-		}
-
-		if parentGame != nil {
-			parentUserGame, err := s.queries.GetUserGame(ctx, dbgen.GetUserGameParams{
-				UserID: userID,
-				GameID: parentGame.ID,
-			})
-			if err != nil && !errors.Is(err, sql.ErrNoRows) {
-				return GameOverview{}, fmt.Errorf("get parent user game: %w", err)
-			}
-			parentInLibrary = !errors.Is(err, sql.ErrNoRows) && !parentUserGame.Wishlisted
-		}
-
-		ownedPlatforms, err = s.queries.ListPlatformsForOwnedDLC(ctx, dbgen.ListPlatformsForOwnedDLCParams{
-			UserID:    userID,
-			DlcGameID: game.ID,
-		})
-		if err != nil {
-			return GameOverview{}, fmt.Errorf("list owned platforms dlc: %w", err)
-		}
-	}
-
-	var playthroughs []PlaythroughEntry
-	if userGame != nil {
-		playthroughRows, err := s.queries.ListPlaythroughsForUserGameID(ctx, userGame.ID)
-		if err != nil {
-			return GameOverview{}, fmt.Errorf("list playthroughs: %w", err)
-		}
-		playthroughs = make([]PlaythroughEntry, 0, len(playthroughRows))
-		for _, row := range playthroughRows {
-			playthroughs = append(playthroughs, PlaythroughEntry(row))
-		}
-	}
-
-	return GameOverview{
-		Game:            game,
-		Platforms:       platforms,
-		Releases:        releases,
-		Genres:          genres,
-		Themes:          themes,
-		GameModes:       gameModes,
-		Developers:      developers,
-		Publishers:      publishers,
-		Series:          series,
-		Franchises:      franchises,
-		DLCs:            dlcs,
-		UserGame:        userGame,
-		OwnedPlatforms:  ownedPlatforms,
-		Playthroughs:    playthroughs,
-		CopyDLCs:        copyDLCs,
-		Parent:          parentGame,
-		ParentInLibrary: parentInLibrary,
-	}, nil
-}
-
 // LibraryEntry is one game in the user's library, with all platforms it is owned on (for DLC: the base game's copies it
 // is owned on). Rating is 0 for a game without a rating. LastStartedAt and LastFinishedAt are the latest playthrough
 // dates, or nil if there are none.
@@ -519,6 +300,61 @@ func (s *Store) RemoveFromLibrary(ctx context.Context, userID, igdbID int64) err
 
 		return nil
 	})
+}
+
+// UserGameState is the relation of a user with one game. The zero value means that the game is neither in the
+// library nor on the wishlist. Status and Rating are empty for a game that is not in the library or not rated.
+type UserGameState struct {
+	InLibrary  bool
+	Wishlisted bool
+	Status     GameStatus
+	Rating     int64
+}
+
+// ListUserGameStates returns the state of each game with one of igdbIDs in the library and on the wishlist of the
+// user, keyed by IGDB ID. A game that the user does not have is not in the map; its lookup gives the zero value.
+func (s *Store) ListUserGameStates(ctx context.Context, userID int64, igdbIDs []int64) (map[int64]UserGameState, error) {
+	rows, err := s.queries.ListUserGamesByIGDBIDs(ctx, dbgen.ListUserGamesByIGDBIDsParams{
+		UserID:  userID,
+		IgdbIds: igdbIDs,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list user games by igdb ids: %w", err)
+	}
+
+	result := make(map[int64]UserGameState, len(rows))
+	for _, row := range rows {
+		result[row.IgdbID] = UserGameState{
+			InLibrary:  !row.Wishlisted,
+			Wishlisted: row.Wishlisted,
+			Status:     gameStatusFrom(row.Status),
+			Rating:     ratingFrom(row.Rating),
+		}
+	}
+
+	return result, nil
+}
+
+// ratingFrom converts the nullable rating column to a rating. A nil rating becomes 0, which means not rated.
+func ratingFrom(rating *int64) int64 {
+	if rating != nil {
+		return *rating
+	}
+	return 0
+}
+
+// latest returns the later of current and candidate, handling nil values as absent dates. If both are nil, returns nil.
+func latest(current, candidate *time.Time) *time.Time {
+	if current == nil {
+		return candidate
+	}
+	if candidate == nil {
+		return current
+	}
+	if candidate.After(*current) {
+		return candidate
+	}
+	return current
 }
 
 // getLibraryUserGame retrieves a user's library entry by its IGDB ID, owned or not. Returns ErrUserGameNotFound if the

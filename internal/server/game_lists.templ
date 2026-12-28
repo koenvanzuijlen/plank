@@ -1,6 +1,9 @@
 package server
 
-import "github.com/koenvanzuijlen/plank/internal/database"
+import (
+	"github.com/koenvanzuijlen/plank/internal/database"
+	"strconv"
+)
 
 // gameListsView renders the overview of the lists: one card per list, and the form that creates a list.
 templ gameListsView(page gameListsPage) {
@@ -38,7 +41,7 @@ templ gameListCard(summary database.GameListSummary) {
 			}
 		</span>
 		<span class="game-card__title">{ summary.List.Name }</span>
-		<span class="game-card__meta">{ gameCountLabel(summary.GameCount) }</span>
+		<span class="text-muted text-small">{ countLabel(summary.GameCount, "game", "games") }</span>
 	</a>
 }
 
@@ -49,28 +52,130 @@ templ gameListCreateForm(page gameListsPage) {
 		if page.Error != "" {
 			@formError(page.Error)
 		}
-		<label class="field">
-			Name
-			<input
-				class="input"
-				type="text"
-				name="name"
-				required
-				maxlength="100"
-				autocomplete="off"
-				value={ page.Name }
-			/>
-		</label>
-		<label class="field">
-			Description
-			<textarea
-				class="input"
-				name="description"
-				maxlength="1000"
-				rows="3"
-			>{ page.Description }</textarea>
-			<span class="field__hint">Optional.</span>
-		</label>
+		@gameListFields(page.Name, page.Description)
 		<button class="button" type="submit">Create list</button>
 	</form>
+}
+
+// gameListView renders the page of a list: the name, the description, the actions, the sort form and the games of
+// the list as game cards with their status, their rating and a control that removes the game from the list. In
+// select mode, the games are checkboxes in a form, with the count, "Remove from list" and Cancel in a bar that
+// sticks to the bottom of the window, or that is below the games on a phone.
+templ gameListView(page gameListPage) {
+	@layout("") {
+		<header class="game-list__header">
+			<h1>{ page.List.Name }</h1>
+			if page.List.Description != nil {
+				<p class="game-list__description">{ *page.List.Description }</p>
+			}
+			<a href="/lists">All lists</a>
+		</header>
+		@gameListActions(page)
+		<div class="list-controls">
+			@sortForm(page.SortForm) {
+				if page.Selecting {
+					<input type="hidden" name="select" value="true"/>
+				}
+			}
+			if !page.Selecting && len(page.Games) > 0 {
+				<a class="button" href={ page.SelectToggleURL }>Select</a>
+			}
+		</div>
+		if len(page.Games) == 0 {
+			<p>This list is empty. Add a game on its game page.</p>
+		} else if page.Selecting {
+			<form class="select-form" method="post" action={ page.RemoveURL } data-selection>
+				<ul class="game-grid">
+					for _, entry := range page.Games {
+						<li>
+							@gameSelectCard(entry.Game, entry.Status)
+						</li>
+					}
+				</ul>
+				@selectBar(templ.NopComponent, page.SelectToggleURL) {
+					<details class="confirm confirm--inline">
+						<summary class="action-link confirm__toggle">Remove from list</summary>
+						<button class="button button--danger" type="submit">Really remove</button>
+					</details>
+				}
+			</form>
+		} else {
+			<ul class="game-grid">
+				for _, entry := range page.Games {
+					<li>
+						@gameListEntry(page, entry)
+					</li>
+				}
+			</ul>
+		}
+	}
+}
+
+// gameListActions is the row of actions of a list page: "Edit list" opens a form for the name and the description,
+// and "Delete list" opens the confirm that deletes the list. One action is open at a time. The edit form is open when
+// it shows an error.
+templ gameListActions(page gameListPage) {
+	<div class="action-row">
+		<details class="action-row__panel" name="game-list-actions" open?={ page.EditError != "" }>
+			<summary class="action-link">Edit list</summary>
+			<form class="stacked-form" method="post" action={ gameListURL(page.List.ID) }>
+				if page.EditError != "" {
+					@formError(page.EditError)
+				}
+				@gameListFields(page.Name, page.Description)
+				<button class="button" type="submit">Save list</button>
+			</form>
+		</details>
+		<details class="action-row__panel action-row__panel--end" name="game-list-actions">
+			<summary class="action-link">Delete list</summary>
+			<form class="action-row__confirm" method="post" action={ gameListURL(page.List.ID) + "/delete" }>
+				<p>Deletes the list. The games stay in your library and on your wishlist.</p>
+				<button class="button button--danger" type="submit">Really delete</button>
+			</form>
+		</details>
+	</div>
+}
+
+// gameListEntry is one game on a list page: the game card with its status and rating, and a × over the cover that
+// opens the confirm to remove the game from the list. The confirm returns to the page with the same sort.
+templ gameListEntry(page gameListPage, entry database.GameListEntry) {
+	<div class="game-list-entry">
+		@gameCard(entry.Game, entry.Status, entry.Rating)
+		<details class="game-list-entry__remove">
+			<summary class="game-list-entry__remove-toggle">
+				@icon("x")
+				<span class="visually-hidden">Remove { entry.Game.Title } from the list</span>
+			</summary>
+			<form method="post" action={ gameURL(entry.Game.IgdbID) + "/lists/" + strconv.FormatInt(page.List.ID, 10) + "/remove" }>
+				<input type="hidden" name="next" value={ page.ReturnURL }/>
+				<button class="button button--danger" type="submit">Really remove</button>
+			</form>
+		</details>
+	</div>
+}
+
+// gameListFields are the fields for the name and the description of a list, with their values.
+templ gameListFields(name, description string) {
+	<label class="field">
+		Name
+		<input
+			class="input"
+			type="text"
+			name="name"
+			required
+			maxlength={ maxGameListNameLength }
+			autocomplete="off"
+			value={ name }
+		/>
+	</label>
+	<label class="field">
+		Description
+		<textarea
+			class="input"
+			name="description"
+			maxlength={ maxGameListDescriptionLength }
+			rows="3"
+		>{ description }</textarea>
+		<span class="field__hint">Optional.</span>
+	</label>
 }

@@ -6,97 +6,156 @@ import (
 	"net/http"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
-func TestAccessTokenOK(t *testing.T) {
-	testToken := "fake"
-	client := newTestTokenClient(t, func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`{"access_token":"` + testToken + `","expires_in":3600}`))
-	})
-
-	token, err := client.accessToken(t.Context())
-	if err != nil {
-		t.Fatalf("accessToken() failed: %v", err)
+// TestQueryRetry checks that a query sends a request again only after status 429, and at most three times in total.
+func TestQueryRetry(t *testing.T) {
+	tests := []struct {
+		name            string
+		statuses        []int // the status of each response, in order
+		wantCalls       int
+		wantErr         bool
+		wantRateLimited bool
+	}{
+		{"success after a retry", []int{429, 200}, 2, false, false},
+		{"always rate limited", []int{429, 429, 429}, 3, true, true},
+		{"other error", []int{400}, 1, true, false},
 	}
-	if token != testToken {
-		t.Errorf("accessToken() = %q, want %q", token, testToken)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			calls := 0
+			client := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
+				calls++
+				// A call that the test does not expect gets the last status again.
+				w.WriteHeader(tt.statuses[min(calls, len(tt.statuses))-1])
+				_, _ = w.Write([]byte(`[]`))
+			})
+			client.retryDelay = time.Millisecond
+
+			_, err := client.SearchGames(t.Context(), "zelda")
+			if (err != nil) != tt.wantErr {
+				t.Errorf("SearchGames() error = %v, want error %v", err, tt.wantErr)
+			}
+			if got := errors.Is(err, errRateLimited); got != tt.wantRateLimited {
+				t.Errorf("SearchGames() error = %v, want errRateLimited %v", err, tt.wantRateLimited)
+			}
+			if calls != tt.wantCalls {
+				t.Errorf("SearchGames() calls = %d, want %d", calls, tt.wantCalls)
+			}
+		})
 	}
 }
 
-func TestAccessToken401(t *testing.T) {
-	errorMsg := `{"status":401,"message":"invalid client secret"}`
-	client := newTestTokenClient(t, func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusUnauthorized)
-		_, _ = w.Write([]byte(errorMsg))
+// TestQueryContextEndsDuringWait checks that the wait before a retry stops when the context ends.
+func TestQueryContextEndsDuringWait(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		// A network connection stops the fake clock, so the client gets a transport without a network.
+		client := New("id", "secret")
+		client.httpClient.Transport = roundTripFunc(func(*http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: http.StatusTooManyRequests, Body: http.NoBody}, nil
+		})
+		client.token = "fake"
+		client.tokenExpiry = time.Now().Add(time.Hour)
+		client.retryDelay = time.Second
+
+		ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+		defer cancel()
+
+		start := time.Now()
+		_, err := client.SearchGames(ctx, "zelda")
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("SearchGames() error = %v, want %v", err, context.DeadlineExceeded)
+		}
+		if elapsed := time.Since(start); elapsed != 50*time.Millisecond {
+			t.Errorf("SearchGames() took %v, want %v", elapsed, 50*time.Millisecond)
+		}
+	})
+}
+
+// roundTripFunc is an http.RoundTripper that answers each request with the function itself.
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+// RoundTrip returns the result of f for r.
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) {
+	return f(r)
+}
+
+// TestQueryHeaders checks that a request to IGDB has the client ID and the access token.
+func TestQueryHeaders(t *testing.T) {
+	var header http.Header
+	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		header = r.Header
+		_, _ = w.Write([]byte(`[]`))
 	})
 
-	tok, err := client.accessToken(t.Context())
-	if err == nil {
-		t.Fatal("accessToken() error = nil, want error")
+	if _, err := client.SearchGames(t.Context(), "zelda"); err != nil {
+		t.Fatalf("SearchGames() failed: %v", err)
 	}
-	if !strings.Contains(err.Error(), errorMsg) {
-		t.Errorf("accessToken() error = %v, want it to contain %q", err, errorMsg)
+	if got := header.Get("Client-ID"); got != "id" {
+		t.Errorf("Client-ID = %q, want %q", got, "id")
 	}
-	if tok != "" {
-		t.Errorf("accessToken() = %q, want %q", tok, "")
+	if got := header.Get("Authorization"); got != "Bearer fake" {
+		t.Errorf("Authorization = %q, want %q", got, "Bearer fake")
 	}
 }
 
-func TestAccessTokenBadJSON(t *testing.T) {
-	badJSON := "token: abc"
-	client := newTestTokenClient(t, func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(badJSON))
-	})
-
-	token, err := client.accessToken(t.Context())
-	if err == nil {
-		t.Fatal("accessToken() error = nil, want error")
+func TestAccessTokenErrors(t *testing.T) {
+	tests := []struct {
+		name    string
+		status  int
+		body    string
+		wantErr string
+	}{
+		{"rejected secret", 401, `{"status":401,"message":"invalid client secret"}`, "invalid client secret"},
+		{"not JSON", 200, `token: abc`, "decode response"},
+		{"no access token", 200, `{"expires_in":3600}`, "no access_token"},
 	}
-	if token != "" {
-		t.Errorf("accessToken() = %q, want %q", token, "")
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := newTestTokenClient(t, func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(tt.status)
+				_, _ = w.Write([]byte(tt.body))
+			})
+
+			_, err := client.accessToken(t.Context())
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Errorf("accessToken() error = %v, want it to contain %q", err, tt.wantErr)
+			}
+		})
 	}
 }
 
+// TestAccessTokenCaching checks that a second call uses the token of the first call, unless that token ends within a
+// minute.
 func TestAccessTokenCaching(t *testing.T) {
-	hits := 0
-	client := newTestTokenClient(t, func(w http.ResponseWriter, _ *http.Request) {
-		hits++
-		_, _ = w.Write([]byte(`{"access_token":"fake","expires_in":3600}`))
-	})
+	tests := []struct {
+		name         string
+		body         string
+		wantRequests int
+	}{
+		{"valid token", `{"access_token":"fake","expires_in":3600}`, 1},
+		{"token that ends soon", `{"access_token":"fake","expires_in":30}`, 2},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			requests := 0
+			client := newTestTokenClient(t, func(w http.ResponseWriter, _ *http.Request) {
+				requests++
+				_, _ = w.Write([]byte(tt.body))
+			})
 
-	_, err := client.accessToken(t.Context())
-	if err != nil {
-		t.Fatalf("accessToken() failed: %v", err)
-	}
-	_, err = client.accessToken(t.Context())
-	if err != nil {
-		t.Fatalf("accessToken() failed: %v", err)
-	}
-	if hits != 1 {
-		t.Errorf("token endpoint hits = %d, want 1", hits)
-	}
-}
-
-func TestAccessTokenRefresh(t *testing.T) {
-	hits := 0
-	client := newTestTokenClient(t, func(w http.ResponseWriter, _ *http.Request) {
-		hits++
-		_, _ = w.Write([]byte(`{"access_token":"fake","expires_in":30}`))
-	})
-
-	_, err := client.accessToken(t.Context())
-	if err != nil {
-		t.Fatalf("accessToken() failed: %v", err)
-	}
-	_, err = client.accessToken(t.Context())
-	if err != nil {
-		t.Fatalf("accessToken() failed: %v", err)
-	}
-	if hits != 2 {
-		t.Errorf("token endpoint hits = %d, want 2", hits)
+			for range 2 {
+				if _, err := client.accessToken(t.Context()); err != nil {
+					t.Fatalf("accessToken() failed: %v", err)
+				}
+			}
+			if requests != tt.wantRequests {
+				t.Errorf("accessToken() requests = %d, want %d", requests, tt.wantRequests)
+			}
+		})
 	}
 }
 
@@ -115,88 +174,5 @@ func TestAccessTokenConcurrency(t *testing.T) {
 
 	if hits != 1 {
 		t.Errorf("token endpoint hits = %d, want 1", hits)
-	}
-}
-
-// countingHandler counts calls and answers each call with respond(callNumber).
-func countingHandler(calls *atomic.Int32, respond func(n int32, w http.ResponseWriter)) http.HandlerFunc {
-	return func(w http.ResponseWriter, _ *http.Request) {
-		respond(calls.Add(1), w)
-	}
-}
-
-func TestQueryRetrySucceeds(t *testing.T) {
-	var calls atomic.Int32
-	client := newTestClient(t, countingHandler(&calls, func(n int32, w http.ResponseWriter) {
-		if n == 1 {
-			w.WriteHeader(http.StatusTooManyRequests)
-			return
-		}
-		_, _ = w.Write([]byte(`[]`))
-	}))
-	client.retryDelay = time.Millisecond
-
-	if _, err := client.SearchGames(t.Context(), "zelda"); err != nil {
-		t.Fatalf("SearchGames() error = %v, want nil", err)
-	}
-	// SearchGames sends one query. The query takes two calls because of the retry.
-	if got := calls.Load(); got != 2 {
-		t.Errorf("calls = %d, want 2", got)
-	}
-}
-
-func TestQueryRetriesExhausted(t *testing.T) {
-	var calls atomic.Int32
-	client := newTestClient(t, countingHandler(&calls, func(_ int32, w http.ResponseWriter) {
-		w.WriteHeader(http.StatusTooManyRequests)
-	}))
-	client.retryDelay = time.Millisecond
-
-	_, err := client.SearchGames(t.Context(), "zelda")
-	if err == nil {
-		t.Fatal("SearchGames() error = nil, want an error")
-	}
-	if !errors.Is(err, errRateLimited) {
-		t.Errorf("SearchGames() error = %v, want errRateLimited", err)
-	}
-	if got := calls.Load(); got != maxAttempts {
-		t.Errorf("calls = %d, want %d", got, maxAttempts)
-	}
-}
-
-func TestQueryNoRetryForOtherErrors(t *testing.T) {
-	var calls atomic.Int32
-	client := newTestClient(t, countingHandler(&calls, func(_ int32, w http.ResponseWriter) {
-		w.WriteHeader(http.StatusBadRequest)
-	}))
-	client.retryDelay = time.Millisecond
-
-	if _, err := client.SearchGames(t.Context(), "zelda"); err == nil {
-		t.Fatal("SearchGames() error = nil, want an error")
-	}
-	if got := calls.Load(); got != 1 {
-		t.Errorf("calls = %d, want 1", got)
-	}
-}
-
-func TestQueryContextEndsDuringWait(t *testing.T) {
-	var calls atomic.Int32
-	client := newTestClient(t, countingHandler(&calls, func(_ int32, w http.ResponseWriter) {
-		w.WriteHeader(http.StatusTooManyRequests)
-	}))
-	client.retryDelay = time.Second
-
-	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
-	defer cancel()
-
-	start := time.Now()
-	_, err := client.SearchGames(ctx, "zelda")
-	elapsed := time.Since(start)
-
-	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Errorf("SearchGames() error = %v, want context.DeadlineExceeded", err)
-	}
-	if elapsed > 500*time.Millisecond {
-		t.Errorf("call took %v, want well under 1s", elapsed)
 	}
 }

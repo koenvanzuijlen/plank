@@ -7,21 +7,9 @@ templ wishlistView(page wishlistPage) {
 		<h1>Wishlist</h1>
 		<a href="/">Back to home</a>
 		<div class="list-controls">
-			<form class="sort-form" method="get" action="/wishlist">
+			@sortForm(page.SortForm) {
 				@genreSelect(page.Genres, page.Genre)
-				<label class="field field--inline">
-					Sort by
-					<select class="input input--small" name="sort" data-auto-submit>
-						for _, sortOption := range page.SortOptions {
-							<option value={ string(sortOption.Value) } selected?={ sortOption.Value == page.Sort }>{ sortOption.Label }</option>
-						}
-					</select>
-				</label>
-				@sortOrderToggle(page.Order, page.OrderToggleURL)
-				<noscript>
-					<button class="button" type="submit">Apply</button>
-				</noscript>
-			</form>
+			}
 		</div>
 		if len(page.Games) > 0 {
 			<ul class="game-grid">

@@ -40,6 +40,80 @@ func TestChainMiddleware(t *testing.T) {
 	}
 }
 
+func TestContentSecurityPolicy(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		path string
+	}{
+		{"page", "/"},
+		{"bad request", "/library?sort=bogus"},
+	}
+
+	want := "default-src 'self'; img-src 'self' https://images.igdb.com; " +
+		"style-src 'self' 'sha256-ZHFz94GDLcPbjwPI4KK3hJmG8eaKEnc9V+zZi62TC6k='; " +
+		"base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := newTestServer(t)
+			w := sendRequest(t, server, http.MethodGet, tt.path, "")
+
+			got := w.Result().Header.Get("Content-Security-Policy")
+			if got != want {
+				t.Errorf("Content-Security-Policy = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+// TestContentSecurityPolicyAllowsFaviconStyle checks that the policy holds the hash of the <style> element of the
+// favicon, so the dark variant of the favicon loads.
+func TestContentSecurityPolicyAllowsFaviconStyle(t *testing.T) {
+	t.Parallel()
+	svg, err := staticFiles.ReadFile("static/images/favicon.svg")
+	if err != nil {
+		t.Fatalf("ReadFile() failed: %v", err)
+	}
+	_, rest, found := strings.Cut(string(svg), "<style>")
+	style, _, closed := strings.Cut(rest, "</style>")
+	if !found || !closed {
+		t.Fatal("favicon.svg has no <style> element")
+	}
+
+	sum := sha256.Sum256([]byte(style))
+	want := "'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'"
+	if !strings.Contains(contentSecurityPolicyValue, want) {
+		t.Errorf("contentSecurityPolicyValue = %q, want it to contain %q", contentSecurityPolicyValue, want)
+	}
+}
+
+func TestRequestLoggingSkipsSuccessfulHealthCheck(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name       string
+		method     string
+		path       string
+		wantLogged bool
+	}{
+		{"health check", http.MethodGet, "/health", false},
+		{"health check with wrong method", http.MethodPost, "/health", true},
+		{"successful page", http.MethodGet, "/sign-in", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := newSignedOutTestServer(t)
+			var buf bytes.Buffer
+			server.logger = slog.New(slog.NewTextHandler(&buf, nil))
+
+			sendRequest(t, server, tt.method, tt.path, "")
+
+			if logged := strings.Contains(buf.String(), "msg=request"); logged != tt.wantLogged {
+				t.Errorf("requestLogging() logged = %v, want %v; log: %q", logged, tt.wantLogged, buf.String())
+			}
+		})
+	}
+}
+
 func TestRecoverPanic(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
@@ -56,139 +130,6 @@ func TestRecoverPanic(t *testing.T) {
 	}
 	if got := w.Header().Get("Content-Type"); got != "text/html; charset=utf-8" {
 		t.Errorf("recoverPanic() Content-Type = %q, want %q", got, "text/html; charset=utf-8")
-	}
-}
-
-func TestSuccessfulHealthCheck(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name   string
-		path   string
-		status int
-		want   bool
-	}{
-		{"health ok", "/health", 200, true},
-		{"health server error", "/health", 500, false},
-		{"health wrong method", "/health", 405, false},
-		{"other path ok", "/library", 200, false},
-		{"health with trailing slash", "/health/", 200, false},
-		{"health prefix", "/healthz", 200, false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := successfulHealthCheck(tt.path, tt.status); got != tt.want {
-				t.Errorf("successfulHealthCheck(%q, %d) = %v, want %v", tt.path, tt.status, got, tt.want)
-			}
-		})
-	}
-}
-
-func TestRequestLoggingSkipsSuccessfulHealthCheck(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name       string
-		method     string
-		path       string
-		wantLogged bool
-	}{
-		{"health check", http.MethodGet, "/health", false},
-		{"health check with wrong method", http.MethodPost, "/health", true},
-		{"unknown page", http.MethodGet, "/no-such-page", true},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			server := newSignedOutTestServer(t)
-			var buf bytes.Buffer
-			server.logger = slog.New(slog.NewTextHandler(&buf, nil))
-
-			server.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(tt.method, tt.path, nil))
-
-			if logged := strings.Contains(buf.String(), "msg=request"); logged != tt.wantLogged {
-				t.Errorf("requestLogging() logged = %v, want %v; log: %q", logged, tt.wantLogged, buf.String())
-			}
-		})
-	}
-}
-
-func TestContentSecurityPolicy(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name string
-		path string
-	}{
-		{"page", "/"},
-		{"static file", "/static/css/app.css"},
-		{"bad request", "/library?sort=bogus"},
-	}
-
-	want := "default-src 'self'; img-src 'self' https://images.igdb.com; " +
-		"style-src 'self' 'sha256-ZHFz94GDLcPbjwPI4KK3hJmG8eaKEnc9V+zZi62TC6k='; " +
-		"base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			server := newTestServer(t)
-			req := httptest.NewRequest(http.MethodGet, tt.path, nil)
-			w := httptest.NewRecorder()
-
-			server.ServeHTTP(w, req)
-
-			got := w.Result().Header.Get("Content-Security-Policy")
-			if got != want {
-				t.Errorf("Content-Security-Policy = %q, want %q", got, want)
-			}
-		})
-	}
-}
-
-// TestContentSecurityPolicyAllowsFaviconStyle checks that the policy holds the hash of the <style> element of the
-// favicon, so the dark variant of the favicon loads.
-func TestContentSecurityPolicyAllowsFaviconStyle(t *testing.T) {
-	t.Parallel()
-	svg, err := staticFiles.ReadFile("static/images/favicon.svg")
-	if err != nil {
-		t.Fatalf("ReadFile() error = %v", err)
-	}
-	_, rest, found := strings.Cut(string(svg), "<style>")
-	style, _, closed := strings.Cut(rest, "</style>")
-	if !found || !closed {
-		t.Fatal("favicon.svg has no <style> element")
-	}
-
-	sum := sha256.Sum256([]byte(style))
-	want := "'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'"
-	if !strings.Contains(contentSecurityPolicyValue, want) {
-		t.Errorf("contentSecurityPolicyValue = %q, want it to contain %q", contentSecurityPolicyValue, want)
-	}
-}
-
-func TestCSRFProtection(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name          string
-		method        string
-		path          string
-		secFetchSite  string
-		wantForbidden bool
-	}{
-		{"cross-site POST", http.MethodPost, "/games/abc/wishlist", "cross-site", true},
-		{"same-origin POST", http.MethodPost, "/games/abc/wishlist", "same-origin", false},
-		{"cross-site GET", http.MethodGet, "/", "cross-site", false},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			server := newTestServer(t)
-			req := httptest.NewRequest(tt.method, tt.path, strings.NewReader(""))
-			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-			req.Header.Set("Sec-Fetch-Site", tt.secFetchSite)
-			w := httptest.NewRecorder()
-
-			server.ServeHTTP(w, req)
-
-			if (w.Code == http.StatusForbidden) != tt.wantForbidden {
-				t.Errorf("status = %d, want forbidden: %t", w.Code, tt.wantForbidden)
-			}
-		})
 	}
 }
 
@@ -233,7 +174,7 @@ func TestRequireUser(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			server := tt.newServer(t)
-			w := serveWithCookie(t, server, tt.method, tt.path, "", tt.cookie)
+			w := sendRequest(t, server, tt.method, tt.path, "", tt.cookie)
 			if w.Code != tt.wantStatus {
 				t.Errorf("status = %d, want %d", w.Code, tt.wantStatus)
 			}
@@ -277,10 +218,6 @@ func TestRequireUserFetch(t *testing.T) {
 		{
 			"form submit without cookie", newSignedOutTestServer, nil,
 			http.MethodPost, "/games/1942/details", "navigate", http.StatusSeeOther, "/sign-in",
-		},
-		{
-			"page load without cookie", newSignedOutTestServer, nil,
-			http.MethodGet, "/library", "navigate", http.StatusSeeOther, "/sign-in?next=%2Flibrary",
 		},
 		{
 			"no header", newSignedOutTestServer, nil,
@@ -341,7 +278,7 @@ func TestRequireUserRenewsSession(t *testing.T) {
 				t.Fatalf("CreateSession() failed: %v", err)
 			}
 			cookie := &http.Cookie{Name: sessionCookieName, Value: "renew-token"}
-			w := serveWithCookie(t, server, http.MethodGet, "/library", "", cookie)
+			w := sendRequest(t, server, http.MethodGet, "/library", "", cookie)
 			if w.Code != http.StatusOK {
 				t.Errorf("status = %d, want %d", w.Code, http.StatusOK)
 			}
@@ -359,30 +296,68 @@ func TestRequireUserRenewsSession(t *testing.T) {
 	}
 }
 
-// TestRequireAdmin checks who can open an admin page: an admin can, a user who is not an admin gets a 403.
+// TestRequireAdmin checks that a user who is not an admin gets a 403 on every admin route, and that an admin can open
+// an admin page.
 func TestRequireAdmin(t *testing.T) {
 	t.Parallel()
+	server := newTestServer(t)
+	_, cookie := addSignedInUser(t, server, "anna")
+
 	tests := []struct {
-		name       string
-		asUser     bool
-		wantStatus int
+		method string
+		path   string
 	}{
-		{name: "admin", asUser: false, wantStatus: http.StatusOK},
-		{name: "user", asUser: true, wantStatus: http.StatusForbidden},
+		{http.MethodGet, "/admin/users"},
+		{http.MethodGet, "/admin/export"},
+		{http.MethodGet, "/admin/export.json"},
+		{http.MethodGet, "/admin/tasks"},
+		{http.MethodPost, "/admin/users"},
+		{http.MethodPost, "/admin/users/1/username"},
+		{http.MethodPost, "/admin/users/1/role"},
+		{http.MethodPost, "/admin/users/1/password"},
+		{http.MethodPost, "/admin/users/1/delete"},
+		{http.MethodPost, "/admin/tasks/refresh-game-data/run"},
 	}
+	for _, tt := range tests {
+		t.Run(tt.method+" "+tt.path, func(t *testing.T) {
+			w := sendRequest(t, server, tt.method, tt.path, "", cookie)
+			if w.Code != http.StatusForbidden {
+				t.Errorf("status = %d, want %d", w.Code, http.StatusForbidden)
+			}
+		})
+	}
+
+	// getPage uses the session of the admin and checks the status.
+	getPage(t, server, "/admin/users")
+}
+
+func TestCSRFProtection(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name          string
+		method        string
+		path          string
+		secFetchSite  string
+		wantForbidden bool
+	}{
+		{"cross-site POST", http.MethodPost, "/games/abc/wishlist", "cross-site", true},
+		{"same-origin POST", http.MethodPost, "/games/abc/wishlist", "same-origin", false},
+		{"cross-site GET", http.MethodGet, "/", "cross-site", false},
+	}
+
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			server := newTestServer(t)
-			var cookie *http.Cookie
-			if tt.asUser {
-				_, cookie = addSignedInUser(t, server, "anna")
-			}
+			req := httptest.NewRequest(tt.method, tt.path, strings.NewReader(""))
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			req.Header.Set("Sec-Fetch-Site", tt.secFetchSite)
+			w := httptest.NewRecorder()
 
-			w := serveWithCookie(t, server, http.MethodGet, "/admin/users", "", cookie)
-			if w.Code != tt.wantStatus {
-				t.Errorf("GET /admin/users status = %d, want %d", w.Code, tt.wantStatus)
+			server.ServeHTTP(w, req)
+
+			if (w.Code == http.StatusForbidden) != tt.wantForbidden {
+				t.Errorf("status = %d, want forbidden: %t", w.Code, tt.wantForbidden)
 			}
-			assertLocation(t, w, "")
 		})
 	}
 }

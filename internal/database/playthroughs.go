@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
@@ -16,6 +17,33 @@ var ErrPlaythroughNotFound = errors.New("playthrough not found")
 // ErrInvalidPlaythroughDates is returned when playthrough dates don't fit its outcome: a finished date while playing,
 // or finished before started.
 var ErrInvalidPlaythroughDates = errors.New("invalid playthrough dates")
+
+// ErrInvalidPlaythroughOutcome is returned when an invalid playthrough outcome is provided.
+var ErrInvalidPlaythroughOutcome = errors.New("invalid playthrough outcome")
+
+// PlaythroughOutcome is the outcome of a playthrough, one of the PlaythroughOutcome constants.
+type PlaythroughOutcome string
+
+// The playthrough outcomes. Values are stored as text and validated in Go (Valid).
+const (
+	PlaythroughOutcomePlaying   PlaythroughOutcome = "playing"
+	PlaythroughOutcomeCompleted PlaythroughOutcome = "completed"
+	PlaythroughOutcomeRetired   PlaythroughOutcome = "retired"
+	PlaythroughOutcomeAbandoned PlaythroughOutcome = "abandoned"
+)
+
+// PlaythroughOutcomes contains all possible playthrough outcomes, in the order they should be displayed.
+var PlaythroughOutcomes = []PlaythroughOutcome{
+	PlaythroughOutcomePlaying,
+	PlaythroughOutcomeCompleted,
+	PlaythroughOutcomeRetired,
+	PlaythroughOutcomeAbandoned,
+}
+
+// Valid reports whether o is a known playthrough outcome.
+func (o PlaythroughOutcome) Valid() bool {
+	return slices.Contains(PlaythroughOutcomes, o)
+}
 
 // PlaythroughEntry is a playthrough with the platform it is played on. PlatformName and PlatformIgdbID are nil for a
 // playthrough without a platform.
@@ -214,6 +242,11 @@ func (s *Store) DeletePlaythrough(
 	return nil
 }
 
+// dateOf returns the calendar date of t in its own location, as midnight UTC
+func dateOf(t time.Time) time.Time {
+	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
+}
+
 // getPlaythrough retrieves the playthrough with the ID playthroughID of the library entry with the ID userGameID.
 // Returns ErrPlaythroughNotFound if the playthrough does not exist or belongs to another entry.
 func getPlaythrough(ctx context.Context, q *dbgen.Queries, userGameID, playthroughID int64) (dbgen.Playthrough, error) {
@@ -230,9 +263,26 @@ func getPlaythrough(ctx context.Context, q *dbgen.Queries, userGameID, playthrou
 	return playthrough, nil
 }
 
-// dateOf returns the calendar date of t in its own location, as midnight UTC
-func dateOf(t time.Time) time.Time {
-	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
+// finishedAtFor returns finished_at after a playthrough's outcome changes from `from` to `to`: now when it leaves
+// playing, nil when it goes back to playing, and current otherwise.
+func finishedAtFor(from, to PlaythroughOutcome, current *time.Time, now time.Time) *time.Time {
+	if from == PlaythroughOutcomePlaying && to != PlaythroughOutcomePlaying {
+		return &now
+	}
+	if from != PlaythroughOutcomePlaying && to == PlaythroughOutcomePlaying {
+		return nil
+	}
+	return current
+}
+
+// statusAfterOutcomeChange returns the game status after a playthrough's outcome changes, and whether it changes at
+// all. It only changes when the last playing playthrough of a game that is playing ends; the new status is then the
+// outcome.
+func statusAfterOutcomeChange(from, to PlaythroughOutcome, status GameStatus, otherPlaying int64) (GameStatus, bool) {
+	if from != PlaythroughOutcomePlaying || to == PlaythroughOutcomePlaying || status != GameStatusPlaying || otherPlaying > 0 {
+		return status, false
+	}
+	return GameStatus(to), true
 }
 
 // optionalDateOf returns the calendar date of t in its own location, as midnight UTC. Returns nil if the input is nil.
@@ -241,20 +291,6 @@ func optionalDateOf(t *time.Time) *time.Time {
 		return nil
 	}
 	return new(dateOf(*t))
-}
-
-// latest returns the later of current and candidate, handling nil values as absent dates. If both are nil, returns nil.
-func latest(current, candidate *time.Time) *time.Time {
-	if current == nil {
-		return candidate
-	}
-	if candidate == nil {
-		return current
-	}
-	if candidate.After(*current) {
-		return candidate
-	}
-	return current
 }
 
 // validPlaythroughDates reports whether the dates fit a playthrough with the given outcome: no finished date while

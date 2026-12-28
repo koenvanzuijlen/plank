@@ -2,7 +2,6 @@ package server
 
 import (
 	"slices"
-	"strings"
 	"testing"
 )
 
@@ -63,28 +62,23 @@ func TestRatingInputOptions(t *testing.T) {
 	}
 }
 
-// TestRatingStars checks that the full variant has the star class of a half star and that the compact variant shows
-// the score.
-func TestRatingStars(t *testing.T) {
+// TestRatingScore checks that the score shows half stars and drops the trailing zeros of whole stars.
+func TestRatingScore(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name    string
-		rating  int64
-		compact bool
-		want    string
+		rating int64
+		want   string
 	}{
-		{"full variant half star class", 3, false, "rating-stars__star--half"},
-		{"compact variant score", 9, true, "4.5"},
+		{1, "0.5"},
+		{2, "1"},
+		{7, "3.5"},
+		{10, "5"},
 	}
 
 	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			var sb strings.Builder
-			if err := ratingStars(tt.rating, tt.compact).Render(t.Context(), &sb); err != nil {
-				t.Fatalf("ratingStars(%d, %v).Render() error = %v, want nil", tt.rating, tt.compact, err)
-			}
-			if got := sb.String(); !strings.Contains(got, tt.want) {
-				t.Errorf("ratingStars(%d, %v) = %q, want it to contain %q", tt.rating, tt.compact, got, tt.want)
+		t.Run(tt.want, func(t *testing.T) {
+			if got := ratingScore(tt.rating); got != tt.want {
+				t.Errorf("ratingScore(%d) = %q, want %q", tt.rating, got, tt.want)
 			}
 		})
 	}

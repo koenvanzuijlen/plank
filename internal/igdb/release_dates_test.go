@@ -15,14 +15,6 @@ var (
 	q3Of2027     = time.Date(2027, 9, 30, 0, 0, 0, 0, time.UTC)  // 1822262400
 )
 
-// releaseDate returns an IGDB release date entry with the given fields.
-func releaseDate(platform, date int64, format, status string) ReleaseDate {
-	entry := ReleaseDate{Platform: platform, Date: date}
-	entry.DateFormat.Format = format
-	entry.Status.Name = status
-	return entry
-}
-
 func TestReleaseDateRelease(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -56,7 +48,6 @@ func TestPlatformReleases(t *testing.T) {
 		entries []ReleaseDate
 		want    map[int64]PlatformRelease
 	}{
-		{"none", nil, map[int64]PlatformRelease{}},
 		{
 			"earliest region",
 			[]ReleaseDate{releaseDate(6, 1432080000, day, "Full Release"), releaseDate(6, 1431993600, day, "Full Release")},

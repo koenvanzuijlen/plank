@@ -8,20 +8,96 @@ import (
 	"time"
 
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
+	"github.com/koenvanzuijlen/plank/internal/schedule"
 )
 
+// TestRunTasksInterrupts checks that RunTasks marks the runs that were still running as interrupted before it starts
+// the tasks.
+func TestRunTasksInterrupts(t *testing.T) {
+	t.Parallel()
+	server := newTestServer(t)
+	if err := server.store.StartTaskRun(t.Context(), "old", refreshTime); err != nil {
+		t.Fatalf("StartTaskRun() failed: %v", err)
+	}
+	server.tasks = nil
+
+	server.RunTasks(t.Context())
+
+	if got := onlyTaskRun(t, server, "old").Status; got != "interrupted" {
+		t.Errorf("RunTasks() status of old run = %q, want %q", got, "interrupted")
+	}
+}
+
+// onlyTaskRun returns the stored run of the task with the given name. It fails the test if the task has no run.
+func onlyTaskRun(t *testing.T, server *Server, name string) dbgen.TaskRun {
+	t.Helper()
+	runs, err := server.store.ListTaskRuns(t.Context())
+	if err != nil {
+		t.Fatalf("ListTaskRuns() failed: %v", err)
+	}
+	run, ok := runs[name]
+	if !ok {
+		t.Fatalf("ListTaskRuns() has no run of %q", name)
+	}
+	return run
+}
+
+// TestRunTasksRunsAtStart checks that RunTasks runs a task with RunAtStart once at the start, and does not run a task
+// without it.
+func TestRunTasksRunsAtStart(t *testing.T) {
+	t.Parallel()
+	server := newTestServer(t)
+	runs := make(chan string, 2)
+	newTask := func(name string, runAtStart bool) *task {
+		return &task{
+			Name:       name,
+			RunAtStart: runAtStart,
+			Run: func(context.Context) error {
+				runs <- name
+				return nil
+			},
+			runNow: make(chan struct{}),
+		}
+	}
+	server.tasks = []*task{newTask("at-start", true), newTask("on-request", false)}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() {
+		server.RunTasks(ctx)
+		close(done)
+	}()
+
+	select {
+	case got := <-runs:
+		if got != "at-start" {
+			t.Errorf("RunTasks() ran %q, want %q", got, "at-start")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("RunTasks() did not run the task with RunAtStart within 5 seconds")
+	}
+	cancel()
+	<-done
+
+	if len(runs) != 0 {
+		t.Errorf("RunTasks() ran %d more tasks, want 0", len(runs))
+	}
+}
+
 // TestRunOnSchedule checks that runOnSchedule calls the job at each time of the schedule and not before, and returns
-// nil when the context ends.
+// when the context ends.
 func TestRunOnSchedule(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		// In the bubble of synctest, the clock starts at 2000-01-01 00:00:00 UTC.
 		ctx, cancel := context.WithCancel(t.Context())
 		runs := make(chan time.Time, 3)
-		done := make(chan error)
+		done := make(chan struct{})
+		sched := mustParse(t, "0 4 * * *")
 		go func() {
+			defer close(done)
 			now := func() time.Time { return time.Now().UTC() }
-			done <- runOnSchedule(ctx, "0 4 * * *", now, nil, func(context.Context) {
+			runOnSchedule(ctx, sched, now, nil, func(context.Context) {
 				runs <- time.Now().UTC()
 			})
 		}()
@@ -60,27 +136,11 @@ func TestRunOnSchedule(t *testing.T) {
 		}
 
 		cancel()
-		if err := <-done; err != nil {
-			t.Errorf("runOnSchedule() = %v, want nil", err)
-		}
+		<-done
 	})
 }
 
-// TestRunOnScheduleInvalid checks that runOnSchedule returns an error for a schedule that gronx rejects, and never
-// calls the job.
-func TestRunOnScheduleInvalid(t *testing.T) {
-	t.Parallel()
-	var runs int
-	err := runOnSchedule(t.Context(), "61 4 * * *", time.Now, nil, func(context.Context) { runs++ })
-	if err == nil {
-		t.Error("runOnSchedule() error = nil, want an error")
-	}
-	if runs != 0 {
-		t.Errorf("runOnSchedule() runs = %d, want 0", runs)
-	}
-}
-
-// TestRunOnScheduleRunNow checks that runOnSchedule with an empty schedule runs the job once for each value on runNow,
+// TestRunOnScheduleRunNow checks that runOnSchedule with the zero Schedule runs the job once for each value on runNow,
 // and never on its own.
 func TestRunOnScheduleRunNow(t *testing.T) {
 	t.Parallel()
@@ -89,10 +149,11 @@ func TestRunOnScheduleRunNow(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		runNow := make(chan struct{})
 		var runs []time.Time
-		done := make(chan error)
+		done := make(chan struct{})
 		go func() {
+			defer close(done)
 			now := func() time.Time { return time.Now().UTC() }
-			done <- runOnSchedule(ctx, "", now, runNow, func(context.Context) {
+			runOnSchedule(ctx, schedule.Schedule{}, now, runNow, func(context.Context) {
 				runs = append(runs, time.Now().UTC())
 			})
 		}()
@@ -111,24 +172,8 @@ func TestRunOnScheduleRunNow(t *testing.T) {
 		}
 
 		cancel()
-		if err := <-done; err != nil {
-			t.Errorf("runOnSchedule() = %v, want nil", err)
-		}
+		<-done
 	})
-}
-
-// onlyTaskRun returns the stored run of the task with the given name. It fails the test if the task has no run.
-func onlyTaskRun(t *testing.T, server *Server, name string) dbgen.TaskRun {
-	t.Helper()
-	runs, err := server.store.ListTaskRuns(t.Context())
-	if err != nil {
-		t.Fatalf("ListTaskRuns() failed: %v", err)
-	}
-	run, ok := runs[name]
-	if !ok {
-		t.Fatalf("ListTaskRuns() has no run of %q", name)
-	}
-	return run
 }
 
 // TestRunTask checks what runTask stores for a run that succeeds and for a run that fails.
@@ -185,65 +230,6 @@ func TestRunTaskCanceled(t *testing.T) {
 	}
 	if run.FinishedAt != nil {
 		t.Errorf("runTask() FinishedAt = %v, want nil", *run.FinishedAt)
-	}
-}
-
-// TestRunTasksInterrupts checks that RunTasks marks the runs that were still running as interrupted before it starts
-// the tasks.
-func TestRunTasksInterrupts(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	if err := server.store.StartTaskRun(t.Context(), "old", refreshTime); err != nil {
-		t.Fatalf("StartTaskRun() failed: %v", err)
-	}
-	server.tasks = nil
-
-	server.RunTasks(t.Context())
-
-	if got := onlyTaskRun(t, server, "old").Status; got != "interrupted" {
-		t.Errorf("RunTasks() status of old run = %q, want %q", got, "interrupted")
-	}
-}
-
-// TestRunTasksRunsAtStart checks that RunTasks runs a task with RunAtStart once at the start, and does not run a task
-// without it.
-func TestRunTasksRunsAtStart(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	runs := make(chan string, 2)
-	newTask := func(name string, runAtStart bool) *task {
-		return &task{
-			Name:       name,
-			RunAtStart: runAtStart,
-			Run: func(context.Context) error {
-				runs <- name
-				return nil
-			},
-			runNow: make(chan struct{}),
-		}
-	}
-	server.tasks = []*task{newTask("at-start", true), newTask("on-request", false)}
-
-	ctx, cancel := context.WithCancel(t.Context())
-	done := make(chan struct{})
-	go func() {
-		server.RunTasks(ctx)
-		close(done)
-	}()
-
-	select {
-	case got := <-runs:
-		if got != "at-start" {
-			t.Errorf("RunTasks() ran %q, want %q", got, "at-start")
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("RunTasks() did not run the task with RunAtStart within 5 seconds")
-	}
-	cancel()
-	<-done
-
-	if len(runs) != 0 {
-		t.Errorf("RunTasks() ran %d more tasks, want 0", len(runs))
 	}
 }
 

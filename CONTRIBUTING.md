@@ -45,12 +45,20 @@ docker build --build-arg VERSION=1.2.3 -t plank .
 
 CI runs these checks and govulncheck on every pull request. Run `mise run check` before you push.
 
-## Pull requests
+## Commits and pull requests
 
-- Each pull request is one change that is useful on its own. A large feature is split into several pull requests.
-- Pull requests are squash merged. The pull request title becomes the commit message on `main` and the changelog line, so it must be a [Conventional Commit](https://www.conventionalcommits.org/): `feat(library): …`, `fix: …`.
+- Each commit is one change that builds and passes the tests on its own.
+- Each pull request is one change that is useful on its own, with one or more commits. A large feature is split into several pull requests.
+- Start each pull request on a new branch from an updated `main`.
+- Each commit message and each pull request title is a [Conventional Commit](https://www.conventionalcommits.org/): `feat(library): …`, `fix: …`. Pull requests are squash merged, so the title becomes the commit message on `main` and the line in the changelog.
+- The types `feat`, `fix`, `perf`, `revert` and `deps` appear in the changelog. The types `build`, `ci`, `docs`, `refactor`, `style` and `test` do not. Do not use `chore`.
 - Use a feature as the scope (`library`, `wishlist`, `lists`, `game`, `search`, `home`, `dlc`, `account`, `admin`, `stats`), not a Go package. Leave the scope out when no feature fits.
-- Use a specific type instead of `chore`: `build`, `ci`, `docs`, `refactor`, `style` or `test`. Only `feat`, `fix`, `perf`, `revert` and `deps` appear in the changelog.
+- The description has the sections Summary, Changes and Tests. It contains no instructions for the reader, such as steps before the merge.
+- Do not use `BEGIN_COMMIT_OVERRIDE`.
+
+## Code
+
+[AGENTS.md](AGENTS.md) holds the design rules, the code style, the rules for doc comments and the rules for tests. They apply to people and to AI tools.
 
 ## Migrations
 
@@ -58,13 +66,25 @@ Migrations are in `internal/database/migrations`. A migration on `main` never ch
 
 `mise run fmt` formats new migrations. `.prettierignore` lists the migrations that are older than the SQL formatting, so Prettier does not change them. When an update of Prettier or `prettier-plugin-sql` changes the layout of a migration on `main`, add that migration to `.prettierignore`.
 
-## SQL formatting
+## SQL
+
+### Formatting
 
 Prettier formats the queries and the migrations with `prettier-plugin-sql`. `.prettierrc.json` holds the options. The option `paramTypes` marks `sqlc.arg(…)`, `sqlc.embed(…)` and `sqlc.slice(…)` as parameters, so the formatter does not put a space before the parenthesis. sqlc does not recognize these calls with a space.
 
 Put the conditions of a join with more than one condition in parentheses, so the formatter indents them.
 
 After a change to a query, run `mise run fmt`, then `mise run gen-sql`. sqlc copies the query text into `dbgen`, so a new layout also changes the generated code.
+
+### sqlc
+
+- Check the generated row type after a `LEFT JOIN`. A `LEFT JOIN` on a subquery gives `string` where `*string` is necessary, and then fails on `NULL`. Put the condition as `IN (subquery)` in the `ON`.
+- Name parameters with `sqlc.arg(name)`. Use `IN (sqlc.slice(name))` for a list.
+- Do not write the keyword `NULL` on a column that can be null. sqlc then generates `interface{}`.
+- sqlc does not check every column name, for example in `DO UPDATE SET`. Write a test that runs each new query.
+- sqlc does not find a `WITH` in a `DELETE`. Use a correlated `NOT EXISTS` or `IN (subquery)`.
+- Delete the file in `dbgen` yourself when you delete a query file. `sqlc diff` does not report it.
+- A `NULL` passes a `CHECK`, because SQLite refuses a row only when the check is false.
 
 ## Icons
 
@@ -129,7 +149,7 @@ Use these components before you write a new rule.
 | `outcome-color`   | `--<outcome>`                  | Sets `--outcome-color` from the status color of an outcome, for chart bars and legend swatches.                                                                                 |
 | `chart-legend`    |                                | A row of color swatches with their names.                                                                                                                                       |
 | `dot-list`        |                                | A row of items with a dot between the items.                                                                                                                                    |
-| `fact-list`       | `--small`, `--stacked`         | A definition list with the terms in one column and the values in the other. Add `text-muted` to a term that is a label. `--stacked` puts each term above its value below 60rem. |
+| `fact-list`       | `--stacked`                    | A definition list with the terms in one column and the values in the other. Add `text-muted` to a term that is a label. `--stacked` puts each term above its value below 60rem. |
 | `comma-list`      |                                | A row of items with a comma after each item except the last.                                                                                                                    |
 | `select-form`     |                                | The game grid and the sticky bar of select mode.                                                                                                                                |
 | `pager`           |                                | Links to the previous and the next page, with an optional status between them.                                                                                                  |
@@ -137,6 +157,16 @@ Use these components before you write a new rule.
 | `column-pair`     |                                | Two columns side by side that wrap to one column.                                                                                                                               |
 | `visually-hidden` |                                | Utility: hides text on screen but keeps it for screen readers.                                                                                                                  |
 | `text-muted`      |                                | Utility: the muted text color.                                                                                                                                                  |
+| `text-small`      |                                | Utility: the small font size.                                                                                                                                                   |
+
+### Layout and accessibility
+
+- The smallest supported width is 320px. There are two breakpoints: `40rem` for a phone and `60rem` for a narrow window.
+- A page never scrolls sideways. A chart and the row of DLC covers scroll in their own box. Use `minmax(0, 1fr)` for a column with free text.
+- Color is never the only signal. A status also has an icon, and a text or an `aria-label`.
+- The contrast is at least WCAG AA.
+- Information that shows on hover also shows on keyboard focus.
+- Plank supports current browsers only. `light-dark()` needs Chrome 123, Firefox 120 or Safari 17.5.
 
 ### Checks
 
@@ -148,28 +178,50 @@ The browser caches `app.css` for an hour. After a CSS change, restart the server
 
 `mise run fmt` formats the file. CI checks the format with Prettier.
 
+## Dependencies
+
+- Dependabot opens weekly pull requests for Go modules, npm packages, Docker images and GitHub actions.
+- Add the directory of a new local GitHub action to `.github/dependabot.yml`.
+- Do not use `allow` or `ignore` in `.github/dependabot.yml`, because they also apply to security updates.
+- Update the Go version in `go.mod`, in `mise.toml` and in the `golang` image of the `Dockerfile` together.
+- Update a tool with `go get tool`. Do not use `go get -u tool`, because it also updates the dependencies of the tools to versions that the tools do not support.
+- After an update, run `go mod tidy` and `mise run check`.
+
+## Releases
+
+release-please keeps one open pull request with the next version and the changelog. The merge of that pull request creates the tag and the GitHub release, and publishes the Docker image. `fix` raises the patch version, `feat` the minor version and a breaking change the major version. release-please writes `CHANGELOG.md` and `.release-please-manifest.json`, so do not edit them.
+
 ## Vocabulary
 
 These terms are used the same way in the UI, the code and the database.
 
-| Term                  | Meaning                                                                                                                                                                                          | Schema / code                                                               |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| **catalog**           | Game data cached from IGDB: games, platforms, genres, themes, game modes, companies, series and franchises. Never shown as such.                                                                 | `games`, the tables of the other kinds, and their link tables `game_<kind>` |
-| **catalog item**      | Code only: a genre, theme, game mode or platform, which Plank stores by IGDB ID and name. The background task "Refresh genres, themes, game modes and platforms" fetches the full lists.         | `database.CatalogItems`, `igdb.Client.ItemLists`                            |
-| **background task**   | A job that Plank runs on a schedule, at every start or on request. The admin page "Tasks" shows each task with its last run.                                                                     | `task_runs`, `server.task`                                                  |
-| **library**           | Games and DLC you log: status, rating, notes, playthroughs. Owned or not.                                                                                                                        | `user_games` where `NOT wishlisted`                                         |
-| **wishlist**          | Games you want. No status, no copies.                                                                                                                                                            | `user_games` where `wishlisted`                                             |
-| **list**              | A named group of games that you make, with an optional description. Any game, in the library or not.                                                                                             | `game_lists`, `game_list_items`                                             |
-| **user game**         | Code only: an entry in either the library or the wishlist.                                                                                                                                       | `user_games`, `GetGame`, `RemoveFromLibrary`                                |
-| **owned on**          | The platforms you own a game on. A property of a library game, not a separate list.                                                                                                              | derived from the tables below                                               |
-| **owned copy**        | One platform you own a game on.                                                                                                                                                                  | `owned_copies`                                                              |
-| **owned DLC**         | A DLC you own on one of your copies of the base game.                                                                                                                                            | `owned_dlc`                                                                 |
-| **playthrough**       | One attempt at playing a game, with an outcome.                                                                                                                                                  | `playthroughs`                                                              |
-| **account**           | A person who uses Plank, with a username and a password. Each account has its own library and wishlist.                                                                                          | `users`                                                                     |
-| **admin**             | An account with the role `admin`. The first account is an admin.                                                                                                                                 | `users.role`                                                                |
-| **sign in, sign out** | Start and end a session. The UI never says "log in" or "log out".                                                                                                                                | `/sign-in`, `/sign-out`                                                     |
-| **session**           | The period in which a browser stays signed in. It lasts 30 days after its last use.                                                                                                              | `sessions`                                                                  |
-| **theme**             | The colors of the pages: "Follow system", "Light" or "Dark". A setting per account. The themes of a game (IGDB data, such as "Fantasy") are catalog items, in the row "Themes" of the game page. | `users.theme`; game themes: `themes`, `game_themes`                         |
+| Term                      | Meaning                                                                                                                                                                                          | Schema / code                                                               |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| **catalog**               | Game data cached from IGDB: games, platforms, genres, themes, game modes, companies, series and franchises. Never shown as such.                                                                 | `games`, the tables of the other kinds, and their link tables `game_<kind>` |
+| **catalog item**          | Code only: a genre, theme, game mode or platform, which Plank stores by IGDB ID and name. The background task "Refresh genres, themes, game modes and platforms" fetches the full lists.         | `database.CatalogItems`, `igdb.Client.ItemLists`                            |
+| **background task**       | A job that Plank runs on a schedule, at every start or on request. The admin page "Tasks" shows each task with its last run.                                                                     | `task_runs`, `server.task`                                                  |
+| **library**               | Games and DLC you log: status, rating, notes, playthroughs. Owned or not.                                                                                                                        | `user_games` where `NOT wishlisted`                                         |
+| **wishlist**              | Games you want. No status, no copies.                                                                                                                                                            | `user_games` where `wishlisted`                                             |
+| **list**                  | A named group of games that you make, with an optional description. Any game, in the library or not.                                                                                             | `game_lists`, `game_list_items`                                             |
+| **user game**             | Code only: an entry in either the library or the wishlist.                                                                                                                                       | `user_games`, `GetGame`, `RemoveFromLibrary`                                |
+| **owned on**              | The platforms you own a game on. A property of a library game, not a separate list.                                                                                                              | derived from the tables below                                               |
+| **owned copy**            | One platform you own a game on.                                                                                                                                                                  | `owned_copies`                                                              |
+| **owned DLC**             | A DLC you own on one of your copies of the base game.                                                                                                                                            | `owned_dlc`                                                                 |
+| **playthrough**           | One attempt at playing a game, with an outcome.                                                                                                                                                  | `playthroughs`                                                              |
+| **account**               | A person who uses Plank, with a username and a password. Each account has its own library and wishlist.                                                                                          | `users`                                                                     |
+| **admin**                 | An account with the role `admin`. The first account is an admin.                                                                                                                                 | `users.role`                                                                |
+| **sign in, sign out**     | Start and end a session. The UI never says "log in" or "log out".                                                                                                                                | `/sign-in`, `/sign-out`                                                     |
+| **session**               | The period in which a browser stays signed in. It lasts 30 days after its last use.                                                                                                              | `sessions`                                                                  |
+| **theme**                 | The colors of the pages: "Follow system", "Light" or "Dark". A setting per account. The themes of a game (IGDB data, such as "Fantasy") are catalog items, in the row "Themes" of the game page. | `users.theme`; game themes: `themes`, `game_themes`                         |
+| **series**, **franchise** | A series is a group of games, such as "The Witcher". IGDB calls it a collection. A franchise is a larger brand that can hold several series, such as "Star Wars".                                | `series`, `franchises`                                                      |
+| **release date**          | The date that a game came out on one platform: the earliest full release in any region, or the early access date.                                                                                | `game_platforms.released_at`                                                |
+| **unused game**           | Code only: a catalog game that no library, wishlist, list or owned DLC needs.                                                                                                                    | `DeleteUnusedGames`                                                         |
+| **select mode**           | The library or a list with a checkbox on each card and a bar with actions.                                                                                                                       | `/library?select=true`                                                      |
+| **mass edit**             | One change to several library games.                                                                                                                                                             | `POST /library/edit`, `LibraryEdit`                                         |
+| **year in review**        | The statistics of one year of one user, counted in playthroughs.                                                                                                                                 | `/stats/{year}`                                                             |
+| **played in a year**      | Code only: a playthrough whose period overlaps the year.                                                                                                                                         | `ListPlaythroughsInYear`                                                    |
+| **sign-in lock**          | The period in which Plank refuses every sign-in with one username.                                                                                                                               | `signInThrottle`                                                            |
+| **navigation request**    | Code only: a request that loads a page, from a link, a form or a typed address. A `fetch` is not one.                                                                                            | `navigationRequest`                                                         |
 
 Rules that follow from it:
 

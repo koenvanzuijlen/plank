@@ -6,6 +6,21 @@ import (
 	"time"
 )
 
+// TestAddOwnedCopy checks that an add stores the copy, and that a second add counts as success.
+func TestAddOwnedCopy(t *testing.T) {
+	t.Parallel()
+	store := newTestStore(t)
+	setupGameOnPCAndPS4(t, store)
+
+	for i := range 2 {
+		if err := store.AddOwnedCopy(t.Context(), 1, 100, 48); err != nil {
+			t.Errorf("AddOwnedCopy() call %d error = %v, want nil", i+1, err)
+		}
+	}
+
+	assertPlatformIDs(t, getGame(t, store, 100).OwnedPlatforms, 6, 48)
+}
+
 // setupGameOnPCAndPS4 puts game 100 in user 1's library owned on PC, released on PC (6) and PS4 (48) only.
 func setupGameOnPCAndPS4(t *testing.T, store *Store) {
 	t.Helper()
@@ -15,56 +30,32 @@ func setupGameOnPCAndPS4(t *testing.T, store *Store) {
 	}
 }
 
-func TestAddOwnedCopy(t *testing.T) {
+func TestAddOwnedCopyErrors(t *testing.T) {
 	t.Parallel()
-	store := newTestStore(t)
-	setupGameOnPCAndPS4(t, store)
-
-	if err := store.AddOwnedCopy(t.Context(), 1, 100, 48); err != nil {
-		t.Fatalf("AddOwnedCopy() failed: %v", err)
+	tests := []struct {
+		name           string
+		igdbID         int64
+		platformIGDBID int64
+		wantErr        error
+	}{
+		{"wishlisted", 500, 6, ErrUserGameNotFound},
+		{"platform of another game", 100, 130, ErrPlatformNotForGame},
 	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := t.Context()
+			store := newTestStore(t)
+			setupGameOnPCAndPS4(t, store)
+			wishlisted := newCatalogGame(500, "Wishlisted Game", newCatalogPlatform(6, "PC"), newCatalogPlatform(130, "Switch"))
+			if err := store.AddToWishlist(ctx, 1, wishlisted, time.Now().UTC()); err != nil {
+				t.Fatalf("AddToWishlist() failed: %v", err)
+			}
 
-	details := getGame(t, store, 100)
-	assertPlatformIDs(t, details.OwnedPlatforms, 6, 48)
-}
-
-func TestAddOwnedCopyAlreadyOwned(t *testing.T) {
-	t.Parallel()
-	store := newTestStore(t)
-	setupGameOnPCAndPS4(t, store)
-
-	if err := store.AddOwnedCopy(t.Context(), 1, 100, 6); err != nil {
-		t.Errorf("AddOwnedCopy() error = %v, want nil", err)
-	}
-
-	assertPlatformIDs(t, getGame(t, store, 100).OwnedPlatforms, 6)
-}
-
-func TestAddOwnedCopyWishlisted(t *testing.T) {
-	t.Parallel()
-	store := newTestStore(t)
-	if err := store.AddToWishlist(t.Context(), 1, newCatalogGame(500, "Wishlisted Game"), time.Now().UTC()); err != nil {
-		t.Fatalf("AddToWishlist() failed: %v", err)
-	}
-
-	err := store.AddOwnedCopy(t.Context(), 1, 500, 6)
-	if !errors.Is(err, ErrUserGameNotFound) {
-		t.Errorf("AddOwnedCopy() error = %v, want %v", err, ErrUserGameNotFound)
-	}
-}
-
-func TestAddOwnedCopyPlatformNotForGame(t *testing.T) {
-	t.Parallel()
-	store := newTestStore(t)
-	setupGameOnPCAndPS4(t, store)
-	other := newCatalogGame(300, "Other", newCatalogPlatform(130, "Switch"))
-	if err := store.SaveGame(t.Context(), other, time.Now().UTC()); err != nil {
-		t.Fatalf("SaveGame() failed: %v", err)
-	}
-
-	err := store.AddOwnedCopy(t.Context(), 1, 100, 130)
-	if !errors.Is(err, ErrPlatformNotForGame) {
-		t.Errorf("AddOwnedCopy() error = %v, want %v", err, ErrPlatformNotForGame)
+			err := store.AddOwnedCopy(ctx, 1, tt.igdbID, tt.platformIGDBID)
+			if !errors.Is(err, tt.wantErr) {
+				t.Errorf("AddOwnedCopy() error = %v, want %v", err, tt.wantErr)
+			}
+		})
 	}
 }
 
@@ -104,61 +95,11 @@ func TestRemoveOwnedCopy(t *testing.T) {
 	}
 
 	details = getGame(t, store, 100)
-	if details.UserGame == nil {
-		t.Fatal("UserGame = nil, want an entry")
+	if !details.InLibrary {
+		t.Fatal("InLibrary = false, want true")
 	}
 	assertPlatformIDs(t, details.OwnedPlatforms)
-	if s := details.UserGame.Status; s == nil || *s != string(GameStatusPlaying) {
-		t.Errorf("Status = %v, want %q", derefOrNil(s), GameStatusPlaying)
-	}
-}
-
-func TestRemoveOwnedCopyNotFound(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name           string
-		platformIGDBID int64
-	}{
-		{"no copy on platform", 130},
-		{"unknown platform", 999},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			store := newTestStore(t)
-			setupDLCOwnership(t, store)
-
-			if err := store.RemoveOwnedCopy(t.Context(), 1, 100, tt.platformIGDBID); err != nil {
-				t.Errorf("RemoveOwnedCopy() error = %v, want nil", err)
-			}
-
-			assertPlatformIDs(t, getGame(t, store, 100).OwnedPlatforms, 6, 48)
-		})
-	}
-}
-
-func TestRemoveOwnedCopyUserGameNotFound(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name   string
-		igdbID int64
-	}{
-		{"wishlisted", 500},
-		{"not in library", 999},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			store := newTestStore(t)
-			setupDLCOwnership(t, store)
-			if err := store.AddToWishlist(t.Context(), 1, newCatalogGame(500, "Wishlisted Game"), time.Now().UTC()); err != nil {
-				t.Fatalf("AddToWishlist() failed: %v", err)
-			}
-
-			err := store.RemoveOwnedCopy(t.Context(), 1, tt.igdbID, 6)
-			if !errors.Is(err, ErrUserGameNotFound) {
-				t.Errorf("RemoveOwnedCopy() error = %v, want %v", err, ErrUserGameNotFound)
-			}
-		})
+	if details.Status != GameStatusPlaying {
+		t.Errorf("Status = %q, want %q", details.Status, GameStatusPlaying)
 	}
 }

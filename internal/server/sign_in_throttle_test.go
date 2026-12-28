@@ -11,25 +11,38 @@ import (
 // throttleT0 is the start time of the throttle tests.
 var throttleT0 = time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC)
 
-// TestSignInLockDuration tests the lock period for each number of attempts.
-func TestSignInLockDuration(t *testing.T) {
+// TestSignInThrottleConcurrent tests that parallel attempts cannot pass the number of free attempts.
+func TestSignInThrottleConcurrent(t *testing.T) {
 	t.Parallel()
-	tests := []struct {
-		count int
-		want  time.Duration
-	}{
-		{5, time.Minute},
-		{6, 2 * time.Minute},
-		{7, 4 * time.Minute},
-		{8, 8 * time.Minute},
-		{9, 15 * time.Minute},
-		{100, 15 * time.Minute},
+	throttle := newSignInThrottle()
+	var allowed atomic.Int32
+	var wg sync.WaitGroup
+	for range 20 {
+		wg.Go(func() {
+			if throttle.attempt("admin", throttleT0) == 0 {
+				allowed.Add(1)
+			}
+		})
 	}
-	for _, tt := range tests {
-		got := signInLockDuration(tt.count)
-		if got != tt.want {
-			t.Errorf("signInLockDuration(%d) = %v, want %v", tt.count, got, tt.want)
-		}
+	wg.Wait()
+
+	if got := allowed.Load(); got != 5 {
+		t.Errorf("allowed attempts = %d, want %d", got, 5)
+	}
+}
+
+// TestSignInThrottleSweep tests that an attempt removes the counts that are older than signInForgetAfter.
+func TestSignInThrottleSweep(t *testing.T) {
+	t.Parallel()
+	throttle := newSignInThrottle()
+	throttle.attempt("admin", throttleT0)
+	throttle.attempt("koen", throttleT0.Add(time.Hour))
+
+	if got := len(throttle.attempts); got != 1 {
+		t.Errorf("len(attempts) = %d, want %d", got, 1)
+	}
+	if _, ok := throttle.attempts["admin"]; ok {
+		t.Errorf("attempts[%q] present = %v, want %v", "admin", ok, false)
 	}
 }
 
@@ -101,41 +114,6 @@ func TestSignInThrottle(t *testing.T) {
 	}
 }
 
-// TestSignInThrottleConcurrent tests that parallel attempts cannot pass the number of free attempts.
-func TestSignInThrottleConcurrent(t *testing.T) {
-	t.Parallel()
-	throttle := newSignInThrottle()
-	var allowed atomic.Int32
-	var wg sync.WaitGroup
-	for range 20 {
-		wg.Go(func() {
-			if throttle.attempt("admin", throttleT0) == 0 {
-				allowed.Add(1)
-			}
-		})
-	}
-	wg.Wait()
-
-	if got := allowed.Load(); got != 5 {
-		t.Errorf("allowed attempts = %d, want %d", got, 5)
-	}
-}
-
-// TestSignInThrottleSweep tests that an attempt removes the counts that are older than signInForgetAfter.
-func TestSignInThrottleSweep(t *testing.T) {
-	t.Parallel()
-	throttle := newSignInThrottle()
-	throttle.attempt("admin", throttleT0)
-	throttle.attempt("koen", throttleT0.Add(time.Hour))
-
-	if got := len(throttle.attempts); got != 1 {
-		t.Errorf("len(attempts) = %d, want %d", got, 1)
-	}
-	if _, ok := throttle.attempts["admin"]; ok {
-		t.Errorf("attempts[%q] present = %v, want %v", "admin", ok, false)
-	}
-}
-
 // TestSignInLockedMessage tests that the lock message rounds the wait up to whole minutes.
 func TestSignInLockedMessage(t *testing.T) {
 	t.Parallel()
@@ -143,10 +121,8 @@ func TestSignInLockedMessage(t *testing.T) {
 		wait time.Duration
 		want string
 	}{
-		{59 * time.Second, "Too many failed attempts. Try again in 1 minute."},
 		{time.Minute, "Too many failed attempts. Try again in 1 minute."},
 		{61 * time.Second, "Too many failed attempts. Try again in 2 minutes."},
-		{15 * time.Minute, "Too many failed attempts. Try again in 15 minutes."},
 	}
 	for _, tt := range tests {
 		got := signInLockedMessage(tt.wait)

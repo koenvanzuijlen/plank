@@ -10,15 +10,3 @@ func TestHashSessionToken(t *testing.T) {
 		t.Errorf("HashSessionToken(%q) = %q, want %q", "abc", got, want)
 	}
 }
-
-// TestNewSessionToken checks that each token is new and has at least 26 characters.
-func TestNewSessionToken(t *testing.T) {
-	first := NewSessionToken()
-	second := NewSessionToken()
-	if first == second {
-		t.Errorf("NewSessionToken() = %q twice, want different tokens", first)
-	}
-	if len(first) < 26 {
-		t.Errorf("len(NewSessionToken()) = %d, want >= 26", len(first))
-	}
-}

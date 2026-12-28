@@ -1,5 +1,12 @@
 package server
 
+import (
+	"context"
+	"strconv"
+
+	"github.com/koenvanzuijlen/plank/internal/database"
+)
+
 // layout is the HTML document around every page, with the menu bar and the footer. The html element carries the
 // theme of the signed-in user in data-theme, which the CSS reads. The search box in the menu bar is prefilled with
 // query. The page content goes in children. The footer shows the version from the context.
@@ -24,4 +31,167 @@ templ layout(query string) {
 			@siteFooter(versionFromContext(ctx))
 		</body>
 	</html>
+}
+
+// layoutTheme returns the theme of the signed-in user in ctx. It returns ThemeSystem if ctx has no user, or if the
+// theme of the user is not valid.
+func layoutTheme(ctx context.Context) database.Theme {
+	user, ok := userFromContext(ctx)
+	if !ok || !user.Theme.Valid() {
+		return database.ThemeSystem
+	}
+	return user.Theme
+}
+
+// menuBar is the navigation bar at the top of every page. It always shows the logo. For a signed-in user, it also
+// shows the search box prefilled with query, the links to the library, the wishlist, the lists and the year in review
+// of the current year, and the account menu with the username, "Settings" and "Sign out", and "Admin" for admins.
+// The aria-label of the account button holds the username, because CSS hides the username on a phone.
+templ menuBar(query string) {
+	{{
+		user, signedIn := userFromContext(ctx)
+		year, _ := currentYearFromContext(ctx)
+	}}
+	<nav class="menu-bar">
+		<ul class="menu-bar__list">
+			<li>
+				<a href="/" class="menu-bar__brand">
+					<span class="menu-bar__logo" aria-hidden="true"></span>
+					<span class="visually-hidden">Plank</span>
+				</a>
+			</li>
+			if signedIn {
+				<li class="menu-bar__search">
+					@searchForm(query)
+				</li>
+				<li><a href="/library">Library</a></li>
+				<li><a href="/wishlist">Wishlist</a></li>
+				<li><a href="/lists">Lists</a></li>
+				<li><a href={ yearReviewURL(year) }>Stats</a></li>
+				<li class="menu-bar__account">
+					<button
+						class="menu-bar__account-toggle"
+						type="button"
+						popovertarget="account-menu"
+						aria-label={ "Account: " + user.Username }
+					>
+						@icon("circle-user")
+						<span class="menu-bar__username">{ user.Username }</span>
+					</button>
+					<div id="account-menu" class="account-menu" popover>
+						<ul class="account-menu__list">
+							<li>
+								<a class="account-menu__item" href="/settings/account">Settings</a>
+							</li>
+							if user.IsAdmin() {
+								<li>
+									<a class="account-menu__item" href="/admin/users">Admin</a>
+								</li>
+							}
+							<li>
+								<form method="POST" action="/sign-out">
+									<button class="account-menu__item" type="submit">Sign out</button>
+								</form>
+							</li>
+						</ul>
+					</div>
+				</li>
+			}
+		</ul>
+	</nav>
+}
+
+// sourceURL is the location of the Plank source code. The footer links to it. A modified version of
+// Plank sets sourceURL to its own source code, as the AGPL requires.
+const sourceURL = "https://github.com/koenvanzuijlen/plank"
+
+// igdbURL is the location of IGDB, the source of the game data. The footer links to it.
+const igdbURL = "https://www.igdb.com/"
+
+// siteFooter is the footer shown at the bottom of every page: the Plank version, a link to the source code on
+// GitHub and a link to IGDB, the source of the game data. A separator goes between the items.
+templ siteFooter(version string) {
+	<footer class="site-footer dot-list">
+		<span>Plank { version }</span>
+		<span>
+			<a class="site-footer__source" href={ sourceURL } target="_blank" rel="noopener noreferrer">
+				@icon("git-branch")
+				GitHub
+			</a>
+		</span>
+		<span>Powered by <a href={ igdbURL } target="_blank" rel="noopener noreferrer">IGDB</a></span>
+	</footer>
+}
+
+// settingsNavItems are the links in the submenu of the settings pages, in the order of the submenu.
+var settingsNavItems = []tabNavItem{
+	{Label: "Account", Href: "/settings/account"},
+	{Label: "Preferences", Href: "/settings/preferences"},
+	{Label: "Export", Href: "/settings/export"},
+}
+
+// settingsLayout is the page layout of the settings pages: the tab bar with settingsNavItems above the page content in
+// children. The link whose Href is current is marked as the current page.
+templ settingsLayout(current string) {
+	@layout("") {
+		<div class="centered-column centered-column--wide">
+			@tabNav("Settings", settingsNavItems, current)
+			{ children... }
+		</div>
+	}
+}
+
+// adminNavItems are the links in the submenu of the admin pages, in the order of the submenu.
+var adminNavItems = []tabNavItem{
+	{Label: "Users", Href: "/admin/users"},
+	{Label: "Export", Href: "/admin/export"},
+	{Label: "Tasks", Href: "/admin/tasks"},
+}
+
+// adminLayout is the page layout of the admin pages: the tab bar with adminNavItems above the page content in
+// children. The link whose Href is current is marked as the current page.
+templ adminLayout(current string) {
+	@layout("") {
+		<div class="admin">
+			@tabNav("Admin", adminNavItems, current)
+			{ children... }
+		</div>
+	}
+}
+
+// tabNavItem is one link in a tab bar. Href is the path of the page.
+type tabNavItem struct {
+	Label string
+	Href  string
+}
+
+// tabNav is the tab bar of an area with several pages, such as the admin pages. label names the navigation for screen
+// readers. The link whose Href is current is marked as the current page.
+templ tabNav(label string, items []tabNavItem, current string) {
+	<nav class="tab-nav" aria-label={ label }>
+		<ul class="tab-nav__list">
+			for _, item := range items {
+				<li>
+					<a
+						class="tab-nav__link"
+						href={ item.Href }
+						if item.Href == current {
+							aria-current="page"
+						}
+					>{ item.Label }</a>
+				</li>
+			}
+		</ul>
+	</nav>
+}
+
+// errorView is the error page: the status code, the message as the heading, and a link to the home page.
+templ errorView(page errorPage) {
+	@layout("") {
+		<section class="error-page">
+			<p class="error-page__status">{ strconv.Itoa(page.Status) }</p>
+			<h1 class="error-page__message">{ page.Message }</h1>
+			<a class="error-page__home" href="/">Go to home</a>
+		</section>
+	}
 }
