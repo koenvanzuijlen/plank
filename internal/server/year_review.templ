@@ -50,10 +50,10 @@ templ yearReviewCompletions(page yearReviewPage) {
 			<h2>Playthroughs completed per year</h2>
 			@columnChart(page.CompletionsChart)
 		</section>
-		if page.HasCompletions {
+		if page.MonthsChart != nil {
 			<section class="card chart-card page-section">
 				<h2>Completions per month</h2>
-				@columnChart(page.MonthsChart)
+				@columnChart(*page.MonthsChart)
 			</section>
 		}
 	</div>

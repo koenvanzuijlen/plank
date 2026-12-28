@@ -223,12 +223,12 @@ func yearReviewCompletions(page yearReviewPage) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if page.HasCompletions {
+		if page.MonthsChart != nil {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<section class=\"card chart-card page-section\"><h2>Completions per month</h2>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = columnChart(page.MonthsChart).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = columnChart(*page.MonthsChart).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/koenvanzuijlen/plank/internal/database"
 )
 
 // newYearReviewTestServer returns a signed-in test server whose clock is fixed at 14 December 2026, 12:00 UTC. The
@@ -176,33 +178,72 @@ func completeTestPlaythrough(t *testing.T, server *Server, playthroughID int64) 
 	}
 }
 
-// TestHandleYearReviewPager checks the links of the pager to the previous and the next year.
-func TestHandleYearReviewPager(t *testing.T) {
+// TestNewYearReviewPage checks which links and sections the page has on 14 December 2026: for a year without data, for
+// the first year, for a playthrough in progress, for a completed playthrough, and for an added game.
+func TestNewYearReviewPage(t *testing.T) {
 	t.Parallel()
+	inProgress := yearReviewData{
+		Playthroughs: []database.YearPlaythrough{timelineTestRow(t, "Hades II", nil, "playing", "2026-12-01", "", "")},
+	}
+	completed := yearReviewData{
+		Playthroughs: []database.YearPlaythrough{
+			timelineTestRow(t, "Celeste", nil, "completed", "2026-03-01", "2026-03-05", ""),
+		},
+		CompletionDates: []time.Time{timelineDate(t, "2026-03-05")},
+	}
+	type summary struct {
+		PreviousURL, NextURL                                string
+		Empty, HasPlaythroughs, HasMonthsChart, HasFinishes bool
+	}
 	tests := []struct {
-		path       string
-		contains   []string
-		notContain []string
+		name string
+		data yearReviewData
+		year int
+		want summary
 	}{
-		{"/stats/2026", []string{`href="/stats/2025"`}, []string{`href="/stats/2027"`}},
-		{"/stats/2025", []string{`href="/stats/2024"`, `href="/stats/2026"`}, nil},
-		{"/stats/1000", []string{`href="/stats/1001"`}, []string{`href="/stats/999"`}},
+		{
+			"past year without data", yearReviewData{}, 2025,
+			summary{PreviousURL: "/stats/2024", NextURL: "/stats/2026", Empty: true},
+		},
+		{"current year without data", yearReviewData{}, 2026, summary{PreviousURL: "/stats/2025", Empty: true}},
+		{"first year", yearReviewData{}, 1000, summary{NextURL: "/stats/1001", Empty: true}},
+		{"in progress", inProgress, 2026, summary{PreviousURL: "/stats/2025", HasPlaythroughs: true}},
+		{
+			"completed", completed, 2026,
+			summary{PreviousURL: "/stats/2025", HasPlaythroughs: true, HasMonthsChart: true, HasFinishes: true},
+		},
+		{"only an added game", yearReviewData{GamesAdded: 1}, 2026, summary{PreviousURL: "/stats/2025"}},
 	}
 	for _, tt := range tests {
-		t.Run(tt.path, func(t *testing.T) {
-			w := getPage(t, newYearReviewTestServer(t), tt.path)
-			for _, want := range tt.contains {
-				assertBodyContains(t, w, want)
+		t.Run(tt.name, func(t *testing.T) {
+			page := newYearReviewPage(tt.data, tt.year, timelineDate(t, "2026-12-14"))
+			got := summary{
+				PreviousURL:     page.PreviousURL,
+				NextURL:         page.NextURL,
+				Empty:           page.Empty,
+				HasPlaythroughs: page.HasPlaythroughs,
+				HasMonthsChart:  page.MonthsChart != nil,
+				HasFinishes:     page.FinishTimes != nil,
 			}
-			for _, unwanted := range tt.notContain {
-				assertBodyNotContains(t, w, unwanted)
+			if got != tt.want {
+				t.Errorf("newYearReviewPage() = %+v, want %+v", got, tt.want)
 			}
 		})
 	}
 }
 
+// TestHandleYearReviewPager checks that the pager links to the previous and the next year. The attribute rel separates
+// the links of the pager from the link "Stats" in the menu.
+func TestHandleYearReviewPager(t *testing.T) {
+	t.Parallel()
+	w := getPage(t, newYearReviewTestServer(t), "/stats/2025")
+	assertBodyContains(t, w, `href="/stats/2024" rel="prev"`)
+	assertBodyContains(t, w, `href="/stats/2026" rel="next"`)
+}
+
 // TestCurrentYearFollowsUserTimeZone checks that the current year is the year in the time zone of the user: at
-// 23:30 UTC on 31 December 2026, it is already 2027 in Amsterdam.
+// 23:30 UTC on 31 December 2026, it is already 2027 in Amsterdam. A game added and a playthrough started at that time
+// count in 2027, and today is 1 January 2027.
 func TestCurrentYearFollowsUserTimeZone(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
@@ -211,9 +252,13 @@ func TestCurrentYearFollowsUserTimeZone(t *testing.T) {
 	if err := server.store.SetUserTimeZone(t.Context(), testUserID, &timeZone); err != nil {
 		t.Fatalf("SetUserTimeZone() failed: %v", err)
 	}
+	startTestPlaythrough(t, server, "", "")
 
 	w := getPage(t, server, "/stats/2027")
 	assertBodyContains(t, w, `href="/stats/2027"`)
+	assertBodyContains(t, w, `Since 1 Jan 2027`)
+	assertBodyContains(t, w,
+		`<span class="stat__value">1</span> <span class="stat__label text-muted">Game added to your library or wishlist</span>`)
 }
 
 // TestHandleYearReviewTimeline checks that the year in review shows a playthrough in progress in the timeline, with its
