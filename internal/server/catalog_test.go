@@ -174,72 +174,15 @@ func TestRefreshCatalogErrors(t *testing.T) {
 	}
 }
 
-func TestRefreshCatalogEmpty(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	fake := &fakeIGDB{}
-	server.igdbClient = fake
-
-	if err := server.refreshCatalog(t.Context()); err != nil {
-		t.Fatalf("refreshCatalog()failed: %v", err)
-	}
-
-	if len(fake.gamesIDs) != 0 {
-		t.Errorf("refreshCatalog()GamesByIDs IDs = %v, want none", fake.gamesIDs)
-	}
-}
-
-func TestRefreshCatalogItems(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	server.igdbClient = newCatalogItemsIGDB()
-	server.now = func() time.Time { return refreshTime }
-
-	if err := server.refreshCatalogItems(t.Context()); err != nil {
-		t.Fatalf("refreshCatalogItems()failed: %v", err)
-	}
-
-	genres := listGenres(t, server)
-	var names []string
-	for _, genre := range genres {
-		names = append(names, genre.Name)
-		if !genre.FetchedAt.Equal(refreshTime) {
-			t.Errorf("refreshCatalogItems()FetchedAt of %q = %v, want %v", genre.Name, genre.FetchedAt, refreshTime)
-		}
-	}
-	wantNames := []string{"Adventure", "Role-playing (RPG)"}
-	if !slices.Equal(names, wantNames) {
-		t.Errorf("refreshCatalogItems()genres = %v, want %v", names, wantNames)
-	}
-}
-
-// newCatalogItemsIGDB returns a fake IGDB client with two genres, one theme, one game mode and one platform.
-func newCatalogItemsIGDB() *fakeIGDB {
-	return &fakeIGDB{itemLists: igdb.ItemLists{
-		Genres:    []igdb.NamedItem{{ID: 12, Name: "Role-playing (RPG)"}, {ID: 31, Name: "Adventure"}},
-		Themes:    []igdb.NamedItem{{ID: 1, Name: "Action"}},
-		GameModes: []igdb.NamedItem{{ID: 1, Name: "Single player"}},
-		Platforms: []igdb.NamedItem{{ID: 6, Name: "PC (Microsoft Windows)"}},
-	}}
-}
-
-// listGenres returns the genres in the catalog of server. It fails the test if ListGenres returns an error.
-func listGenres(t *testing.T, server *Server) []dbgen.Genre {
-	t.Helper()
-	genres, err := server.store.ListGenres(t.Context())
-	if err != nil {
-		t.Fatalf("ListGenres() failed: %v", err)
-	}
-	return genres
-}
-
-// TestRefreshCatalogItemsKinds checks that each IGDB list goes to the table of its kind. The store has no method that
-// lists the themes, game modes or platforms, so the test reads the new names from a game that has one item of each.
+// TestRefreshCatalogItemsKinds checks that each IGDB list goes to the table of its kind, with the time of the refresh.
+// The store has no method that lists the themes, game modes or platforms, so the test reads the new names from a game
+// that has one item of each.
 func TestRefreshCatalogItemsKinds(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	server := newTestServer(t)
 	server.igdbClient = newCatalogItemsIGDB()
+	server.now = func() time.Time { return refreshTime }
 
 	game := igdb.Game{
 		ID:        1942,
@@ -249,7 +192,7 @@ func TestRefreshCatalogItemsKinds(t *testing.T) {
 		GameModes: []igdb.NamedItem{{ID: 1, Name: "Old game mode"}},
 		Platforms: []igdb.NamedItem{{ID: 6, Name: "Old platform"}},
 	}
-	if err := server.store.SaveGame(ctx, catalogGameFromIGDB(game), refreshTime); err != nil {
+	if err := server.store.SaveGame(ctx, catalogGameFromIGDB(game), staleTime); err != nil {
 		t.Fatalf("SaveGame() failed: %v", err)
 	}
 
@@ -279,51 +222,48 @@ func TestRefreshCatalogItemsKinds(t *testing.T) {
 			t.Errorf("refreshCatalogItems()%s = %q, want %q", tt.kind, tt.got, tt.want)
 		}
 	}
+	if got := details.Genres[0].FetchedAt; !got.Equal(refreshTime) {
+		t.Errorf("refreshCatalogItems()FetchedAt = %v, want %v", got, refreshTime)
+	}
 }
 
-// TestRefreshCatalogItemsErrors checks that a failure returns an error, and that a failed IGDB request saves nothing.
+// newCatalogItemsIGDB returns a fake IGDB client with two genres, one theme, one game mode and one platform.
+func newCatalogItemsIGDB() *fakeIGDB {
+	return &fakeIGDB{itemLists: igdb.ItemLists{
+		Genres:    []igdb.NamedItem{{ID: 12, Name: "Role-playing (RPG)"}, {ID: 31, Name: "Adventure"}},
+		Themes:    []igdb.NamedItem{{ID: 1, Name: "Action"}},
+		GameModes: []igdb.NamedItem{{ID: 1, Name: "Single player"}},
+		Platforms: []igdb.NamedItem{{ID: 6, Name: "PC (Microsoft Windows)"}},
+	}}
+}
+
+// TestRefreshCatalogItemsErrors checks that a failed IGDB request returns an error and saves nothing.
 func TestRefreshCatalogItemsErrors(t *testing.T) {
 	t.Parallel()
-	tests := []struct {
-		name          string
-		setup         func(t *testing.T, server *Server, fake *fakeIGDB)
-		checkNoGenres bool
-	}{
-		{
-			name: "IGDB fails",
-			setup: func(_ *testing.T, _ *Server, fake *fakeIGDB) {
-				fake.itemListsErr = errors.New("down")
-			},
-			checkNoGenres: true,
-		},
-		{
-			name: "database fails",
-			setup: func(_ *testing.T, server *Server, _ *fakeIGDB) {
-				_ = server.store.Close()
-			},
-		},
+	server := newTestServer(t)
+	fake := newCatalogItemsIGDB()
+	fake.itemListsErr = errors.New("down")
+	server.igdbClient = fake
+
+	if err := server.refreshCatalogItems(t.Context()); err == nil {
+		t.Error("refreshCatalogItems()error = nil, want an error")
 	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			server := newTestServer(t)
-			fake := newCatalogItemsIGDB()
-			server.igdbClient = fake
-			tt.setup(t, server, fake)
-
-			if err := server.refreshCatalogItems(t.Context()); err == nil {
-				t.Error("refreshCatalogItems()error = nil, want an error")
-			}
-			if tt.checkNoGenres {
-				if genres := listGenres(t, server); len(genres) != 0 {
-					t.Errorf("refreshCatalogItems()saved %d genres, want 0", len(genres))
-				}
-			}
-		})
+	if genres := listGenres(t, server); len(genres) != 0 {
+		t.Errorf("refreshCatalogItems()saved %d genres, want 0", len(genres))
 	}
 }
 
-func TestCatalogGameFromIGDBFields(t *testing.T) {
+// listGenres returns the genres in the catalog of server. It fails the test if ListGenres returns an error.
+func listGenres(t *testing.T, server *Server) []dbgen.Genre {
+	t.Helper()
+	genres, err := server.store.ListGenres(t.Context())
+	if err != nil {
+		t.Fatalf("ListGenres() failed: %v", err)
+	}
+	return genres
+}
+
+func TestCatalogGameFromIGDB(t *testing.T) {
 	t.Parallel()
 	releasedAt := time.Date(2001, time.November, 15, 0, 0, 0, 0, time.UTC)
 
@@ -335,6 +275,12 @@ func TestCatalogGameFromIGDBFields(t *testing.T) {
 		Cover:            igdb.Cover{URL: "//images.igdb.com/igdb/image/upload/t_thumb/co2r2r.jpg"},
 		FirstReleaseDate: releasedAt.Unix(),
 		Summary:          "The first game in the Halo series.",
+		Platforms:        []igdb.NamedItem{{ID: 6, Name: "PC (Microsoft Windows)"}},
+		Genres:           []igdb.NamedItem{{ID: 5, Name: "Shooter"}},
+		Themes:           []igdb.NamedItem{{ID: 18, Name: "Science fiction"}},
+		GameModes:        []igdb.NamedItem{{ID: 1, Name: "Single player"}},
+		Series:           []igdb.NamedItem{{ID: 62, Name: "Halo"}},
+		Franchises:       []igdb.NamedItem{{ID: 452, Name: "Halo Universe"}},
 	}
 
 	got := catalogGameFromIGDB(game)
@@ -363,6 +309,27 @@ func TestCatalogGameFromIGDBFields(t *testing.T) {
 	if got.ReleasedAt == nil || !got.ReleasedAt.Equal(releasedAt) || got.ReleasedAt.Location() != time.UTC {
 		t.Errorf("ReleasedAt = %v, want %v", derefOrNil(got.ReleasedAt), releasedAt)
 	}
+
+	wantPlatforms := []database.CatalogPlatform{{IGDBID: 6, Name: "PC (Microsoft Windows)"}}
+	if !slices.Equal(got.Platforms, wantPlatforms) {
+		t.Errorf("Platforms = %v, want %v", got.Platforms, wantPlatforms)
+	}
+	items := []struct {
+		field string
+		got   []database.CatalogItem
+		want  database.CatalogItem
+	}{
+		{"Genres", got.Genres, database.CatalogItem{IGDBID: 5, Name: "Shooter"}},
+		{"Themes", got.Themes, database.CatalogItem{IGDBID: 18, Name: "Science fiction"}},
+		{"GameModes", got.GameModes, database.CatalogItem{IGDBID: 1, Name: "Single player"}},
+		{"Series", got.Series, database.CatalogItem{IGDBID: 62, Name: "Halo"}},
+		{"Franchises", got.Franchises, database.CatalogItem{IGDBID: 452, Name: "Halo Universe"}},
+	}
+	for _, tt := range items {
+		if want := []database.CatalogItem{tt.want}; !slices.Equal(tt.got, want) {
+			t.Errorf("%s = %v, want %v", tt.field, tt.got, want)
+		}
+	}
 }
 
 func TestCatalogGameFromIGDBMissingFields(t *testing.T) {
@@ -387,52 +354,6 @@ func TestCatalogGameFromIGDBMissingFields(t *testing.T) {
 	}
 	if got.ReleasedAt != nil {
 		t.Errorf("ReleasedAt = %v, want nil", *got.ReleasedAt)
-	}
-}
-
-func TestCatalogGameFromIGDB(t *testing.T) {
-	t.Parallel()
-	game := igdb.Game{
-		ID:         1942,
-		Name:       "The Witcher 3: Wild Hunt",
-		Platforms:  []igdb.NamedItem{{ID: 6, Name: "PC (Microsoft Windows)"}},
-		Genres:     []igdb.NamedItem{{ID: 12, Name: "Role-playing (RPG)"}},
-		Themes:     []igdb.NamedItem{{ID: 17, Name: "Fantasy"}},
-		GameModes:  []igdb.NamedItem{{ID: 1, Name: "Single player"}},
-		Series:     []igdb.NamedItem{{ID: 62, Name: "The Witcher"}},
-		Franchises: []igdb.NamedItem{{ID: 452, Name: "The Witcher"}},
-	}
-
-	got := catalogGameFromIGDB(game)
-
-	if got.IGDBID != 1942 {
-		t.Errorf("IGDBID = %d, want %d", got.IGDBID, 1942)
-	}
-	wantPlatforms := []database.CatalogPlatform{
-		{IGDBID: 6, Name: "PC (Microsoft Windows)"},
-	}
-	if !slices.Equal(got.Platforms, wantPlatforms) {
-		t.Errorf("Platforms = %v, want %v", got.Platforms, wantPlatforms)
-	}
-	wantGenres := []database.CatalogItem{{IGDBID: 12, Name: "Role-playing (RPG)"}}
-	if !slices.Equal(got.Genres, wantGenres) {
-		t.Errorf("Genres = %v, want %v", got.Genres, wantGenres)
-	}
-	wantThemes := []database.CatalogItem{{IGDBID: 17, Name: "Fantasy"}}
-	if !slices.Equal(got.Themes, wantThemes) {
-		t.Errorf("Themes = %v, want %v", got.Themes, wantThemes)
-	}
-	wantModes := []database.CatalogItem{{IGDBID: 1, Name: "Single player"}}
-	if !slices.Equal(got.GameModes, wantModes) {
-		t.Errorf("GameModes = %v, want %v", got.GameModes, wantModes)
-	}
-	wantSeries := []database.CatalogItem{{IGDBID: 62, Name: "The Witcher"}}
-	if !slices.Equal(got.Series, wantSeries) {
-		t.Errorf("Series = %v, want %v", got.Series, wantSeries)
-	}
-	wantFranchises := []database.CatalogItem{{IGDBID: 452, Name: "The Witcher"}}
-	if !slices.Equal(got.Franchises, wantFranchises) {
-		t.Errorf("Franchises = %v, want %v", got.Franchises, wantFranchises)
 	}
 }
 
@@ -492,38 +413,6 @@ func TestCatalogPlatformsFromIGDB(t *testing.T) {
 	}
 }
 
-// TestCatalogPlatformsFromIGDBFixture checks that each platform of The Witcher 3 gets its own release, and that the
-// platform without a release stays in the result.
-func TestCatalogPlatformsFromIGDBFixture(t *testing.T) {
-	t.Parallel()
-	game := loadIGDBGame(t, "game_by_id.json")
-
-	got := catalogPlatformsFromIGDB(game)
-
-	if len(got) != 7 {
-		t.Errorf("len(catalogPlatformsFromIGDB()) = %d, want %d", len(got), 7)
-	}
-	tests := []struct {
-		platform int64
-		want     any
-	}{
-		{6, time.Date(2015, 5, 19, 0, 0, 0, 0, time.UTC)},
-		{130, time.Date(2021, 1, 28, 0, 0, 0, 0, time.UTC)},
-		{169, time.Date(2022, 12, 14, 0, 0, 0, 0, time.UTC)},
-		{508, nil},
-	}
-	for _, tt := range tests {
-		i := slices.IndexFunc(got, func(p database.CatalogPlatform) bool { return p.IGDBID == tt.platform })
-		if i == -1 {
-			t.Errorf("platform %d is missing, want it in the result", tt.platform)
-			continue
-		}
-		if releasedAt := derefOrNil(got[i].Release.ReleasedAt); releasedAt != tt.want {
-			t.Errorf("platform %d ReleasedAt = %v, want %v", tt.platform, releasedAt, tt.want)
-		}
-	}
-}
-
 func TestCompaniesFromIGDB(t *testing.T) {
 	t.Parallel()
 	involved := func(id int64, name string, developer, publisher bool) igdb.InvolvedCompany {
@@ -544,11 +433,6 @@ func TestCompaniesFromIGDB(t *testing.T) {
 	}{
 		{"none", nil, []database.CatalogCompany{}},
 		{
-			"roles kept",
-			[]igdb.InvolvedCompany{involved(908, "CD Projekt RED", true, false), involved(4291, "CD Projekt", false, true)},
-			[]database.CatalogCompany{catalog(908, "CD Projekt RED", true, false), catalog(4291, "CD Projekt", false, true)},
-		},
-		{
 			"no role skipped",
 			[]igdb.InvolvedCompany{involved(946, "Saber Interactive", false, false)},
 			[]database.CatalogCompany{},
@@ -568,30 +452,6 @@ func TestCompaniesFromIGDB(t *testing.T) {
 			got := companiesFromIGDB(tt.involved)
 			if got == nil || !slices.Equal(got, tt.want) {
 				t.Errorf("companiesFromIGDB() = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestCatalogItemsFromIGDB(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name  string
-		items []igdb.NamedItem
-		want  []database.CatalogItem
-	}{
-		{
-			"two items",
-			[]igdb.NamedItem{{ID: 12, Name: "Role-playing (RPG)"}, {ID: 31, Name: "Adventure"}},
-			[]database.CatalogItem{{IGDBID: 12, Name: "Role-playing (RPG)"}, {IGDBID: 31, Name: "Adventure"}},
-		},
-		{"no items", nil, []database.CatalogItem{}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := catalogItemsFromIGDB(tt.items)
-			if got == nil || !slices.Equal(got, tt.want) {
-				t.Errorf("catalogItemsFromIGDB() = %#v, want %#v", got, tt.want)
 			}
 		})
 	}

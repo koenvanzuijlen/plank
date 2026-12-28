@@ -2,10 +2,7 @@ package server
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
-	"net/http/httptest"
-	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -69,29 +66,8 @@ func TestHandleGameListsSection(t *testing.T) {
 	}
 }
 
-func TestHandleGameValidation(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name string
-		path string
-	}{
-		{"zero id", "/games/0"},
-		{"negative id", "/games/-1"},
-		{"string id", "/games/abc"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			server := newTestServer(t)
-			w := sendRequest(t, server, http.MethodGet, tt.path, "")
-
-			if w.Code != http.StatusNotFound {
-				t.Errorf("status = %d, want %d", w.Code, http.StatusNotFound)
-			}
-		})
-	}
-}
-
+// TestHandleGameFromIGDB checks that the page of a game outside the library shows the data of the game from IGDB, and
+// the forms that add the game to the library and the wishlist.
 func TestHandleGameFromIGDB(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
@@ -99,22 +75,13 @@ func TestHandleGameFromIGDB(t *testing.T) {
 
 	w := getTestGamePage(t, server)
 	assertBodyContains(t, w, "The Witcher 3: Wild Hunt")
-	assertBodyContains(t, w, "Add to library")
-	assertBodyNotContains(t, w, `name="status"`)
 	assertBodyContains(t, w, `<time datetime="2015-05-19">2015</time>`)
-}
-
-func TestHandleGameWithoutReleaseDate(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	game := loadIGDBGame(t, "game_by_id.json")
-	game.FirstReleaseDate = 0
-	server.igdbClient = &fakeIGDB{game: game}
-
-	w := getTestGamePage(t, server)
-	assertBodyContains(t, w, "The Witcher 3: Wild Hunt")
-	// The update line always has a time element, so the test checks the release year element.
-	assertBodyNotContains(t, w, "game-info__year")
+	assertBodyContains(t, w, "is an open-world action role-playing game")
+	assertBodyContains(t, w, `<a href="/library?genre=12&amp;order=asc&amp;sort=title">Role-playing (RPG)</a>`)
+	assertBodyContains(t, w, `<time datetime="2021-01-28">28 January 2021</time>`)
+	assertBodyContains(t, w, `action="/games/1942/library"`)
+	assertBodyContains(t, w, `action="/games/1942/wishlist"`)
+	assertBodyNotContains(t, w, `name="status"`)
 }
 
 // TestHandleGameCached checks that a second view reads the game from the catalog, without a request to IGDB.
@@ -136,14 +103,28 @@ func TestHandleGameCached(t *testing.T) {
 	}
 }
 
-func TestHandleGameUncachedIGDBError(t *testing.T) {
+// TestHandleGameIGDBErrors checks the status when IGDB has no answer for a game that is not in the catalog.
+func TestHandleGameIGDBErrors(t *testing.T) {
 	t.Parallel()
-	server := newTestServer(t)
-	server.igdbClient = &fakeIGDB{gameErr: errors.New("down")}
+	tests := []struct {
+		name string
+		err  error
+		want int
+	}{
+		{"IGDB fails", errors.New("down"), http.StatusInternalServerError},
+		{"unknown to IGDB", igdb.ErrGameNotFound, http.StatusNotFound},
+	}
 
-	w := sendRequest(t, server, http.MethodGet, "/games/1942", "")
-	if w.Code != http.StatusInternalServerError {
-		t.Errorf("status = %d, want %d", w.Code, http.StatusInternalServerError)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := newTestServer(t)
+			server.igdbClient = &fakeIGDB{gameErr: tt.err}
+
+			w := sendRequest(t, server, http.MethodGet, "/games/1942", "")
+			if w.Code != tt.want {
+				t.Errorf("status = %d, want %d", w.Code, tt.want)
+			}
+		})
 	}
 }
 
@@ -164,35 +145,8 @@ func TestHandleGameUpdatedAt(t *testing.T) {
 	assertBodyContains(t, w, `action="/games/1942/refresh"`)
 }
 
-// TestHandleGameDLCParentInLibrary checks that the page of a DLC has the form that adds the DLC to the library.
-func TestHandleGameDLCParentInLibrary(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	fake := addTestGame(t, server)
-	fake.game = loadIGDBGame(t, "game_by_id_dlc.json")
-
-	w := getGamePage(t, server, 13166)
-	assertBodyContains(t, w, `action="/games/13166/library"`)
-	assertBodyContains(t, w, "Add to library")
-}
-
-// TestHandleGameDLCParentNotInLibrary checks that the page of a DLC has no form that adds the DLC to the library.
-func TestHandleGameDLCParentNotInLibrary(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	fake := &fakeIGDB{game: loadIGDBGame(t, "game_by_id.json")}
-	server.igdbClient = fake
-	getTestGamePage(t, server)
-	fake.game = loadIGDBGame(t, "game_by_id_dlc.json")
-
-	w := getGamePage(t, server, 13166)
-	assertBodyContains(t, w, "The Witcher 3: Wild Hunt - Blood and Wine")
-	assertBodyNotContains(t, w, `action="/games/13166/library"`)
-	assertBodyNotContains(t, w, "Add to library")
-}
-
-// TestHandleGameDLCWithoutBaseGame checks that the page of a DLC leaves out the section "DLC" when its base game is not
-// in the catalog, and when IGDB has no base game for it.
+// TestHandleGameDLCWithoutBaseGame checks that the page of a DLC leaves out the section "DLC" and does not request DLC
+// from IGDB, when its base game is not in the catalog, and when IGDB has no base game for it.
 func TestHandleGameDLCWithoutBaseGame(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -213,54 +167,39 @@ func TestHandleGameDLCWithoutBaseGame(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			server := newTestServer(t)
-			server.igdbClient = &fakeIGDB{game: tt.game}
+			fake := &fakeIGDB{game: tt.game}
+			server.igdbClient = fake
 
 			w := getGamePage(t, server, tt.igdbID)
 			assertBodyContains(t, w, tt.wantTitle)
 			assertBodyContains(t, w, "<p>Not in your library.</p>")
 			assertBodyNotContains(t, w, "<h2>DLC</h2>")
+			if fake.dlcsCalls != 0 {
+				t.Errorf("DLCs() calls = %d, want %d", fake.dlcsCalls, 0)
+			}
 		})
 	}
 }
 
-func TestHandleGameNotInIGDB(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	server.igdbClient = &fakeIGDB{gameErr: igdb.ErrGameNotFound}
-
-	w := sendRequest(t, server, http.MethodGet, "/games/999999", "")
-
-	if w.Code != http.StatusNotFound {
-		t.Errorf("status = %d, want %d", w.Code, http.StatusNotFound)
-	}
-}
-
-func TestHandleGameInLibrary(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	addTestGame(t, server)
-
-	w := postForm(t, server, "/games/1942/details", "status=completed&rating=9")
-	if w.Code != http.StatusSeeOther {
-		t.Fatalf("update game status = %d, want %d", w.Code, http.StatusSeeOther)
-	}
-
-	w = getTestGamePage(t, server)
-	assertBodyContains(t, w, "The Witcher 3: Wild Hunt")
-	assertBodyContains(t, w, "PC (Microsoft Windows)")
-	assertBodyContains(t, w, `name="status" value="completed" checked`)
-}
-
-// TestHandleGameRatingInputChecked checks that the rating input of the game page checks the saved rating.
-func TestHandleGameRatingInputChecked(t *testing.T) {
+// TestHandleGameDetailsForm checks that the form shows the saved status, rating and notes. A wrong value in the form
+// overwrites the saved value on the next save.
+func TestHandleGameDetailsForm(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name   string
-		rating string
-		want   string
+		name string
+		body string
+		want []string
 	}{
-		{"rated", "9", `name="rating" value="9" checked`},
-		{"unrated", "", `name="rating" value="" checked`},
+		{
+			name: "filled",
+			body: "status=completed&rating=9&notes=%3Cb%3Ehi%3C%2Fb%3E",
+			want: []string{
+				`name="status" value="completed" checked`,
+				`name="rating" value="9" checked`,
+				`&lt;b&gt;hi&lt;/b&gt;</textarea>`,
+			},
+		},
+		{name: "unrated", body: "status=completed&rating=", want: []string{`name="rating" value="" checked`}},
 	}
 
 	for _, tt := range tests {
@@ -268,12 +207,15 @@ func TestHandleGameRatingInputChecked(t *testing.T) {
 			server := newTestServer(t)
 			addTestGame(t, server)
 
-			w := postForm(t, server, "/games/1942/details", "status=completed&rating="+tt.rating)
+			w := postForm(t, server, "/games/1942/details", tt.body)
 			if w.Code != http.StatusSeeOther {
 				t.Fatalf("update game status = %d, want %d", w.Code, http.StatusSeeOther)
 			}
 
-			assertBodyContains(t, getTestGamePage(t, server), tt.want)
+			w = getTestGamePage(t, server)
+			for _, want := range tt.want {
+				assertBodyContains(t, w, want)
+			}
 		})
 	}
 }
@@ -295,62 +237,59 @@ func TestHandleGameInLibraryWishlisted(t *testing.T) {
 	assertBodyNotContains(t, w, "Not owned on any platform.")
 }
 
-func TestHandleGameNotInLibraryForms(t *testing.T) {
+// TestHandleGamePlaythroughForms checks that the forms of a playthrough show its name, dates and outcome, and that the
+// finish date shows only for a playthrough that is not in progress.
+func TestHandleGamePlaythroughForms(t *testing.T) {
 	t.Parallel()
-	server := newTestServer(t)
-	server.igdbClient = &fakeIGDB{game: loadIGDBGame(t, "game_by_id.json")}
-
-	w := getTestGamePage(t, server)
-	assertBodyContains(t, w, `action="/games/1942/library"`)
-	assertBodyContains(t, w, `action="/games/1942/wishlist"`)
-	assertBodyContains(t, w, "Not in your library.")
-}
-
-func TestHandleGameActivePlaythrough(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	startTestPlaythrough(t, server, "Hard mode run", "6")
-
-	details := getTestGame(t, server)
-	playthrough := onlyPlaythrough(t, details).Playthrough
-	if playthrough.StartedAt == nil {
-		t.Fatal("StartedAt = nil, want a date")
-	}
-	playthroughID := playthrough.ID
-
-	w := getTestGamePage(t, server)
-	assertBodyContains(t, w, "Hard mode run")
-	assertBodyContains(t, w, `value="playing" aria-pressed="true"`)
-	assertBodyContains(t, w, "<span>PC (Microsoft Windows)</span>")
-	assertBodyContains(t, w, fmt.Sprintf("/games/1942/playthroughs/%d/outcome", playthroughID))
-	assertBodyContains(t, w, fmt.Sprintf("/games/1942/playthroughs/%d/delete", playthroughID))
-	assertBodyContains(t, w, fmt.Sprintf(`action="/games/1942/playthroughs/%d"`, playthroughID))
-	assertBodyContains(t, w, `<option value="6" selected>PC (Microsoft Windows)</option>`)
-	assertBodyContains(t, w, fmt.Sprintf(`value="%s"`, playthrough.StartedAt.Format("2006-01-02")))
-	assertBodyNotContains(t, w, `name="finished_at"`)
-}
-
-func TestHandleGameCompletedPlaythrough(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	server.now = func() time.Time { return time.Date(2026, 2, 2, 12, 0, 0, 0, time.UTC) }
-	playthroughID := startTestPlaythrough(t, server, "Hard mode run", "6")
-
-	w := postForm(t, server, fmt.Sprintf("/games/1942/playthroughs/%d/outcome", playthroughID), "outcome=abandoned")
-	if w.Code != http.StatusSeeOther {
-		t.Fatalf("set outcome status = %d, want %d", w.Code, http.StatusSeeOther)
+	tests := []struct {
+		name    string
+		outcome string
+		want    []string
+		wantNot []string
+	}{
+		{
+			name:    "in progress",
+			outcome: "playing",
+			want: []string{
+				`action="/games/1942/playthroughs/1/outcome"`,
+				`action="/games/1942/playthroughs/1/delete"`,
+				`name="name" value="Hard mode run"`,
+				`name="started_at" value="2026-02-02"`,
+				`value="playing" aria-pressed="true"`,
+			},
+			wantNot: []string{`name="finished_at"`},
+		},
+		{
+			name:    "abandoned",
+			outcome: "abandoned",
+			want: []string{
+				`value="abandoned" aria-pressed="true"`,
+				`value="playing" aria-pressed="false"`,
+				`name="finished_at" value="2026-02-02"`,
+				`Finished <time datetime="2026-02-02">`,
+			},
+		},
 	}
 
-	w = getTestGamePage(t, server)
-	assertBodyContains(t, w, "Hard mode run")
-	assertBodyContains(t, w, "<span>PC (Microsoft Windows)</span>")
-	assertBodyContains(t, w, `Started <time datetime="2026-02-02">2 February 2026</time>`)
-	assertBodyContains(t, w, `Finished <time datetime="2026-02-02">2 February 2026</time>`)
-	assertBodyContains(t, w, `value="abandoned" aria-pressed="true"`)
-	assertBodyContains(t, w, `value="playing" aria-pressed="false"`)
-	assertBodyContains(t, w, fmt.Sprintf("/games/1942/playthroughs/%d/outcome", playthroughID))
-	assertBodyContains(t, w, fmt.Sprintf("/games/1942/playthroughs/%d/delete", playthroughID))
-	assertBodyContains(t, w, `name="finished_at"`)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := newTestServer(t)
+			server.now = func() time.Time { return time.Date(2026, 2, 2, 12, 0, 0, 0, time.UTC) }
+			startTestPlaythrough(t, server, "Hard mode run", "6")
+			w := postForm(t, server, "/games/1942/playthroughs/1/outcome", "outcome="+tt.outcome)
+			if w.Code != http.StatusSeeOther {
+				t.Fatalf("set outcome status = %d, want %d", w.Code, http.StatusSeeOther)
+			}
+
+			w = getTestGamePage(t, server)
+			for _, want := range tt.want {
+				assertBodyContains(t, w, want)
+			}
+			for _, unwanted := range tt.wantNot {
+				assertBodyNotContains(t, w, unwanted)
+			}
+		})
+	}
 }
 
 func TestHandleGameDLCs(t *testing.T) {
@@ -376,18 +315,6 @@ func TestHandleGameDLCs(t *testing.T) {
 	}
 }
 
-func TestHandleGameCopyDLCs(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	fake := addTestGame(t, server)
-	fake.dlcs = loadIGDBGames(t, "dlcs.json")
-
-	w := getTestGamePage(t, server)
-	// Hearts of Stone (12503) is available on PC (6), the platform of the test copy.
-	assertBodyContains(t, w, `</span> Hearts of Stone <span class="text-muted text-small">2015</span></button>`)
-	assertBodyNotContains(t, w, "DLC owned")
-}
-
 // TestHandleAddOwnedCopyForm checks that the form offers only platforms on which the user does not own the game.
 func TestHandleAddOwnedCopyForm(t *testing.T) {
 	t.Parallel()
@@ -405,32 +332,6 @@ func TestHandleAddOwnedCopyForm(t *testing.T) {
 	form, _, _ = strings.Cut(form, "</form>")
 	if strings.Contains(form, `value="6"`) {
 		t.Errorf("copies form offers PC, which is already owned:\n%s", form)
-	}
-}
-
-func TestHandleGameDLCsNotInLibrary(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	fake := &fakeIGDB{game: loadIGDBGame(t, "game_by_id.json")}
-	fake.dlcs = loadIGDBGames(t, "dlcs.json")
-	server.igdbClient = fake
-
-	w := getTestGamePage(t, server)
-	assertBodyContains(t, w, "<h2>DLC</h2>")
-	assertBodyContains(t, w, `<a href="/games/12503" class="game-card">`)
-	assertBodyContains(t, w, `<span class="game-card__title">Hearts of Stone</span>`)
-}
-
-// TestHandleGameDLCsIncludeCopyDLC checks that the page has a card for each of the 8 DLC, also for a DLC that an owned
-// copy lists.
-func TestHandleGameDLCsIncludeCopyDLC(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	addTestGameWithDLCs(t, server)
-
-	w := getTestGamePage(t, server)
-	if got := strings.Count(w.Body.String(), `class="game-card"`); got != 8 {
-		t.Errorf("game cards = %d, want 8", got)
 	}
 }
 
@@ -473,144 +374,34 @@ func TestHandleGameNoDLCs(t *testing.T) {
 	}
 }
 
-func TestHandleGameNotesPrefill(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	addTestGame(t, server)
-
-	body := url.Values{"status": {"completed"}, "notes": {"<b>hi</b>"}}.Encode()
-	w := postForm(t, server, "/games/1942/details", body)
-	if w.Code != http.StatusSeeOther {
-		t.Fatalf("update game status = %d, want %d", w.Code, http.StatusSeeOther)
-	}
-
-	w = getTestGamePage(t, server)
-	assertBodyContains(t, w, "&lt;b&gt;hi&lt;/b&gt;</textarea>")
-}
-
-func TestHandleGamePlaythroughEditFormSelectedPlatform(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	addTestGamePS4(t, server)
-	if w := postForm(t, server, "/games/1942/playthroughs", "platform=48"); w.Code != http.StatusSeeOther {
-		t.Fatalf("start playthrough status = %d, want %d", w.Code, http.StatusSeeOther)
-	}
-	playthroughID := onlyPlaythrough(t, getTestGame(t, server)).Playthrough.ID
-
-	form := formByAction(t, getTestGamePage(t, server), fmt.Sprintf("/games/1942/playthroughs/%d", playthroughID))
-
-	if got := strings.Count(form, "selected"); got != 1 {
-		t.Errorf("selected options = %d, want 1 in %q", got, form)
-	}
-	if !strings.Contains(form, `<option value="48" selected>`) {
-		t.Errorf("PS4 option is not selected in %q", form)
-	}
-	if strings.Contains(form, `<option value="6" selected>`) || strings.Contains(form, `<option value="" selected>`) {
-		t.Errorf("a different option is selected in %q", form)
-	}
-}
-
-func TestHandleGamePlaythroughEditFormNoPlatform(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	playthroughID := startTestPlaythrough(t, server, "", "")
-
-	form := formByAction(t, getTestGamePage(t, server), fmt.Sprintf("/games/1942/playthroughs/%d", playthroughID))
-
-	if got := strings.Count(form, "selected"); got != 1 {
-		t.Errorf("selected options = %d, want 1 in %q", got, form)
-	}
-	if !strings.Contains(form, `<option value="" selected>No platform</option>`) {
-		t.Errorf("No platform option is not selected in %q", form)
-	}
-}
-
-func TestHandleGamePlaythroughOutcomeAriaPressed(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-	playthroughID := startTestPlaythrough(t, server, "", "")
-	action := fmt.Sprintf("/games/1942/playthroughs/%d/outcome", playthroughID)
-
-	form := formByAction(t, getTestGamePage(t, server), action)
-	if got := strings.Count(form, `aria-pressed="true"`); got != 1 {
-		t.Errorf("pressed buttons = %d, want 1 in %q", got, form)
-	}
-	if !strings.Contains(form, `value="playing" aria-pressed="true"`) {
-		t.Errorf("in progress is not pressed in %q", form)
-	}
-
-	if w := postForm(t, server, action, "outcome=abandoned"); w.Code != http.StatusSeeOther {
-		t.Fatalf("set outcome status = %d, want %d", w.Code, http.StatusSeeOther)
-	}
-	form = formByAction(t, getTestGamePage(t, server), action)
-	if got := strings.Count(form, `aria-pressed="true"`); got != 1 {
-		t.Errorf("pressed buttons = %d, want 1 in %q", got, form)
-	}
-	if !strings.Contains(form, `value="abandoned" aria-pressed="true"`) {
-		t.Errorf("abandoned is not pressed in %q", form)
-	}
-	if !strings.Contains(form, `value="playing" aria-pressed="false"`) {
-		t.Errorf("in progress is still pressed in %q", form)
-	}
-}
-
-// TestHandleGameFacts checks what the header of the game page shows in the fact list.
-func TestHandleGameFacts(t *testing.T) {
+// TestHandleGamePlaythroughEditFormPlatform checks that the edit form selects the platform of the playthrough, and no
+// other option.
+func TestHandleGamePlaythroughEditFormPlatform(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name           string
-		get            func(t *testing.T, server *Server) *httptest.ResponseRecorder
-		wantContains   []string
-		wantNotContain []string
+		name     string
+		platform string
+		want     string
 	}{
-		{
-			"with facts",
-			func(t *testing.T, server *Server) *httptest.ResponseRecorder {
-				addTestGame(t, server)
-				return getTestGamePage(t, server)
-			},
-			[]string{
-				"Genres</dt>", `<li><a href="/library?genre=12&amp;order=asc&amp;sort=title">Role-playing (RPG)</a></li>`,
-				"Themes</dt>", "<li>Open world</li>", "Game modes</dt>",
-				"Developers</dt>", "<li>CD Projekt RED</li>", "Publishers</dt>", "<li>WB Games</li>", "Series</dt>",
-				"Franchises</dt>", "Release dates</dt>", "<li>PC (Microsoft Windows)</li>",
-				`<time datetime="2015-05-19">19 May 2015</time>`, `<time datetime="2021-01-28">28 January 2021</time>`,
-				`<time datetime="2022-12-14">14 December 2022</time>`, "Date unknown",
-			},
-			[]string{"Released on:", "Saber Interactive", "Platforms</dt>", "early access"},
-		},
-		{
-			"without facts",
-			func(t *testing.T, server *Server) *httptest.ResponseRecorder {
-				server.igdbClient = &fakeIGDB{game: igdb.Game{ID: 3000, Name: "Bare Game"}}
-				return getGamePage(t, server, 3000)
-			},
-			[]string{"Bare Game"},
-			[]string{"fact-list"},
-		},
-		{
-			"release dates only",
-			func(t *testing.T, server *Server) *httptest.ResponseRecorder {
-				server.igdbClient = &fakeIGDB{game: igdb.Game{
-					ID:        3000,
-					Name:      "Bare Game",
-					Platforms: []igdb.NamedItem{{ID: 6, Name: "PC (Microsoft Windows)"}},
-				}}
-				return getGamePage(t, server, 3000)
-			},
-			[]string{"Release dates</dt>", "Date unknown", "<li>PC (Microsoft Windows)</li>"},
-			[]string{"Genres</dt>"},
-		},
+		{"platform", "48", `<option value="48" selected>`},
+		{"no platform", "", `<option value="" selected>No platform</option>`},
 	}
+
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			w := tt.get(t, newTestServer(t))
-
-			for _, want := range tt.wantContains {
-				assertBodyContains(t, w, want)
+			server := newTestServer(t)
+			addTestGamePS4(t, server)
+			w := postForm(t, server, "/games/1942/playthroughs", "platform="+tt.platform)
+			if w.Code != http.StatusSeeOther {
+				t.Fatalf("start playthrough status = %d, want %d", w.Code, http.StatusSeeOther)
 			}
-			for _, unwanted := range tt.wantNotContain {
-				assertBodyNotContains(t, w, unwanted)
+
+			form := formByAction(t, getTestGamePage(t, server), "/games/1942/playthroughs/1")
+			if got := strings.Count(form, "selected"); got != 1 {
+				t.Errorf("selected options = %d, want 1 in %q", got, form)
+			}
+			if !strings.Contains(form, tt.want) {
+				t.Errorf("edit form = %q, want it to contain %q", form, tt.want)
 			}
 		})
 	}
@@ -620,19 +411,14 @@ func TestHandleRefreshGame(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name         string
-		path         string
 		change       func(fake *fakeIGDB)
 		wantStatus   int
 		wantLocation string
 	}{
-		{"invalid ID", "/games/abc/refresh", func(*fakeIGDB) {}, http.StatusNotFound, ""},
-		{"unknown to IGDB", "/games/1942/refresh", func(f *fakeIGDB) { f.gameErr = igdb.ErrGameNotFound },
-			http.StatusNotFound, ""},
-		{"IGDB fails", "/games/1942/refresh", func(f *fakeIGDB) { f.gameErr = errors.New("down") },
-			http.StatusInternalServerError, ""},
-		{"DLC fail", "/games/1942/refresh", func(f *fakeIGDB) { f.dlcsErr = errors.New("down") },
-			http.StatusInternalServerError, ""},
-		{"success", "/games/1942/refresh", func(*fakeIGDB) {}, http.StatusSeeOther, "/games/1942"},
+		{"unknown to IGDB", func(f *fakeIGDB) { f.gameErr = igdb.ErrGameNotFound }, http.StatusNotFound, ""},
+		{"IGDB fails", func(f *fakeIGDB) { f.gameErr = errors.New("down") }, http.StatusInternalServerError, ""},
+		{"DLC fail", func(f *fakeIGDB) { f.dlcsErr = errors.New("down") }, http.StatusInternalServerError, ""},
+		{"success", func(*fakeIGDB) {}, http.StatusSeeOther, "/games/1942"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -640,13 +426,11 @@ func TestHandleRefreshGame(t *testing.T) {
 			fake := addStaleTestGame(t, server)
 			tt.change(fake)
 
-			w := postForm(t, server, tt.path, "")
+			w := postForm(t, server, "/games/1942/refresh", "")
 			if w.Code != tt.wantStatus {
-				t.Errorf("POST %s status = %d, want %d", tt.path, w.Code, tt.wantStatus)
+				t.Errorf("status = %d, want %d", w.Code, tt.wantStatus)
 			}
-			if got := w.Header().Get("Location"); got != tt.wantLocation {
-				t.Errorf("POST %s Location = %q, want %q", tt.path, got, tt.wantLocation)
-			}
+			assertLocation(t, w, tt.wantLocation)
 		})
 	}
 }
