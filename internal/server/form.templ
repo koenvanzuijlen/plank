@@ -7,3 +7,16 @@ templ formError(message string) {
 		{ message }
 	</p>
 }
+
+// newPasswordInput is the input for a new password, with the form field name. The browser offers to make a password and
+// checks the minimum length.
+templ newPasswordInput(name string) {
+	<input
+		class="input"
+		type="password"
+		name={ name }
+		autocomplete="new-password"
+		required
+		minlength={ minPasswordLength }
+	/>
+}

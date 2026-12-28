@@ -76,7 +76,7 @@ templ adminUser(user database.User, self bool) {
 					<form class="stacked-form" method="post" action={ base + "/password" }>
 						<label class="field">
 							New password
-							<input class="input" type="password" name="password" autocomplete="new-password" required minlength="12"/>
+							@newPasswordInput("password")
 						</label>
 						<button class="button" type="submit">Save password</button>
 					</form>
@@ -104,7 +104,7 @@ templ adminUserCreateForm(page adminUsersPage) {
 		</label>
 		<label class="field">
 			Password
-			<input class="input" type="password" name="password" autocomplete="new-password" required minlength="12"/>
+			@newPasswordInput("password")
 		</label>
 		<label class="field">
 			Role

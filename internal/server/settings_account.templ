@@ -32,11 +32,11 @@ templ settingsAccountView(page settingsAccountPage) {
 				</label>
 				<label class="field">
 					New password
-					<input class="input" type="password" name="new_password" autocomplete="new-password" required minlength="12"/>
+					@newPasswordInput("new_password")
 				</label>
 				<label class="field">
 					Repeat new password
-					<input class="input" type="password" name="new_password_confirm" autocomplete="new-password" required minlength="12"/>
+					@newPasswordInput("new_password_confirm")
 				</label>
 				<button class="button" type="submit">Change password</button>
 			</form>
