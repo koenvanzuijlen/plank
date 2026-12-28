@@ -167,6 +167,7 @@ func TestOutcomeChartItems(t *testing.T) {
 	want := []barChartItem{
 		{Label: "In progress", Value: 0, Outcome: "playing", Tooltip: []string{"In progress", "0 playthroughs"}},
 		{Label: "Completed", Value: 3, Outcome: "completed", Tooltip: []string{"Completed", "3 playthroughs"}},
+		{Label: "Shelved", Value: 0, Outcome: "shelved", Tooltip: []string{"Shelved", "0 playthroughs"}},
 		{Label: "Retired", Value: 1, Outcome: "retired", Tooltip: []string{"Retired", "1 playthrough"}},
 		{Label: "Abandoned", Value: 0, Outcome: "abandoned", Tooltip: []string{"Abandoned", "0 playthroughs"}},
 	}

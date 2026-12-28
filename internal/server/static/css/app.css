@@ -996,6 +996,11 @@
     --outcome-chroma: var(--chroma-completed);
   }
 
+  .outcome-color--shelved {
+    --outcome-hue: var(--hue-shelved);
+    --outcome-chroma: var(--chroma-shelved);
+  }
+
   .outcome-color--retired {
     --outcome-hue: var(--hue-retired);
     --outcome-chroma: var(--chroma-retired);

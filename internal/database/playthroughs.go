@@ -28,6 +28,7 @@ type PlaythroughOutcome string
 const (
 	PlaythroughOutcomePlaying   PlaythroughOutcome = "playing"
 	PlaythroughOutcomeCompleted PlaythroughOutcome = "completed"
+	PlaythroughOutcomeShelved   PlaythroughOutcome = "shelved"
 	PlaythroughOutcomeRetired   PlaythroughOutcome = "retired"
 	PlaythroughOutcomeAbandoned PlaythroughOutcome = "abandoned"
 )
@@ -36,6 +37,7 @@ const (
 var PlaythroughOutcomes = []PlaythroughOutcome{
 	PlaythroughOutcomePlaying,
 	PlaythroughOutcomeCompleted,
+	PlaythroughOutcomeShelved,
 	PlaythroughOutcomeRetired,
 	PlaythroughOutcomeAbandoned,
 }
@@ -107,9 +109,10 @@ func (s *Store) StartPlaythrough(
 }
 
 // SetPlaythroughOutcome sets the outcome of a playthrough and updates finished_at to match. When this ends the last
-// playing playthrough of a game that is playing, the game status becomes the outcome. Setting the same outcome again is
-// a no-op. Returns ErrInvalidPlaythroughOutcome if the outcome is unknown, ErrUserGameNotFound if the game isn't in the
-// library, or ErrPlaythroughNotFound if the playthrough doesn't belong to it.
+// playing playthrough of a game that is playing, the game status becomes the outcome. When this resumes a shelved
+// playthrough of a shelved game, the game status becomes playing. Setting the same outcome again is a no-op. Returns
+// ErrInvalidPlaythroughOutcome if the outcome is unknown, ErrUserGameNotFound if the game isn't in the library, or
+// ErrPlaythroughNotFound if the playthrough doesn't belong to it.
 func (s *Store) SetPlaythroughOutcome(
 	ctx context.Context,
 	userID,
@@ -147,12 +150,12 @@ func (s *Store) SetPlaythroughOutcome(
 			return fmt.Errorf("update playthrough outcome: %w", err)
 		}
 
-		otherPlaying, err := q.CountPlayingPlaythroughs(ctx, userGame.ID)
+		playingCount, err := q.CountPlayingPlaythroughs(ctx, userGame.ID)
 		if err != nil {
 			return fmt.Errorf("count playthroughs: %w", err)
 		}
 
-		nextStatus, ok := statusAfterOutcomeChange(currentOutcome, outcome, gameStatusFrom(userGame.Status), otherPlaying)
+		nextStatus, ok := statusAfterOutcomeChange(currentOutcome, outcome, gameStatusFrom(userGame.Status), playingCount)
 		if ok {
 			err = q.UpdateUserGameStatus(ctx, dbgen.UpdateUserGameStatusParams{
 				ID:     userGame.ID,
@@ -275,14 +278,22 @@ func finishedAtFor(from, to PlaythroughOutcome, current *time.Time, now time.Tim
 	return current
 }
 
-// statusAfterOutcomeChange returns the game status after a playthrough's outcome changes, and whether it changes at
-// all. It only changes when the last playing playthrough of a game that is playing ends; the new status is then the
-// outcome.
-func statusAfterOutcomeChange(from, to PlaythroughOutcome, status GameStatus, otherPlaying int64) (GameStatus, bool) {
-	if from != PlaythroughOutcomePlaying || to == PlaythroughOutcomePlaying || status != GameStatusPlaying || otherPlaying > 0 {
-		return status, false
+// statusAfterOutcomeChange returns the game status after a playthrough's outcome changes from `from` to `to`, and
+// whether it changes at all. playingCount is the number of playthroughs of the game in progress after the change. When
+// the last playing playthrough of a game that is playing ends, the status becomes the outcome. When a shelved
+// playthrough of a shelved game goes back to playing, the status becomes playing.
+func statusAfterOutcomeChange(from, to PlaythroughOutcome, status GameStatus, playingCount int64) (GameStatus, bool) {
+	ended := from == PlaythroughOutcomePlaying && to != PlaythroughOutcomePlaying
+	if ended && status == GameStatusPlaying && playingCount == 0 {
+		return GameStatus(to), true
 	}
-	return GameStatus(to), true
+
+	resumed := from == PlaythroughOutcomeShelved && to == PlaythroughOutcomePlaying
+	if resumed && status == GameStatusShelved {
+		return GameStatusPlaying, true
+	}
+
+	return status, false
 }
 
 // optionalDateOf returns the calendar date of t in its own location, as midnight UTC. Returns nil if the input is nil.
