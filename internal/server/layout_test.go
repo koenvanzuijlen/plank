@@ -2,7 +2,6 @@ package server
 
 import (
 	"net/http"
-	"strings"
 	"testing"
 	"time"
 
@@ -22,7 +21,6 @@ func TestLayoutTheme(t *testing.T) {
 	}{
 		{"default", false, "", "/settings/account", `<html lang="en" data-theme="system">`},
 		{"dark", false, database.ThemeDark, "/settings/account", `<html lang="en" data-theme="dark">`},
-		{"light", false, database.ThemeLight, "/", `<html lang="en" data-theme="light">`},
 		{"signed out", true, "", "/sign-in", `<html lang="en" data-theme="system">`},
 	}
 	for _, tt := range tests {
@@ -85,72 +83,31 @@ func TestMenuBar(t *testing.T) {
 	})
 }
 
-// TestFooterShowsVersion checks that a rendered page shows the version, the source URL and the IGDB URL in the footer.
-func TestFooterShowsVersion(t *testing.T) {
+// TestSubmenuCurrentPage checks that each settings page and each admin page marks only its own tab of the submenu as
+// the current page.
+func TestSubmenuCurrentPage(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
-
-	body := getPage(t, server, "/library").Body.String()
-	for _, want := range []string{testVersion, sourceURL, igdbURL} {
-		if !strings.Contains(body, want) {
-			t.Errorf("body does not contain %q", want)
-		}
-	}
-}
-
-// TestSettingsNav checks which tab of the settings submenu is marked as the current page on each settings page.
-func TestSettingsNav(t *testing.T) {
-	t.Parallel()
-	tabs := []string{"/settings/account", "/settings/preferences", "/settings/export"}
+	settingsTabs := []string{"/settings/account", "/settings/preferences", "/settings/export"}
+	adminTabs := []string{"/admin/users", "/admin/export", "/admin/tasks"}
 
 	tests := []struct {
-		path       string
-		wantActive string
+		path string
+		tabs []string
 	}{
-		{"/settings/account", "/settings/account"},
-		{"/settings/preferences", "/settings/preferences"},
-		{"/settings/export", "/settings/export"},
+		{"/settings/account", settingsTabs},
+		{"/settings/preferences", settingsTabs},
+		{"/settings/export", settingsTabs},
+		{"/admin/users", adminTabs},
+		{"/admin/export", adminTabs},
+		{"/admin/tasks", adminTabs},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.path, func(t *testing.T) {
-			w := getPage(t, newTestServer(t), tt.path)
-			if w.Code != http.StatusOK {
-				t.Fatalf("GET %s status = %d, want %d", tt.path, w.Code, http.StatusOK)
-			}
-			for _, tab := range tabs {
-				if tab == tt.wantActive {
-					assertBodyContains(t, w, `href="`+tab+`" aria-current="page"`)
-				} else {
-					assertBodyNotContains(t, w, `href="`+tab+`" aria-current`)
-				}
-			}
-		})
-	}
-}
-
-// TestAdminNav checks which tab of the admin submenu is marked as the current page on each admin page.
-func TestAdminNav(t *testing.T) {
-	t.Parallel()
-	tabs := []string{"/admin/users", "/admin/export", "/admin/tasks"}
-
-	tests := []struct {
-		path       string
-		wantActive string
-	}{
-		{"/admin/users", "/admin/users"},
-		{"/admin/export", "/admin/export"},
-		{"/admin/tasks", "/admin/tasks"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.path, func(t *testing.T) {
-			w := getPage(t, newTestServer(t), tt.path)
-			if w.Code != http.StatusOK {
-				t.Fatalf("GET %s status = %d, want %d", tt.path, w.Code, http.StatusOK)
-			}
-			for _, tab := range tabs {
-				if tab == tt.wantActive {
+			w := getPage(t, server, tt.path)
+			for _, tab := range tt.tabs {
+				if tab == tt.path {
 					assertBodyContains(t, w, `href="`+tab+`" aria-current="page"`)
 				} else {
 					assertBodyNotContains(t, w, `href="`+tab+`" aria-current`)

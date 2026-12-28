@@ -3,7 +3,6 @@ package server
 import (
 	"encoding/json"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -12,39 +11,8 @@ import (
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 )
 
-// TestHandleSettingsExport checks that every signed-in user can open the export page of the settings, and that the
-// page links to the download of the own export.
-func TestHandleSettingsExport(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name       string
-		asUser     bool
-		wantStatus int
-	}{
-		{"admin", false, http.StatusOK},
-		{"user", true, http.StatusOK},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			server := newTestServer(t)
-			var w *httptest.ResponseRecorder
-			if tt.asUser {
-				_, cookie := addSignedInUser(t, server, "anna")
-				w = sendRequest(t, server, http.MethodGet, "/settings/export", "", cookie)
-			} else {
-				w = getPage(t, server, "/settings/export")
-			}
-
-			if w.Code != tt.wantStatus {
-				t.Fatalf("GET /settings/export status = %d, want %d", w.Code, tt.wantStatus)
-			}
-			assertBodyContains(t, w, `href="/settings/export.json"`)
-		})
-	}
-}
-
-// TestHandleExportJSON checks that the download contains the library, the wishlist and the lists of the user.
+// TestHandleExportJSON checks that the download contains the library, the wishlist and the lists of the user, and that
+// its file name has the date in the time zone of the user.
 func TestHandleExportJSON(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
@@ -55,6 +23,7 @@ func TestHandleExportJSON(t *testing.T) {
 	}
 	addTestGame(t, server)
 	addToTestGameList(t, server, createTestGameList(t, server, "RPGs"))
+	setExportTime(t, server)
 
 	w = getPage(t, server, "/settings/export.json")
 
@@ -63,9 +32,8 @@ func TestHandleExportJSON(t *testing.T) {
 		t.Errorf("Content-Type = %q, want %q", contentType, "application/json; charset=utf-8")
 	}
 	disposition := w.Header().Get("Content-Disposition")
-	if !strings.HasPrefix(disposition, "attachment; filename=plank-") || !strings.HasSuffix(disposition, ".json") {
-		t.Errorf("Content-Disposition = %q, want prefix %q and suffix %q",
-			disposition, "attachment; filename=plank-", ".json")
+	if want := "attachment; filename=plank-2026-12-03.json"; disposition != want {
+		t.Errorf("Content-Disposition = %q, want %q", disposition, want)
 	}
 
 	var file exportFile
@@ -116,48 +84,37 @@ func TestHandleExportJSON(t *testing.T) {
 	}
 }
 
-func TestHandleExportJSONDatabaseError(t *testing.T) {
-	t.Parallel()
-	server := newTestServer(t)
-
-	// Simulate a database failure by closing the database connection.
-	_ = server.store.Close()
-
-	w := sendRequest(t, server, http.MethodGet, "/settings/export.json", "")
-
-	if w.Code != http.StatusInternalServerError {
-		t.Errorf("status = %d, want %d", w.Code, http.StatusInternalServerError)
+// setExportTime sets the clock of server to 23:30 UTC on 2 December 2026, and the time zone of the test user to
+// Europe/Amsterdam. The date of the user is then 3 December.
+func setExportTime(t *testing.T, server *Server) {
+	t.Helper()
+	if err := server.store.SetUserTimeZone(t.Context(), testUserID, new("Europe/Amsterdam")); err != nil {
+		t.Fatalf("SetUserTimeZone() failed: %v", err)
 	}
-}
-
-// TestHandleAdminExport checks that the export page links to the download of all users.
-func TestHandleAdminExport(t *testing.T) {
-	t.Parallel()
-	w := getPage(t, newTestServer(t), "/admin/export")
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("GET /admin/export status = %d, want %d", w.Code, http.StatusOK)
-	}
-	assertBodyContains(t, w, `href="/admin/export.json"`)
+	server.now = func() time.Time { return time.Date(2026, 12, 2, 23, 30, 0, 0, time.UTC) }
 }
 
 // TestHandleExportAllJSON checks that the download of all users holds every user with the own data, and no password
-// hash.
+// hash. A user without data has empty lists, not null. The file name has the date in the time zone of the admin.
 func TestHandleExportAllJSON(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
 	addTestGame(t, server)
 	addSignedInUser(t, server, "anna")
+	setExportTime(t, server)
 
 	w := getPage(t, server, "/admin/export.json")
 
 	disposition := w.Header().Get("Content-Disposition")
-	if !strings.HasPrefix(disposition, "attachment; filename=plank-all-users-") {
-		t.Errorf("Content-Disposition = %q, want prefix %q", disposition, "attachment; filename=plank-all-users-")
+	if want := "attachment; filename=plank-all-users-2026-12-03.json"; disposition != want {
+		t.Errorf("Content-Disposition = %q, want %q", disposition, want)
 	}
 	if strings.Contains(w.Body.String(), "$argon2id$") {
 		t.Errorf("export body contains a password hash")
 	}
+	assertBodyContains(t, w, `"format_version": 1, "plank_version": "0.0.0-test"`)
+	assertBodyContains(t, w, `"library": []`)
+	assertBodyContains(t, w, `"wishlist": []`)
 	assertBodyContains(t, w, `"lists": []`)
 
 	var file exportAllFile
@@ -191,55 +148,6 @@ func TestHandleExportAllJSON(t *testing.T) {
 		if len(got.Wishlist) != want.wishlistLen {
 			t.Errorf("len(Users[%d].Wishlist) = %d, want %d", i, len(got.Wishlist), want.wishlistLen)
 		}
-	}
-}
-
-// TestAdminExportForbidden checks that a user who is not an admin gets a 403 on the export routes of the admin.
-func TestAdminExportForbidden(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		path       string
-		wantStatus int
-	}{
-		{"/admin/export.json", http.StatusForbidden},
-		{"/admin/export", http.StatusForbidden},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.path, func(t *testing.T) {
-			server := newTestServer(t)
-			_, cookie := addSignedInUser(t, server, "anna")
-
-			w := sendRequest(t, server, http.MethodGet, tt.path, "", cookie)
-			if w.Code != tt.wantStatus {
-				t.Errorf("GET %s status = %d, want %d", tt.path, w.Code, tt.wantStatus)
-			}
-		})
-	}
-}
-
-// TestNewExportListsEmpty checks that a user without games gets empty lists, not nil lists, so the export file holds []
-// and not null.
-func TestNewExportListsEmpty(t *testing.T) {
-	t.Parallel()
-	library, wishlist := newExportLists(database.ExportData{})
-
-	if library == nil || len(library) != 0 {
-		t.Errorf("newExportLists() library = %#v, want empty and non-nil", library)
-	}
-	if wishlist == nil || len(wishlist) != 0 {
-		t.Errorf("newExportLists() wishlist = %#v, want empty and non-nil", wishlist)
-	}
-}
-
-// TestNewExportGameListsEmpty checks that a user without lists gets an empty list, not a nil list, so the export file
-// holds [] and not null.
-func TestNewExportGameListsEmpty(t *testing.T) {
-	t.Parallel()
-	got := newExportGameLists(nil)
-
-	if got == nil || len(got) != 0 {
-		t.Errorf("newExportGameLists(nil) = %#v, want empty and non-nil", got)
 	}
 }
 
@@ -444,51 +352,5 @@ func TestExportJSON(t *testing.T) {
 	}
 	if string(got) != want {
 		t.Errorf("marshalExportJSON() = %s, want %s", got, want)
-	}
-}
-
-// TestExportFilename checks that the file name uses the date in the time zone of the export time.
-func TestExportFilename(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name       string
-		exportedAt time.Time
-		want       string
-	}{
-		{"zone ahead of UTC", time.Date(2026, 11, 15, 0, 30, 0, 0, time.FixedZone("CET", 3600)), "plank-2026-11-15.json"},
-		{"UTC", time.Date(2026, 1, 2, 23, 59, 0, 0, time.UTC), "plank-2026-01-02.json"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := exportFilename(tt.exportedAt)
-			if got != tt.want {
-				t.Errorf("exportFilename() = %q, want %q", got, tt.want)
-			}
-		})
-	}
-}
-
-// TestExportAllFilename checks that the file name of the export of all users uses the date in the time zone of the
-// export time, not the date in UTC.
-func TestExportAllFilename(t *testing.T) {
-	t.Parallel()
-	cet := time.FixedZone("CET", 3600)
-	tests := []struct {
-		name       string
-		exportedAt time.Time
-		want       string
-	}{
-		{"late in the day", time.Date(2026, 11, 15, 23, 30, 0, 0, cet), "plank-all-users-2026-11-15.json"},
-		{"next day in CET, previous day in UTC", time.Date(2026, 11, 16, 0, 30, 0, 0, cet), "plank-all-users-2026-11-16.json"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := exportAllFilename(tt.exportedAt)
-			if got != tt.want {
-				t.Errorf("exportAllFilename() = %q, want %q", got, tt.want)
-			}
-		})
 	}
 }

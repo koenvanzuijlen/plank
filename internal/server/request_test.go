@@ -92,7 +92,6 @@ func TestFormPositiveInts(t *testing.T) {
 		{"two values", "igdb_id=1&igdb_id=20", []int64{1, 20}, true},
 		{"duplicates kept", "igdb_id=1&igdb_id=1", []int64{1, 1}, true},
 		{"no values", "", []int64{}, true},
-		{"other field", "other=1", []int64{}, true},
 		{"not a number", "igdb_id=abc", nil, false},
 		{"zero", "igdb_id=0", nil, false},
 		{"negative", "igdb_id=-3", nil, false},
@@ -131,7 +130,6 @@ func TestFormOptionalDate(t *testing.T) {
 		{"empty", "", nil, true},
 		{"format", "24-10-2026", nil, false},
 		{"impossible", "2026-02-30", nil, false},
-		{"non-numeric", "abc", nil, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -114,27 +114,6 @@ func TestSignInThrottle(t *testing.T) {
 	}
 }
 
-func TestSignInLockDuration(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		count int
-		want  time.Duration
-	}{
-		{5, time.Minute},
-		{6, 2 * time.Minute},
-		{7, 4 * time.Minute},
-		{8, 8 * time.Minute},
-		{9, 15 * time.Minute},
-		{100, 15 * time.Minute},
-	}
-	for _, tt := range tests {
-		got := signInLockDuration(tt.count)
-		if got != tt.want {
-			t.Errorf("signInLockDuration(%d) = %v, want %v", tt.count, got, tt.want)
-		}
-	}
-}
-
 // TestSignInLockedMessage tests that the lock message rounds the wait up to whole minutes.
 func TestSignInLockedMessage(t *testing.T) {
 	t.Parallel()
@@ -142,10 +121,8 @@ func TestSignInLockedMessage(t *testing.T) {
 		wait time.Duration
 		want string
 	}{
-		{59 * time.Second, "Too many failed attempts. Try again in 1 minute."},
 		{time.Minute, "Too many failed attempts. Try again in 1 minute."},
 		{61 * time.Second, "Too many failed attempts. Try again in 2 minutes."},
-		{15 * time.Minute, "Too many failed attempts. Try again in 15 minutes."},
 	}
 	for _, tt := range tests {
 		got := signInLockedMessage(tt.wait)

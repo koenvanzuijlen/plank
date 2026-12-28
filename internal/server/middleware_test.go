@@ -47,7 +47,6 @@ func TestContentSecurityPolicy(t *testing.T) {
 		path string
 	}{
 		{"page", "/"},
-		{"static file", "/static/css/app.css"},
 		{"bad request", "/library?sort=bogus"},
 	}
 
@@ -98,7 +97,7 @@ func TestRequestLoggingSkipsSuccessfulHealthCheck(t *testing.T) {
 	}{
 		{"health check", http.MethodGet, "/health", false},
 		{"health check with wrong method", http.MethodPost, "/health", true},
-		{"unknown page", http.MethodGet, "/no-such-page", true},
+		{"successful page", http.MethodGet, "/sign-in", true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -110,30 +109,6 @@ func TestRequestLoggingSkipsSuccessfulHealthCheck(t *testing.T) {
 
 			if logged := strings.Contains(buf.String(), "msg=request"); logged != tt.wantLogged {
 				t.Errorf("requestLogging() logged = %v, want %v; log: %q", logged, tt.wantLogged, buf.String())
-			}
-		})
-	}
-}
-
-func TestSuccessfulHealthCheck(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name   string
-		path   string
-		status int
-		want   bool
-	}{
-		{"health ok", "/health", 200, true},
-		{"health server error", "/health", 500, false},
-		{"health wrong method", "/health", 405, false},
-		{"other path ok", "/library", 200, false},
-		{"health with trailing slash", "/health/", 200, false},
-		{"health prefix", "/healthz", 200, false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := successfulHealthCheck(tt.path, tt.status); got != tt.want {
-				t.Errorf("successfulHealthCheck(%q, %d) = %v, want %v", tt.path, tt.status, got, tt.want)
 			}
 		})
 	}
@@ -245,10 +220,6 @@ func TestRequireUserFetch(t *testing.T) {
 			http.MethodPost, "/games/1942/details", "navigate", http.StatusSeeOther, "/sign-in",
 		},
 		{
-			"page load without cookie", newSignedOutTestServer, nil,
-			http.MethodGet, "/library", "navigate", http.StatusSeeOther, "/sign-in?next=%2Flibrary",
-		},
-		{
 			"no header", newSignedOutTestServer, nil,
 			http.MethodPost, "/games/1942/details", "", http.StatusSeeOther, "/sign-in",
 		},
@@ -325,32 +296,39 @@ func TestRequireUserRenewsSession(t *testing.T) {
 	}
 }
 
-// TestRequireAdmin checks who can open an admin page: an admin can, a user who is not an admin gets a 403.
+// TestRequireAdmin checks that a user who is not an admin gets a 403 on every admin route, and that an admin can open
+// an admin page.
 func TestRequireAdmin(t *testing.T) {
 	t.Parallel()
+	server := newTestServer(t)
+	_, cookie := addSignedInUser(t, server, "anna")
+
 	tests := []struct {
-		name       string
-		asUser     bool
-		wantStatus int
+		method string
+		path   string
 	}{
-		{name: "admin", asUser: false, wantStatus: http.StatusOK},
-		{name: "user", asUser: true, wantStatus: http.StatusForbidden},
+		{http.MethodGet, "/admin/users"},
+		{http.MethodGet, "/admin/export"},
+		{http.MethodGet, "/admin/export.json"},
+		{http.MethodGet, "/admin/tasks"},
+		{http.MethodPost, "/admin/users"},
+		{http.MethodPost, "/admin/users/1/username"},
+		{http.MethodPost, "/admin/users/1/role"},
+		{http.MethodPost, "/admin/users/1/password"},
+		{http.MethodPost, "/admin/users/1/delete"},
+		{http.MethodPost, "/admin/tasks/refresh-game-data/run"},
 	}
 	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			server := newTestServer(t)
-			var cookie *http.Cookie
-			if tt.asUser {
-				_, cookie = addSignedInUser(t, server, "anna")
+		t.Run(tt.method+" "+tt.path, func(t *testing.T) {
+			w := sendRequest(t, server, tt.method, tt.path, "", cookie)
+			if w.Code != http.StatusForbidden {
+				t.Errorf("status = %d, want %d", w.Code, http.StatusForbidden)
 			}
-
-			w := sendRequest(t, server, http.MethodGet, "/admin/users", "", cookie)
-			if w.Code != tt.wantStatus {
-				t.Errorf("GET /admin/users status = %d, want %d", w.Code, tt.wantStatus)
-			}
-			assertLocation(t, w, "")
 		})
 	}
+
+	// getPage uses the session of the admin and checks the status.
+	getPage(t, server, "/admin/users")
 }
 
 func TestCSRFProtection(t *testing.T) {

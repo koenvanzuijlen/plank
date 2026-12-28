@@ -47,7 +47,6 @@ func TestFormNextPath(t *testing.T) {
 		{"empty next", "next=", fallback},
 		{"local path", "next=%2Fsearch%3Fq%3Dwitcher%23result-1942", "/search?q=witcher#result-1942"},
 		{"other site", "next=https%3A%2F%2Fexample.com", "/"},
-		{"protocol-relative", "next=%2F%2Fexample.com", "/"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

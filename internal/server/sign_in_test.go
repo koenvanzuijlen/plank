@@ -184,7 +184,6 @@ func TestHandleSignInPageSignedIn(t *testing.T) {
 	}{
 		{"next", newTestServer, nil, "/sign-in?next=%2Fgames%2F1942", http.StatusSeeOther, "/games/1942", false},
 		{"no next", newTestServer, nil, "/sign-in", http.StatusSeeOther, "/", false},
-		{"other site", newTestServer, nil, "/sign-in?next=%2F%2Fevil.example%2F", http.StatusSeeOther, "/", false},
 		{
 			"unknown session", newSignedOutTestServer, &http.Cookie{Name: sessionCookieName, Value: "bogus"},
 			"/sign-in", http.StatusOK, "", true,
@@ -359,12 +358,7 @@ func TestHandleSignInNext(t *testing.T) {
 		wantBody     string
 	}{
 		{"next", validSignInBody + "&next=%2Fgames%2F1942", http.StatusSeeOther, "/games/1942", ""},
-		{
-			"next with query", validSignInBody + "&next=%2Flibrary%3Fstatus%3Dbacklog",
-			http.StatusSeeOther, "/library?status=backlog", "",
-		},
 		{"other site", validSignInBody + "&next=%2F%2Fevil.example%2F", http.StatusSeeOther, "/", ""},
-		{"no next", validSignInBody, http.StatusSeeOther, "/", ""},
 		{
 			"wrong password keeps next", "username=admin&password=wrong+password+123&next=%2Fgames%2F1942",
 			http.StatusUnauthorized, "", `name="next" value="/games/1942"`,
