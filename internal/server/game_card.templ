@@ -4,13 +4,32 @@ import (
 	"github.com/koenvanzuijlen/plank/internal/database"
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 	"strconv"
+	"time"
 )
+
+// cardDetail is the line below the title of a game card. It shows Text, or Rating as a number of stars with a star
+// icon. At most one of them is set. The zero value shows no line.
+type cardDetail struct {
+	Text   string
+	Rating int64
+}
+
+// releaseYearDetail returns the card detail with the year of a release date, such as "2015", or the zero value if the
+// date is nil.
+func releaseYearDetail(releasedAt *time.Time) cardDetail {
+	if releasedAt == nil {
+		return cardDetail{}
+	}
+	return cardDetail{
+		Text: strconv.Itoa(releasedAt.Year()),
+	}
+}
 
 // libraryCard is the game card of a library entry on the home page, with its release year, status and rating.
 templ libraryCard(entry database.LibraryEntry) {
 	@gameCard(
 		entry.Game,
-		releaseYearLabel(entry.Game.ReleasedAt),
+		releaseYearDetail(entry.Game.ReleasedAt),
 		entry.Status,
 		entry.Rating,
 	)
@@ -19,38 +38,43 @@ templ libraryCard(entry database.LibraryEntry) {
 // gameCard is a link to the game page with the content of gameCardContent. detail is the line below the title, see
 // gameCardContent. The status and the rating show over the cover on hover and keyboard focus, and are part of the link
 // text.
-templ gameCard(game dbgen.Game, detail string, status database.GameStatus, rating int64) {
+templ gameCard(game dbgen.Game, detail cardDetail, status database.GameStatus, rating int64) {
 	<a href={ gameURL(game.IgdbID) } class="game-card">
 		@gameCardContent(game, detail, status, rating)
 	</a>
 }
 
 // gameSelectCard is the card of a game in select mode: a label with a checkbox named igdb_id and the card content with
-// the detail and the status of the game. It shows no rating, and is not a link.
-templ gameSelectCard(game dbgen.Game, detail string, status database.GameStatus) {
+// the detail and the status of the game. It shows no rating over the cover, and is not a link.
+templ gameSelectCard(game dbgen.Game, detail cardDetail, status database.GameStatus) {
 	<label class="game-card game-card--selectable">
 		<input class="game-card__checkbox" type="checkbox" name="igdb_id" value={ strconv.FormatInt(game.IgdbID, 10) }/>
 		@gameCardContent(game, detail, status, 0)
 	</label>
 }
 
-// gameCardContent is the inside of a game card: the cover, the title, detail in the line below the title, and the
-// status and the rating over the cover. An empty detail shows no line. A game without a cover shows a placeholder icon.
-// A non-empty status shows as a compact badge and a rating above zero shows as stars.
-templ gameCardContent(game dbgen.Game, detail string, status database.GameStatus, rating int64) {
+// gameCardContent is the inside of a game card: the cover, the title, the detail below the title, and the status and
+// the rating over the cover. A game without a cover shows a placeholder icon. A non-empty status shows as a compact
+// badge. A rating above zero shows as stars, unless detail already shows the rating.
+templ gameCardContent(game dbgen.Game, detail cardDetail, status database.GameStatus, rating int64) {
 	<span class="cover game-card__cover">
 		@coverImage(game.CoverUrl, true)
 	</span>
 	<span class="game-card__title">{ game.Title }</span>
-	if detail != "" {
-		<span class="text-muted text-small">{ detail }</span>
+	if detail.Text != "" {
+		<span class="text-muted text-small">{ detail.Text }</span>
+	}
+	if detail.Rating > 0 {
+		<span class="text-muted text-small">
+			@ratingStars(detail.Rating, true)
+		</span>
 	}
 	if status != "" {
 		<span class="game-card__status">
 			@gameStatusBadge(status, true)
 		</span>
 	}
-	if rating > 0 {
+	if rating > 0 && detail.Rating == 0 {
 		<span class="game-card__rating">
 			@ratingStars(rating, true)
 		</span>

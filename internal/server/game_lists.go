@@ -29,16 +29,19 @@ var gameListSorts = listSort[database.GameListEntry]{
 			Value:        "title",
 			Label:        "Title",
 			DefaultOrder: sortOrderAsc,
-			Date:         nil,
+			Compare:      nil,
 			Detail:       nil,
 		},
+		ratingSort(func(e database.GameListEntry) int64 { return e.Rating }),
 		addedSort(func(e database.GameListEntry) time.Time { return e.AddedAt }),
 		{
 			Value:        "released",
 			Label:        "Release date",
 			DefaultOrder: sortOrderAsc,
-			Date:         func(e database.GameListEntry) *time.Time { return e.Game.ReleasedAt },
-			Detail:       nil,
+			Compare: func(a, b database.GameListEntry, order sortOrder) int {
+				return compareNilLast(a.Game.ReleasedAt, b.Game.ReleasedAt, time.Time.Compare, order)
+			},
+			Detail: nil,
 		},
 	},
 }
@@ -107,7 +110,7 @@ func (server *Server) renderGameLists(w http.ResponseWriter, r *http.Request, st
 type gameListPage struct {
 	List            dbgen.GameList
 	Games           []database.GameListEntry
-	CardDetail      func(database.GameListEntry) string
+	CardDetail      func(database.GameListEntry) cardDetail
 	ListEmpty       bool
 	SortForm        sortFormData
 	ReturnURL       string

@@ -22,22 +22,28 @@ var librarySorts = listSort[database.LibraryEntry]{
 			Value:        "title",
 			Label:        "Title",
 			DefaultOrder: sortOrderAsc,
-			Date:         nil,
+			Compare:      nil,
 			Detail:       nil,
-		}, {
+		},
+		ratingSort(func(e database.LibraryEntry) int64 { return e.Rating }),
+		{
 			Value:        "started",
 			Label:        "Date started",
 			DefaultOrder: sortOrderDesc,
-			Date:         func(e database.LibraryEntry) *time.Time { return e.LastStartedAt },
-			Detail: func(e database.LibraryEntry, _ *time.Location) string {
+			Compare: func(a, b database.LibraryEntry, order sortOrder) int {
+				return compareNilLast(a.LastStartedAt, b.LastStartedAt, time.Time.Compare, order)
+			},
+			Detail: func(e database.LibraryEntry, _ *time.Location) cardDetail {
 				return dateDetail("Started", e.LastStartedAt)
 			},
 		}, {
 			Value:        "finished",
 			Label:        "Date finished",
 			DefaultOrder: sortOrderDesc,
-			Date:         func(e database.LibraryEntry) *time.Time { return e.LastFinishedAt },
-			Detail: func(e database.LibraryEntry, _ *time.Location) string {
+			Compare: func(a, b database.LibraryEntry, order sortOrder) int {
+				return compareNilLast(a.LastFinishedAt, b.LastFinishedAt, time.Time.Compare, order)
+			},
+			Detail: func(e database.LibraryEntry, _ *time.Location) cardDetail {
 				return dateDetail("Finished", e.LastFinishedAt)
 			},
 		},
@@ -52,7 +58,7 @@ var librarySorts = listSort[database.LibraryEntry]{
 // lists that a mass edit can add the games to.
 type libraryPage struct {
 	Games           []database.LibraryEntry
-	CardDetail      func(database.LibraryEntry) string
+	CardDetail      func(database.LibraryEntry) cardDetail
 	LibraryEmpty    bool
 	Statuses        []database.GameStatus
 	StatusToggles   []libraryStatusToggle

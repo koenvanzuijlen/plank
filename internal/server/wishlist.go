@@ -20,13 +20,15 @@ var wishlistSorts = listSort[database.WishlistEntry]{
 			Value:        "released",
 			Label:        "Release date",
 			DefaultOrder: sortOrderAsc,
-			Date:         func(e database.WishlistEntry) *time.Time { return e.Game.ReleasedAt },
-			Detail:       nil,
+			Compare: func(a, b database.WishlistEntry, order sortOrder) int {
+				return compareNilLast(a.Game.ReleasedAt, b.Game.ReleasedAt, time.Time.Compare, order)
+			},
+			Detail: nil,
 		}, {
 			Value:        "title",
 			Label:        "Title",
 			DefaultOrder: sortOrderAsc,
-			Date:         nil,
+			Compare:      nil,
 			Detail:       nil,
 		},
 		addedSort(func(e database.WishlistEntry) time.Time { return e.AddedAt }),
@@ -38,7 +40,7 @@ var wishlistSorts = listSort[database.WishlistEntry]{
 // the selected genre IGDB ID (0 for all genres), and the sort form.
 type wishlistPage struct {
 	Games         []database.WishlistEntry
-	CardDetail    func(database.WishlistEntry) string
+	CardDetail    func(database.WishlistEntry) cardDetail
 	WishlistEmpty bool
 	Genres        []dbgen.Genre
 	Genre         int64

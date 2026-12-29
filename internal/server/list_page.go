@@ -45,15 +45,15 @@ func (o sortOrder) Apply(c int) int {
 }
 
 // sortField is one sort of a list page: its query value, its label in the select, and the order without a query value
-// order. Date returns the date to sort by, or nil for an entry without one. A sort without Date sorts by title. Detail
-// returns the line below the title of a game card, with moments in the time zone loc, or an empty string for no line. A
-// sort without Detail shows the release year.
+// order. Compare compares two entries in the given order. Entries without a value are last in both orders, see
+// compareNilLast. A sort without Compare sorts by title. Detail returns the card detail of an entry, with moments in
+// the time zone loc. A sort without Detail shows the release year.
 type sortField[T any] struct {
 	Value        string
 	Label        string
 	DefaultOrder sortOrder
-	Date         func(T) *time.Time
-	Detail       func(entry T, loc *time.Location) string
+	Compare      func(a, b T, order sortOrder) int
+	Detail       func(entry T, loc *time.Location) cardDetail
 }
 
 // addedSort returns the sort "Date added" of a list page, newest first. addedAt returns the moment at which an entry
@@ -63,22 +63,44 @@ func addedSort[T any](addedAt func(T) time.Time) sortField[T] {
 		Value:        "added",
 		Label:        "Date added",
 		DefaultOrder: sortOrderDesc,
-		Date: func(e T) *time.Time {
-			return new(addedAt(e))
+		Compare: func(a, b T, order sortOrder) int {
+			return order.Apply(addedAt(a).Compare(addedAt(b)))
 		},
-		Detail: func(e T, loc *time.Location) string {
+		Detail: func(e T, loc *time.Location) cardDetail {
 			return dateDetail("Added", new(addedAt(e).In(loc)))
 		},
 	}
 }
 
-// dateDetail returns the card detail of a date, such as "Added 2 Feb 2026", or an empty string if the date is nil. The
+// dateDetail returns the card detail of a date, such as "Added 2 Feb 2026", or the zero value if the date is nil. The
 // day is the one in the time zone of the date.
-func dateDetail(word string, date *time.Time) string {
+func dateDetail(word string, date *time.Time) cardDetail {
 	if date == nil {
-		return ""
+		return cardDetail{}
 	}
-	return word + " " + shortDateLabel(*date)
+	return cardDetail{Text: word + " " + shortDateLabel(*date)}
+}
+
+// ratingSort returns the sort "Rating" of a list page, highest first. rating returns the rating of an entry, or 0 for
+// an entry without one.
+func ratingSort[T any](rating func(T) int64) sortField[T] {
+	optional := func(e T) *int64 {
+		if rating(e) == 0 {
+			return nil
+		}
+		return new(rating(e))
+	}
+	return sortField[T]{
+		Value:        "rating",
+		Label:        "Rating",
+		DefaultOrder: sortOrderDesc,
+		Compare: func(a, b T, order sortOrder) int {
+			return compareNilLast(optional(a), optional(b), cmp.Compare[int64], order)
+		},
+		Detail: func(e T, _ *time.Location) cardDetail {
+			return cardDetail{Rating: rating(e)}
+		},
+	}
 }
 
 // sortSelection is the sort of a list page as its URL holds it: the value of a sort field and the order.
@@ -153,8 +175,8 @@ func (s listSort[T]) Parse(values url.Values) (query listQuery, ok bool) {
 	}, true
 }
 
-// Sort sorts entries in place by selection and returns them. Entries without a date are last in both orders. Ties are
-// decided by title, then IGDB ID, both ascending. An unknown sort field gives the default sort.
+// Sort sorts entries in place by selection and returns them. Entries without a value for the sort are last in both
+// orders. Ties are decided by title, then IGDB ID, both ascending. An unknown sort field gives the default sort.
 func (s listSort[T]) Sort(entries []T, selection sortSelection) []T {
 	field := s.field(selection)
 	slices.SortFunc(entries, func(a, b T) int {
@@ -162,8 +184,8 @@ func (s listSort[T]) Sort(entries []T, selection sortSelection) []T {
 		gameB := s.Game(b)
 		byTitle := cmp.Compare(gameA.Title, gameB.Title)
 		primary := selection.Order.Apply(byTitle)
-		if field.Date != nil {
-			primary = compareDatesNilLast(field.Date(a), field.Date(b), selection.Order)
+		if field.Compare != nil {
+			primary = field.Compare(a, b, selection.Order)
 		}
 		return cmp.Or(primary, byTitle, cmp.Compare(gameA.IgdbID, gameB.IgdbID))
 	})
@@ -181,8 +203,8 @@ func (s listSort[T]) field(selection sortSelection) sortField[T] {
 	return s.Fields[index]
 }
 
-// compareDatesNilLast compares two optional dates in the given order. Nil dates are last in both orders.
-func compareDatesNilLast(a, b *time.Time, order sortOrder) int {
+// compareNilLast compares two optional values with compare, in the given order. Nil values are last in both orders.
+func compareNilLast[V any](a, b *V, compare func(a, b V) int, order sortOrder) int {
 	if a == nil && b == nil {
 		return 0
 	}
@@ -192,20 +214,20 @@ func compareDatesNilLast(a, b *time.Time, order sortOrder) int {
 	if b == nil {
 		return -1
 	}
-	return order.Apply(a.Compare(*b))
+	return order.Apply(compare(*a, *b))
 }
 
-// CardDetail returns the function that gives the card detail of an entry for selection: the text of the sort, or the
-// release year for a sort without a text. loc is the time zone of the user.
-func (s listSort[T]) CardDetail(selection sortSelection, loc *time.Location) func(T) string {
+// CardDetail returns the function that gives the card detail of an entry for selection: the detail of the sort, or the
+// release year for a sort without one. loc is the time zone of the user.
+func (s listSort[T]) CardDetail(selection sortSelection, loc *time.Location) func(T) cardDetail {
 	field := s.field(selection)
 	if field.Detail == nil {
-		return func(e T) string {
-			return releaseYearLabel(s.Game(e).ReleasedAt)
+		return func(e T) cardDetail {
+			return releaseYearDetail(s.Game(e).ReleasedAt)
 		}
 	}
 
-	return func(e T) string {
+	return func(e T) cardDetail {
 		return field.Detail(e, loc)
 	}
 }

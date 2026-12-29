@@ -18,7 +18,7 @@ func TestGameCardZeroValues(t *testing.T) {
 	tests := []struct {
 		name       string
 		game       dbgen.Game
-		detail     string
+		detail     cardDetail
 		status     database.GameStatus
 		rating     int64
 		wantBadge  bool
@@ -26,8 +26,8 @@ func TestGameCardZeroValues(t *testing.T) {
 		wantCover  bool
 		wantDetail bool
 	}{
-		{"all set", dbgen.Game{IgdbID: 1942, Title: "A", CoverUrl: &cover}, "Added 2 Feb 2026", "playing", 4, true, true, true, true},
-		{"zero values", dbgen.Game{IgdbID: 1942, Title: "A"}, "", "", 0, false, false, false, false},
+		{"all set", dbgen.Game{IgdbID: 1942, Title: "A", CoverUrl: &cover}, cardDetail{Text: "Added 2 Feb 2026"}, "playing", 4, true, true, true, true},
+		{"zero values", dbgen.Game{IgdbID: 1942, Title: "A"}, cardDetail{}, "", 0, false, false, false, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -52,5 +52,27 @@ func TestGameCardZeroValues(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestGameCardRatingDetail checks that a card with the rating as its detail shows the compact rating below the title
+// and not over the cover.
+func TestGameCardRatingDetail(t *testing.T) {
+	t.Parallel()
+	var buf bytes.Buffer
+	game := dbgen.Game{IgdbID: 1942, Title: "A"}
+	if err := gameCard(game, cardDetail{Rating: 9}, "", 9).Render(t.Context(), &buf); err != nil {
+		t.Fatalf("Render() failed: %v", err)
+	}
+	body := buf.String()
+
+	if got := strings.Count(body, `aria-label="4.5 out of 5"`); got != 1 {
+		t.Errorf("number of ratings = %d, want 1", got)
+	}
+	if !strings.Contains(body, "rating-stars--compact") {
+		t.Error("the detail does not show the compact rating, want the compact rating")
+	}
+	if strings.Contains(body, "game-card__rating") {
+		t.Error("the cover shows the rating, want no rating")
 	}
 }
