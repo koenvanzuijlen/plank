@@ -194,6 +194,7 @@ func TestHandleGameListFiltersByTitle(t *testing.T) {
 	}
 
 	w = getPage(t, server, "/lists/1?q=wild")
+	assertBodyContains(t, w, `name="q" value="wild"`)
 	assertBodyContains(t, w, `href="/games/1942"`)
 	assertBodyNotContains(t, w, `href="/games/194662"`)
 

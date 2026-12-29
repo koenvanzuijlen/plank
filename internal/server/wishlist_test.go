@@ -120,6 +120,7 @@ func TestHandleWishlistFiltersByTitle(t *testing.T) {
 	addTwoWishlistGames(t, server)
 
 	w := getPage(t, server, "/wishlist?q=wild")
+	assertBodyContains(t, w, `name="q" value="wild"`)
 	assertBodyContains(t, w, `href="/games/1942"`)
 	assertBodyNotContains(t, w, `href="/games/194662"`)
 }

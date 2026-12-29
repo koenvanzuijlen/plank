@@ -155,6 +155,7 @@ func TestHandleLibraryFiltersByTitle(t *testing.T) {
 	addBacklogAndCompletedGames(t, server)
 
 	w := getPage(t, server, "/library?q=wild")
+	assertBodyContains(t, w, `name="q" value="wild"`)
 	assertBodyContains(t, w, `href="/games/1942"`)
 	assertBodyNotContains(t, w, `href="/games/194662"`)
 }

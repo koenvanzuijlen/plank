@@ -1,7 +1,8 @@
 package server
 
-// wishlistView renders the wishlist page: the genre select, the sort form and the matching wishlisted games. Without
-// matching games, it shows a link to the search when the wishlist is empty, or a note that the filter matches no games.
+// wishlistView renders the wishlist page: the sort form with the title field and the genre select, and the matching
+// wishlisted games. Without matching games, it shows a link to the search when the wishlist is empty, or a note that
+// the filter matches no games.
 templ wishlistView(page wishlistPage) {
 	@layout("") {
 		<h1>Wishlist</h1>

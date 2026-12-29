@@ -9,8 +9,9 @@ package server
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
-// wishlistView renders the wishlist page: the genre select, the sort form and the matching wishlisted games. Without
-// matching games, it shows a link to the search when the wishlist is empty, or a note that the filter matches no games.
+// wishlistView renders the wishlist page: the sort form with the title field and the genre select, and the matching
+// wishlisted games. Without matching games, it shows a link to the search when the wishlist is empty, or a note that
+// the filter matches no games.
 func wishlistView(page wishlistPage) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context

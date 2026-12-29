@@ -201,17 +201,19 @@ type sortOption struct {
 	Label string
 }
 
-// sortFormData is the data of sortForm: the path of the page, the options with the selected value, and the order with
-// the link that reverses it.
+// sortFormData is the data of sortForm: the path of the page, the title filter, the options with the selected value,
+// and the order with the link that reverses it.
 type sortFormData struct {
 	Action         string
+	TitleFilter    string
 	Options        []sortOption
 	Selected       string
 	Order          sortOrder
 	OrderToggleURL string
 }
 
-// Form returns the data of the sort form of the page at action, with the sort of query and the link orderToggleURL.
+// Form returns the data of the sort form of the page at action, with the title filter and the sort of query, and the
+// link orderToggleURL.
 func (s listSort[T]) Form(action string, query listQuery, orderToggleURL string) sortFormData {
 	options := make([]sortOption, 0, len(s.Fields))
 	for _, field := range s.Fields {
@@ -222,6 +224,7 @@ func (s listSort[T]) Form(action string, query listQuery, orderToggleURL string)
 	}
 	return sortFormData{
 		Action:         action,
+		TitleFilter:    query.TitleFilter,
 		Options:        options,
 		Selected:       query.Sort.Field,
 		Order:          query.Sort.Order,

@@ -5,10 +5,22 @@ import (
 	"strconv"
 )
 
-// sortForm is the form with the sort select and the order toggle of a list page. Its children come first: the hidden
-// fields and the filters of the page. A change of a select submits the form. Without JavaScript, it has a button.
+// sortForm is the form with the title field, the sort select and the order toggle of a list page. Its children go after
+// the title field: the hidden fields and the other filters of the page. Enter in the title field or a change of a
+// select submits the form. Without JavaScript, it has a button.
 templ sortForm(data sortFormData) {
 	<form class="sort-form" method="get" action={ data.Action }>
+		<label class="field field--inline">
+			Title
+			<input
+				class="input input--small"
+				type="search"
+				name="q"
+				value={ data.TitleFilter }
+				autocomplete="off"
+				enterkeyhint="search"
+			/>
+		</label>
 		{ children... }
 		<label class="field field--inline">
 			Sort by
