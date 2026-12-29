@@ -40,12 +40,20 @@ run = [
 ]
 
 [tasks.fmt]
-description = "Format all files with Prettier and templ"
-run = ["prettier --write .", "go tool templ fmt -prettier-required ."]
+description = "Format all files with Prettier, sql-formatter and templ"
+run = [
+	"prettier --write .",
+	"node scripts/format-sql.mjs",
+	"go tool templ fmt -prettier-required .",
+]
 
 [tasks.fmt-check]
-description = "Check the format of all files with Prettier and templ"
-run = ["prettier --check .", "go tool templ fmt -fail -prettier-required ."]
+description = "Check the format of all files with Prettier, sql-formatter and templ"
+run = [
+	"prettier --check .",
+	"node scripts/format-sql.mjs --check",
+	"go tool templ fmt -fail -prettier-required .",
+]
 
 [tasks.lint]
 description = "Run linters with golangci-lint"

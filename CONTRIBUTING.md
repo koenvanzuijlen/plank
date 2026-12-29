@@ -25,23 +25,23 @@ docker build --build-arg VERSION=1.2.3 -t plank .
 
 ## Tasks
 
-| Task                      | What it does                                                      |
-| ------------------------- | ----------------------------------------------------------------- |
-| `mise run check`          | Runs all checks: generated code, format, lint and tests.          |
-| `mise run test`           | Runs all tests with the race detector.                            |
-| `mise run lint`           | Runs golangci-lint.                                               |
-| `mise run vulncheck`      | Checks for known vulnerabilities with govulncheck.                |
-| `mise run gen`            | Generates all Go code: the templ components and the queries.      |
-| `mise run gen-check`      | Checks that the generated Go code is current.                     |
-| `mise run gen-sql`        | Generates the query code in `dbgen` with sqlc.                    |
-| `mise run gen-templ`      | Generates the Go code of the templ components.                    |
-| `mise run gen-icons`      | Copies the Lucide icons in `icons.txt`.                           |
-| `mise run fmt`            | Formats all files with Prettier and templ.                        |
-| `mise run fmt-check`      | Checks the format of all files with Prettier and templ.           |
-| `mise run build`          | Builds the binary `plank` in the repository folder.               |
-| `mise run migrate-new`    | Creates a new migration.                                          |
-| `mise run migrate-status` | Shows which migrations ran on `plank.db` (or `DATABASE_PATH`).    |
-| `mise run migrate-down`   | Rolls back the last migration on `plank.db` (or `DATABASE_PATH`). |
+| Task                      | What it does                                                           |
+| ------------------------- | ---------------------------------------------------------------------- |
+| `mise run check`          | Runs all checks: generated code, format, lint and tests.               |
+| `mise run test`           | Runs all tests with the race detector.                                 |
+| `mise run lint`           | Runs golangci-lint.                                                    |
+| `mise run vulncheck`      | Checks for known vulnerabilities with govulncheck.                     |
+| `mise run gen`            | Generates all Go code: the templ components and the queries.           |
+| `mise run gen-check`      | Checks that the generated Go code is current.                          |
+| `mise run gen-sql`        | Generates the query code in `dbgen` with sqlc.                         |
+| `mise run gen-templ`      | Generates the Go code of the templ components.                         |
+| `mise run gen-icons`      | Copies the Lucide icons in `icons.txt`.                                |
+| `mise run fmt`            | Formats all files with Prettier, sql-formatter and templ.              |
+| `mise run fmt-check`      | Checks the format of all files with Prettier, sql-formatter and templ. |
+| `mise run build`          | Builds the binary `plank` in the repository folder.                    |
+| `mise run migrate-new`    | Creates a new migration.                                               |
+| `mise run migrate-status` | Shows which migrations ran on `plank.db` (or `DATABASE_PATH`).         |
+| `mise run migrate-down`   | Rolls back the last migration on `plank.db` (or `DATABASE_PATH`).      |
 
 CI runs these checks and govulncheck on every pull request. Run `mise run check` before you push.
 
@@ -64,13 +64,15 @@ CI runs these checks and govulncheck on every pull request. Run `mise run check`
 
 Migrations are in `internal/database/migrations`. A migration on `main` never changes: CI fails a pull request that edits, deletes or renames one. Add a new migration with `mise run migrate-new <name>`. Plank backs up the database before it runs new migrations.
 
-`mise run fmt` formats new migrations. `.prettierignore` lists the migrations that are older than the SQL formatting, so Prettier does not change them. When an update of Prettier or `prettier-plugin-sql` changes the layout of a migration on `main`, add that migration to `.prettierignore`.
+`mise run fmt` formats new migrations. `scripts/format-sql.mjs` lists the migrations that it skips, because a migration on `main` never changes. When an update of `sql-formatter` changes the layout of a migration on `main`, add that migration to `frozenMigrations` in the script.
 
 ## SQL
 
 ### Formatting
 
-Prettier formats the queries and the migrations with `prettier-plugin-sql`. `.prettierrc.json` holds the options. The option `paramTypes` marks `sqlc.arg(…)`, `sqlc.embed(…)` and `sqlc.slice(…)` as parameters, so the formatter does not put a space before the parenthesis. sqlc does not recognize these calls with a space.
+`scripts/format-sql.mjs` formats the queries and the migrations with [sql-formatter](https://github.com/sql-formatter-org/sql-formatter), and holds the options. The option `paramTypes` marks `sqlc.arg(…)`, `sqlc.embed(…)` and `sqlc.slice(…)` as parameters, so the formatter does not put a space before the parenthesis. sqlc does not recognize these calls with a space.
+
+VS Code formats SQL on save with the same script, through the extension Custom Local Formatters.
 
 Put the conditions of a join with more than one condition in parentheses, so the formatter indents them.
 

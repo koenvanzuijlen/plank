@@ -4,6 +4,6 @@
   "devDependencies": {
     "lucide-static": "1.96.0",
     "prettier": "3.10.3",
-    "prettier-plugin-sql": "0.20.0"
+    "sql-formatter": "15.10.1"
   }
 }
