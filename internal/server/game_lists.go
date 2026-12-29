@@ -25,13 +25,14 @@ var gameListSorts = listSort[database.GameListEntry]{
 		return e.Game
 	},
 	Fields: []sortField[database.GameListEntry]{
-		addedSort(func(e database.GameListEntry) time.Time { return e.AddedAt }),
 		{
 			Value:        "title",
 			Label:        "Title",
 			DefaultOrder: sortOrderAsc,
 			Date:         nil,
-		}, {
+		},
+		addedSort(func(e database.GameListEntry) time.Time { return e.AddedAt }),
+		{
 			Value:        "released",
 			Label:        "Release date",
 			DefaultOrder: sortOrderAsc,

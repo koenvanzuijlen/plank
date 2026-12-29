@@ -173,8 +173,8 @@ func TestHandleGameListShowsGames(t *testing.T) {
 	assertBodyContains(t, w, `href="/games/1942"`)
 	assertBodyContains(t, w, `aria-label="Backlog"`)
 	assertBodyContains(t, w, `Long games`)
-	assertBodyContains(t, w, `href="/lists/1?order=asc&amp;sort=added"`)
-	assertBodyContains(t, w, `href="/lists/1?order=desc&amp;select=true&amp;sort=added">Select</a>`)
+	assertBodyContains(t, w, `href="/lists/1?order=desc&amp;sort=title"`)
+	assertBodyContains(t, w, `href="/lists/1?order=asc&amp;select=true&amp;sort=title">Select</a>`)
 }
 
 // TestHandleGameListFiltersByTitle checks that the title filter hides the other games, and that an empty list and a
@@ -210,13 +210,13 @@ func TestHandleGameListSelectMode(t *testing.T) {
 	server := newTestServer(t)
 	addToTestGameList(t, server, createTestGameList(t, server, "RPGs"))
 
-	w := getPage(t, server, "/lists/1?select=true&sort=title")
+	w := getPage(t, server, "/lists/1?select=true&sort=added")
 	for _, want := range []string{
-		`action="/lists/1/remove?order=asc&amp;sort=title"`,
+		`action="/lists/1/remove?order=desc&amp;sort=added"`,
 		`name="igdb_id" value="1942"`,
 		`<input type="hidden" name="select" value="true">`,
-		`<option value="title" selected>`,
-		`href="/lists/1?order=asc&amp;sort=title">Cancel</a>`,
+		`<option value="added" selected>`,
+		`href="/lists/1?order=desc&amp;sort=added">Cancel</a>`,
 	} {
 		assertBodyContains(t, w, want)
 	}
@@ -229,9 +229,9 @@ func TestHandleGameListRemoveForm(t *testing.T) {
 	listID := createTestGameList(t, server, "RPGs")
 	addToTestGameList(t, server, listID)
 
-	w := getPage(t, server, "/lists/1?sort=title")
+	w := getPage(t, server, "/lists/1?sort=added")
 	form := formByAction(t, w, "/games/1942/lists/1/remove")
-	for _, want := range []string{`name="next"`, `value="/lists/1?order=asc&amp;sort=title"`} {
+	for _, want := range []string{`name="next"`, `value="/lists/1?order=desc&amp;sort=added"`} {
 		if !strings.Contains(form, want) {
 			t.Errorf("remove form = %q, want it to contain %q", form, want)
 		}
@@ -377,10 +377,10 @@ func TestHandleRemoveGamesFromGameList(t *testing.T) {
 	}{
 		{
 			name:         "two games",
-			path:         "/lists/1/remove?sort=title&order=asc",
+			path:         "/lists/1/remove?sort=added&order=desc",
 			body:         "igdb_id=1942&igdb_id=194662",
 			wantStatus:   http.StatusSeeOther,
-			wantLocation: "/lists/1?order=asc&sort=title",
+			wantLocation: "/lists/1?order=desc&sort=added",
 			wantIGDBIDs:  []int64{},
 		},
 		{
@@ -388,7 +388,7 @@ func TestHandleRemoveGamesFromGameList(t *testing.T) {
 			path:         "/lists/1/remove?select=true",
 			body:         "igdb_id=1942",
 			wantStatus:   http.StatusSeeOther,
-			wantLocation: "/lists/1?order=desc&sort=added",
+			wantLocation: "/lists/1?order=asc&sort=title",
 			wantIGDBIDs:  []int64{194662},
 		},
 		{
@@ -396,7 +396,7 @@ func TestHandleRemoveGamesFromGameList(t *testing.T) {
 			path:         "/lists/1/remove",
 			body:         "igdb_id=999",
 			wantStatus:   http.StatusSeeOther,
-			wantLocation: "/lists/1?order=desc&sort=added",
+			wantLocation: "/lists/1?order=asc&sort=title",
 			wantIGDBIDs:  []int64{1942, 194662},
 		},
 		{
@@ -405,7 +405,7 @@ func TestHandleRemoveGamesFromGameList(t *testing.T) {
 			path:         "/lists/1/remove",
 			body:         "igdb_id=1942",
 			wantStatus:   http.StatusSeeOther,
-			wantLocation: "/lists/1?order=desc&sort=added",
+			wantLocation: "/lists/1?order=asc&sort=title",
 			wantIGDBIDs:  []int64{1942, 194662},
 		},
 		{
@@ -626,12 +626,12 @@ func TestParseGameListQuery(t *testing.T) {
 		wantSort      sortSelection
 		wantSelecting bool
 	}{
-		{query: "", wantOK: true, wantSort: sortSelection{"added", "desc"}, wantSelecting: false},
-		{query: "sort=title", wantOK: true, wantSort: sortSelection{"title", "asc"}, wantSelecting: false},
+		{query: "", wantOK: true, wantSort: sortSelection{"title", "asc"}, wantSelecting: false},
+		{query: "sort=added", wantOK: true, wantSort: sortSelection{"added", "desc"}, wantSelecting: false},
 		{query: "sort=released&order=desc", wantOK: true, wantSort: sortSelection{"released", "desc"}, wantSelecting: false},
 		{query: "sort=bogus", wantOK: false},
 		{query: "order=bogus", wantOK: false},
-		{query: "select=true", wantOK: true, wantSort: sortSelection{"added", "desc"}, wantSelecting: true},
+		{query: "select=true", wantOK: true, wantSort: sortSelection{"title", "asc"}, wantSelecting: true},
 		{query: "select=yes", wantOK: false},
 	}
 
