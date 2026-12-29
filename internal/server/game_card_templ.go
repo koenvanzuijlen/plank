@@ -13,7 +13,26 @@ import (
 	"github.com/koenvanzuijlen/plank/internal/database"
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 	"strconv"
+	"time"
 )
+
+// cardDetail is the line below the title of a game card. It shows Text, or Rating as a number of stars with a star
+// icon. At most one of them is set. The zero value shows no line.
+type cardDetail struct {
+	Text   string
+	Rating int64
+}
+
+// releaseYearDetail returns the card detail with the year of a release date, such as "2015", or the zero value if the
+// date is nil.
+func releaseYearDetail(releasedAt *time.Time) cardDetail {
+	if releasedAt == nil {
+		return cardDetail{}
+	}
+	return cardDetail{
+		Text: strconv.Itoa(releasedAt.Year()),
+	}
+}
 
 // libraryCard is the game card of a library entry on the home page, with its release year, status and rating.
 func libraryCard(entry database.LibraryEntry) templ.Component {
@@ -35,7 +54,7 @@ func libraryCard(entry database.LibraryEntry) templ.Component {
 		ctx = templ.ClearChildren(ctx)
 		templ_7745c5c3_Err = gameCard(
 			entry.Game,
-			releaseYearLabel(entry.Game.ReleasedAt),
+			releaseYearDetail(entry.Game.ReleasedAt),
 			entry.Status,
 			entry.Rating,
 		).Render(ctx, templ_7745c5c3_Buffer)
@@ -49,7 +68,7 @@ func libraryCard(entry database.LibraryEntry) templ.Component {
 // gameCard is a link to the game page with the content of gameCardContent. detail is the line below the title, see
 // gameCardContent. The status and the rating show over the cover on hover and keyboard focus, and are part of the link
 // text.
-func gameCard(game dbgen.Game, detail string, status database.GameStatus, rating int64) templ.Component {
+func gameCard(game dbgen.Game, detail cardDetail, status database.GameStatus, rating int64) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -73,7 +92,7 @@ func gameCard(game dbgen.Game, detail string, status database.GameStatus, rating
 		var templ_7745c5c3_Var3 string
 		templ_7745c5c3_Var3, templ_7745c5c3_Err = templruntime.NewAttributeExpression(gameURL(game.IgdbID)).ResolveURL(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/server/game_card.templ`, Line: 23, Col: 31}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/server/game_card.templ`, Line: 42, Col: 31}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var3)
 		if templ_7745c5c3_Err != nil {
@@ -96,8 +115,8 @@ func gameCard(game dbgen.Game, detail string, status database.GameStatus, rating
 }
 
 // gameSelectCard is the card of a game in select mode: a label with a checkbox named igdb_id and the card content with
-// the detail and the status of the game. It shows no rating, and is not a link.
-func gameSelectCard(game dbgen.Game, detail string, status database.GameStatus) templ.Component {
+// the detail and the status of the game. It shows no rating over the cover, and is not a link.
+func gameSelectCard(game dbgen.Game, detail cardDetail, status database.GameStatus) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -121,7 +140,7 @@ func gameSelectCard(game dbgen.Game, detail string, status database.GameStatus) 
 		var templ_7745c5c3_Var5 string
 		templ_7745c5c3_Var5, templ_7745c5c3_Err = templruntime.NewAttributeExpression(strconv.FormatInt(game.IgdbID, 10)).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/server/game_card.templ`, Line: 32, Col: 110}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/server/game_card.templ`, Line: 51, Col: 110}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var5)
 		if templ_7745c5c3_Err != nil {
@@ -143,10 +162,10 @@ func gameSelectCard(game dbgen.Game, detail string, status database.GameStatus) 
 	})
 }
 
-// gameCardContent is the inside of a game card: the cover, the title, detail in the line below the title, and the
-// status and the rating over the cover. An empty detail shows no line. A game without a cover shows a placeholder icon.
-// A non-empty status shows as a compact badge and a rating above zero shows as stars.
-func gameCardContent(game dbgen.Game, detail string, status database.GameStatus, rating int64) templ.Component {
+// gameCardContent is the inside of a game card: the cover, the title, the detail below the title, and the status and
+// the rating over the cover. A game without a cover shows a placeholder icon. A non-empty status shows as a compact
+// badge. A rating above zero shows as stars, unless detail already shows the rating.
+func gameCardContent(game dbgen.Game, detail cardDetail, status database.GameStatus, rating int64) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -178,7 +197,7 @@ func gameCardContent(game dbgen.Game, detail string, status database.GameStatus,
 		var templ_7745c5c3_Var7 string
 		templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.JoinStringErrs(game.Title)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/server/game_card.templ`, Line: 44, Col: 44}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/server/game_card.templ`, Line: 63, Col: 44}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var7))
 		if templ_7745c5c3_Err != nil {
@@ -188,15 +207,15 @@ func gameCardContent(game dbgen.Game, detail string, status database.GameStatus,
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if detail != "" {
+		if detail.Text != "" {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<span class=\"text-muted text-small\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var8 string
-			templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.JoinStringErrs(detail)
+			templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.JoinStringErrs(detail.Text)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/server/game_card.templ`, Line: 46, Col: 46}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/server/game_card.templ`, Line: 65, Col: 51}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var8))
 			if templ_7745c5c3_Err != nil {
@@ -207,12 +226,12 @@ func gameCardContent(game dbgen.Game, detail string, status database.GameStatus,
 				return templ_7745c5c3_Err
 			}
 		}
-		if status != "" {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<span class=\"game-card__status\">")
+		if detail.Rating > 0 {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<span class=\"text-muted text-small\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = gameStatusBadge(status, true).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = ratingStars(detail.Rating, true).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -221,8 +240,22 @@ func gameCardContent(game dbgen.Game, detail string, status database.GameStatus,
 				return templ_7745c5c3_Err
 			}
 		}
-		if rating > 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<span class=\"game-card__rating\">")
+		if status != "" {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<span class=\"game-card__status\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = gameStatusBadge(status, true).Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "</span> ")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		if rating > 0 && detail.Rating == 0 {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "<span class=\"game-card__rating\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -230,7 +263,7 @@ func gameCardContent(game dbgen.Game, detail string, status database.GameStatus,
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "</span>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "</span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -260,30 +293,30 @@ func coverImage(url *string, lazy bool) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		if url != nil {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "<img class=\"cover__image\" src=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<img class=\"cover__image\" src=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var10 string
 			templ_7745c5c3_Var10, templ_7745c5c3_Err = templruntime.NewAttributeExpression(*url).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/server/game_card.templ`, Line: 67, Col: 13}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/server/game_card.templ`, Line: 91, Col: 13}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var10)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "\" alt=\"\" width=\"264\" height=\"374\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "\" alt=\"\" width=\"264\" height=\"374\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			if lazy {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, " loading=\"lazy\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, " loading=\"lazy\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, ">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, ">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

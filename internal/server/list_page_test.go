@@ -260,21 +260,21 @@ func TestListSortCardDetail(t *testing.T) {
 		name  string
 		field string
 		entry database.LibraryEntry
-		want  string
+		want  cardDetail
 	}{
-		{"release year", "title", full, "2015"},
-		{"started", "started", full, "Started 2 Feb 2026"},
-		{"finished", "finished", full, "Finished 1 Mar 2026"},
-		{"added", "added", full, "Added 31 Jan 2026"},
-		{"no release date", "title", database.LibraryEntry{}, ""},
-		{"no finish date", "finished", database.LibraryEntry{}, ""},
+		{"release year", "title", full, cardDetail{Text: "2015"}},
+		{"started", "started", full, cardDetail{Text: "Started 2 Feb 2026"}},
+		{"finished", "finished", full, cardDetail{Text: "Finished 1 Mar 2026"}},
+		{"added", "added", full, cardDetail{Text: "Added 31 Jan 2026"}},
+		{"no release date", "title", database.LibraryEntry{}, cardDetail{}},
+		{"no finish date", "finished", database.LibraryEntry{}, cardDetail{}},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			selection := sortSelection{Field: tt.field, Order: sortOrderDesc}
 			if got := librarySorts.CardDetail(selection, loc)(tt.entry); got != tt.want {
-				t.Errorf("CardDetail(%v) = %q, want %q", selection, got, tt.want)
+				t.Errorf("CardDetail(%v) = %+v, want %+v", selection, got, tt.want)
 			}
 		})
 	}

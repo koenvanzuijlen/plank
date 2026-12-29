@@ -123,7 +123,7 @@ templ gameDLC(page gamePage) {
 							card := dlc.Game
 							card.Title = dlcTitle(page.Overview.Game.Title, dlc.Game.Title)
 						}}
-						@gameCard(card, releaseYearLabel(card.ReleasedAt), dlc.Status, 0)
+						@gameCard(card, releaseYearDetail(card.ReleasedAt), dlc.Status, 0)
 					</li>
 				}
 			</ul>

@@ -109,7 +109,7 @@ func (server *Server) renderGameLists(w http.ResponseWriter, r *http.Request, st
 type gameListPage struct {
 	List            dbgen.GameList
 	Games           []database.GameListEntry
-	CardDetail      func(database.GameListEntry) string
+	CardDetail      func(database.GameListEntry) cardDetail
 	ListEmpty       bool
 	SortForm        sortFormData
 	ReturnURL       string

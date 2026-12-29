@@ -40,7 +40,7 @@ var wishlistSorts = listSort[database.WishlistEntry]{
 // the selected genre IGDB ID (0 for all genres), and the sort form.
 type wishlistPage struct {
 	Games         []database.WishlistEntry
-	CardDetail    func(database.WishlistEntry) string
+	CardDetail    func(database.WishlistEntry) cardDetail
 	WishlistEmpty bool
 	Genres        []dbgen.Genre
 	Genre         int64

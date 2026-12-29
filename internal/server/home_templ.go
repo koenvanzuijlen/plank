@@ -133,7 +133,7 @@ func homeView(page homePage) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = gameCard(entry.Game, releaseYearLabel(entry.Game.ReleasedAt), "", 0).Render(ctx, templ_7745c5c3_Buffer)
+					templ_7745c5c3_Err = gameCard(entry.Game, releaseYearDetail(entry.Game.ReleasedAt), "", 0).Render(ctx, templ_7745c5c3_Buffer)
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
