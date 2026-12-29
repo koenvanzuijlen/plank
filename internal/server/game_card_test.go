@@ -4,35 +4,35 @@ import (
 	"bytes"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/koenvanzuijlen/plank/internal/database"
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 )
 
-// TestGameCardZeroValues checks that the status badge, the rating and the cover show only for non-zero values.
+// TestGameCardZeroValues checks that the detail, the status badge, the rating and the cover show only for non-zero
+// values.
 func TestGameCardZeroValues(t *testing.T) {
 	t.Parallel()
 	cover := "https://example.com/cover.jpg"
-	released := time.Date(2015, 5, 19, 0, 0, 0, 0, time.UTC)
 
 	tests := []struct {
 		name       string
 		game       dbgen.Game
+		detail     string
 		status     database.GameStatus
 		rating     int64
 		wantBadge  bool
 		wantRating bool
 		wantCover  bool
-		wantYear   bool
+		wantDetail bool
 	}{
-		{"all set", dbgen.Game{IgdbID: 1942, Title: "A", CoverUrl: &cover, ReleasedAt: &released}, "playing", 4, true, true, true, true},
-		{"zero values", dbgen.Game{IgdbID: 1942, Title: "A"}, "", 0, false, false, false, false},
+		{"all set", dbgen.Game{IgdbID: 1942, Title: "A", CoverUrl: &cover}, "Added 2 Feb 2026", "playing", 4, true, true, true, true},
+		{"zero values", dbgen.Game{IgdbID: 1942, Title: "A"}, "", "", 0, false, false, false, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var buf bytes.Buffer
-			if err := gameCard(tt.game, tt.status, tt.rating).Render(t.Context(), &buf); err != nil {
+			if err := gameCard(tt.game, tt.detail, tt.status, tt.rating).Render(t.Context(), &buf); err != nil {
 				t.Fatalf("Render() failed: %v", err)
 			}
 			body := buf.String()
@@ -43,7 +43,8 @@ func TestGameCardZeroValues(t *testing.T) {
 				{"game-card__status", tt.wantBadge},
 				{"out of 5", tt.wantRating},
 				{"<img", tt.wantCover},
-				{"2015", tt.wantYear},
+				{"Added 2 Feb 2026", tt.wantDetail},
+				{"text-muted", tt.wantDetail},
 			}
 			for _, c := range checks {
 				if got := strings.Contains(body, c.substr); got != c.want {

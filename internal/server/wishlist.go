@@ -21,25 +21,24 @@ var wishlistSorts = listSort[database.WishlistEntry]{
 			Label:        "Release date",
 			DefaultOrder: sortOrderAsc,
 			Date:         func(e database.WishlistEntry) *time.Time { return e.Game.ReleasedAt },
+			Detail:       nil,
 		}, {
 			Value:        "title",
 			Label:        "Title",
 			DefaultOrder: sortOrderAsc,
 			Date:         nil,
-		}, {
-			Value:        "added",
-			Label:        "Date added",
-			DefaultOrder: sortOrderDesc,
-			Date:         func(e database.WishlistEntry) *time.Time { return &e.AddedAt },
+			Detail:       nil,
 		},
+		addedSort(func(e database.WishlistEntry) time.Time { return e.AddedAt }),
 	},
 }
 
-// wishlistPage represents the data needed to render the wishlist page: the filtered and sorted games, whether the
-// wishlist has no games before the filter, all genres in the catalog with the selected genre IGDB ID (0 for all
-// genres), and the sort form.
+// wishlistPage represents the data needed to render the wishlist page: the filtered and sorted games, the function that
+// gives the card detail of a game, whether the wishlist has no games before the filter, all genres in the catalog with
+// the selected genre IGDB ID (0 for all genres), and the sort form.
 type wishlistPage struct {
 	Games         []database.WishlistEntry
+	CardDetail    func(database.WishlistEntry) string
 	WishlistEmpty bool
 	Genres        []dbgen.Genre
 	Genre         int64
@@ -89,6 +88,7 @@ func (server *Server) handleWishlist(w http.ResponseWriter, r *http.Request) {
 
 	server.renderComponent(w, r, http.StatusOK, wishlistView(wishlistPage{
 		Games:         wishlistedGames,
+		CardDetail:    wishlistSorts.CardDetail(query.Sort, userLocation(currentUser(r))),
 		WishlistEmpty: wishlistEmpty,
 		Genres:        genres,
 		Genre:         query.Genre,

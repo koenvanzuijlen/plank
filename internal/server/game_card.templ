@@ -6,42 +6,44 @@ import (
 	"strconv"
 )
 
-// libraryCard is the game card of a library entry, with its status and rating.
+// libraryCard is the game card of a library entry on the home page, with its release year, status and rating.
 templ libraryCard(entry database.LibraryEntry) {
 	@gameCard(
 		entry.Game,
+		releaseYearLabel(entry.Game.ReleasedAt),
 		entry.Status,
 		entry.Rating,
 	)
 }
 
-// gameCard is a link to the game page with the content of gameCardContent. The status and the rating show over the
-// cover on hover and keyboard focus, and are part of the link text.
-templ gameCard(game dbgen.Game, status database.GameStatus, rating int64) {
+// gameCard is a link to the game page with the content of gameCardContent. detail is the line below the title, see
+// gameCardContent. The status and the rating show over the cover on hover and keyboard focus, and are part of the link
+// text.
+templ gameCard(game dbgen.Game, detail string, status database.GameStatus, rating int64) {
 	<a href={ gameURL(game.IgdbID) } class="game-card">
-		@gameCardContent(game, status, rating)
+		@gameCardContent(game, detail, status, rating)
 	</a>
 }
 
 // gameSelectCard is the card of a game in select mode: a label with a checkbox named igdb_id and the card content with
-// the status of the game. It shows no rating, and is not a link.
-templ gameSelectCard(game dbgen.Game, status database.GameStatus) {
+// the detail and the status of the game. It shows no rating, and is not a link.
+templ gameSelectCard(game dbgen.Game, detail string, status database.GameStatus) {
 	<label class="game-card game-card--selectable">
 		<input class="game-card__checkbox" type="checkbox" name="igdb_id" value={ strconv.FormatInt(game.IgdbID, 10) }/>
-		@gameCardContent(game, status, 0)
+		@gameCardContent(game, detail, status, 0)
 	</label>
 }
 
-// gameCardContent is the inside of a game card: the cover, the title, the release year in the line below the title, and
-// the status and the rating over the cover. A game without a cover shows a placeholder icon. A non-empty status shows
-// as a compact badge and a rating above zero shows as stars.
-templ gameCardContent(game dbgen.Game, status database.GameStatus, rating int64) {
+// gameCardContent is the inside of a game card: the cover, the title, detail in the line below the title, and the
+// status and the rating over the cover. An empty detail shows no line. A game without a cover shows a placeholder icon.
+// A non-empty status shows as a compact badge and a rating above zero shows as stars.
+templ gameCardContent(game dbgen.Game, detail string, status database.GameStatus, rating int64) {
 	<span class="cover game-card__cover">
 		@coverImage(game.CoverUrl, true)
 	</span>
 	<span class="game-card__title">{ game.Title }</span>
-	if game.ReleasedAt != nil {
-		<span class="text-muted text-small">{ game.ReleasedAt.Year() }</span>
+	if detail != "" {
+		<span class="text-muted text-small">{ detail }</span>
 	}
 	if status != "" {
 		<span class="game-card__status">
