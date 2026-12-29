@@ -179,8 +179,9 @@ func TestListSortSortSameTitle(t *testing.T) {
 	}
 }
 
-// TestLibrarySortDates checks that each library sort uses its own date. Each date gives a different order.
-func TestLibrarySortDates(t *testing.T) {
+// TestLibrarySorts checks that each library sort uses its own value, highest or newest first without a query value
+// order. Each value gives a different order.
+func TestLibrarySorts(t *testing.T) {
 	t.Parallel()
 	e := entryBuilder()
 	entries := []database.LibraryEntry{
@@ -188,44 +189,51 @@ func TestLibrarySortDates(t *testing.T) {
 		addedOn(e("B", "", day(time.February, 1), day(time.March, 1)), day(time.January, 1)),
 		addedOn(e("C", "", day(time.January, 1), day(time.February, 1)), day(time.March, 1)),
 	}
+	entries[0].Rating, entries[1].Rating, entries[2].Rating = 8, 9, 7
 
 	tests := []struct {
 		field string
 		want  []string
 	}{
+		{field: "rating", want: []string{"B", "A", "C"}},
 		{field: "started", want: []string{"A", "B", "C"}},
 		{field: "finished", want: []string{"B", "C", "A"}},
 		{field: "added", want: []string{"C", "A", "B"}},
 	}
 
 	for _, tt := range tests {
-		selection := sortSelection{Field: tt.field, Order: sortOrderDesc}
-		got := titles(librarySorts.Sort(slices.Clone(entries), selection))
+		query, ok := librarySorts.Parse(url.Values{"sort": {tt.field}})
+		if !ok {
+			t.Fatalf("Parse(sort=%s) failed", tt.field)
+		}
+		got := titles(librarySorts.Sort(slices.Clone(entries), query.Sort))
 		if !slices.Equal(got, tt.want) {
-			t.Errorf("Sort(%v) = %v, want %v", selection, got, tt.want)
+			t.Errorf("Sort(%v) = %v, want %v", query.Sort, got, tt.want)
 		}
 	}
 }
 
-// TestGameListSortDates checks that each list sort uses its own date. Each date gives a different order.
-func TestGameListSortDates(t *testing.T) {
+// TestGameListSorts checks that each list sort uses its own value. Each value gives a different order.
+func TestGameListSorts(t *testing.T) {
 	t.Parallel()
-	entry := func(title string, released, added *time.Time) database.GameListEntry {
+	entry := func(title string, released, added *time.Time, rating int64) database.GameListEntry {
 		return database.GameListEntry{
 			Game:    dbgen.Game{Title: title, ReleasedAt: released},
 			AddedAt: *added,
+			Rating:  rating,
 		}
 	}
 	entries := []database.GameListEntry{
-		entry("A", day(time.February, 1), day(time.January, 1)),
-		entry("B", day(time.January, 1), day(time.March, 1)),
-		entry("C", day(time.March, 1), day(time.February, 1)),
+		entry("A", day(time.February, 1), day(time.January, 1), 9),
+		entry("B", day(time.January, 1), day(time.March, 1), 7),
+		entry("C", day(time.March, 1), day(time.February, 1), 8),
 	}
 
 	tests := []struct {
 		field string
 		want  []string
 	}{
+		{field: "rating", want: []string{"A", "C", "B"}},
 		{field: "added", want: []string{"B", "C", "A"}},
 		{field: "released", want: []string{"C", "A", "B"}},
 	}
@@ -242,6 +250,20 @@ func TestGameListSortDates(t *testing.T) {
 	}
 }
 
+// TestRatingSortUnrated checks that an entry without a rating is last in ascending order, and does not sort as the
+// lowest rating.
+func TestRatingSortUnrated(t *testing.T) {
+	t.Parallel()
+	e := entryBuilder()
+	entries := []database.LibraryEntry{e("A", "", nil, nil), e("B", "", nil, nil), e("C", "", nil, nil)}
+	entries[1].Rating, entries[2].Rating = 6, 9
+
+	got := titles(librarySorts.Sort(entries, sortSelection{Field: "rating", Order: sortOrderAsc}))
+	if want := []string{"B", "C", "A"}; !slices.Equal(got, want) {
+		t.Errorf("Sort() = %v, want %v", got, want)
+	}
+}
+
 // TestListSortCardDetail checks the card detail of each library sort, and that only the added date uses the time zone
 // of the user.
 func TestListSortCardDetail(t *testing.T) {
@@ -250,6 +272,7 @@ func TestListSortCardDetail(t *testing.T) {
 	released := time.Date(2015, 5, 19, 0, 0, 0, 0, time.UTC)
 	full := database.LibraryEntry{
 		Game:           dbgen.Game{ReleasedAt: &released},
+		Rating:         9,
 		LastStartedAt:  day(time.February, 2),
 		LastFinishedAt: day(time.March, 1),
 		// 31 January 2026, 22:00 in loc.
@@ -263,6 +286,7 @@ func TestListSortCardDetail(t *testing.T) {
 		want  cardDetail
 	}{
 		{"release year", "title", full, cardDetail{Text: "2015"}},
+		{"rating", "rating", full, cardDetail{Rating: 9}},
 		{"started", "started", full, cardDetail{Text: "Started 2 Feb 2026"}},
 		{"finished", "finished", full, cardDetail{Text: "Finished 1 Mar 2026"}},
 		{"added", "added", full, cardDetail{Text: "Added 31 Jan 2026"}},

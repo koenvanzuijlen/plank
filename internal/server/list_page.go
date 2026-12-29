@@ -81,6 +81,28 @@ func dateDetail(word string, date *time.Time) cardDetail {
 	return cardDetail{Text: word + " " + shortDateLabel(*date)}
 }
 
+// ratingSort returns the sort "Rating" of a list page, highest first. rating returns the rating of an entry, or 0 for
+// an entry without one.
+func ratingSort[T any](rating func(T) int64) sortField[T] {
+	optional := func(e T) *int64 {
+		if rating(e) == 0 {
+			return nil
+		}
+		return new(rating(e))
+	}
+	return sortField[T]{
+		Value:        "rating",
+		Label:        "Rating",
+		DefaultOrder: sortOrderDesc,
+		Compare: func(a, b T, order sortOrder) int {
+			return compareNilLast(optional(a), optional(b), cmp.Compare[int64], order)
+		},
+		Detail: func(e T, _ *time.Location) cardDetail {
+			return cardDetail{Rating: rating(e)}
+		},
+	}
+}
+
 // sortSelection is the sort of a list page as its URL holds it: the value of a sort field and the order.
 type sortSelection struct {
 	Field string

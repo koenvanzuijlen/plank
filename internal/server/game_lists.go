@@ -32,6 +32,7 @@ var gameListSorts = listSort[database.GameListEntry]{
 			Compare:      nil,
 			Detail:       nil,
 		},
+		ratingSort(func(e database.GameListEntry) int64 { return e.Rating }),
 		addedSort(func(e database.GameListEntry) time.Time { return e.AddedAt }),
 		{
 			Value:        "released",

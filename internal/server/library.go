@@ -24,7 +24,9 @@ var librarySorts = listSort[database.LibraryEntry]{
 			DefaultOrder: sortOrderAsc,
 			Compare:      nil,
 			Detail:       nil,
-		}, {
+		},
+		ratingSort(func(e database.LibraryEntry) int64 { return e.Rating }),
+		{
 			Value:        "started",
 			Label:        "Date started",
 			DefaultOrder: sortOrderDesc,
