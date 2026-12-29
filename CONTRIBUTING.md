@@ -9,7 +9,7 @@ Plank needs [mise](https://mise.jdx.dev/). mise installs Go and Node in the vers
 ```sh
 mise install
 cp .env.example .env    # add your Twitch credentials
-mise setup              # Prettier in node_modules/, dev tools in .tools/ for the VS Code extensions
+mise setup              # formatters in node_modules/, dev tools in .tools/ for the VS Code extensions
 mise start
 ```
 
@@ -25,23 +25,23 @@ docker build --build-arg VERSION=1.2.3 -t plank .
 
 ## Tasks
 
-| Task                      | What it does                                                           |
-| ------------------------- | ---------------------------------------------------------------------- |
-| `mise run check`          | Runs all checks: generated code, format, lint and tests.               |
-| `mise run test`           | Runs all tests with the race detector.                                 |
-| `mise run lint`           | Runs golangci-lint.                                                    |
-| `mise run vulncheck`      | Checks for known vulnerabilities with govulncheck.                     |
-| `mise run gen`            | Generates all Go code: the templ components and the queries.           |
-| `mise run gen-check`      | Checks that the generated Go code is current.                          |
-| `mise run gen-sql`        | Generates the query code in `dbgen` with sqlc.                         |
-| `mise run gen-templ`      | Generates the Go code of the templ components.                         |
-| `mise run gen-icons`      | Copies the Lucide icons in `icons.txt`.                                |
-| `mise run fmt`            | Formats all files with Prettier, sql-formatter and templ.              |
-| `mise run fmt-check`      | Checks the format of all files with Prettier, sql-formatter and templ. |
-| `mise run build`          | Builds the binary `plank` in the repository folder.                    |
-| `mise run migrate-new`    | Creates a new migration.                                               |
-| `mise run migrate-status` | Shows which migrations ran on `plank.db` (or `DATABASE_PATH`).         |
-| `mise run migrate-down`   | Rolls back the last migration on `plank.db` (or `DATABASE_PATH`).      |
+| Task                      | What it does                                                        |
+| ------------------------- | ------------------------------------------------------------------- |
+| `mise run check`          | Runs all checks: generated code, format, lint and tests.            |
+| `mise run test`           | Runs all tests with the race detector.                              |
+| `mise run lint`           | Runs golangci-lint.                                                 |
+| `mise run vulncheck`      | Checks for known vulnerabilities with govulncheck.                  |
+| `mise run gen`            | Generates all Go code: the templ components and the queries.        |
+| `mise run gen-check`      | Checks that the generated Go code is current.                       |
+| `mise run gen-sql`        | Generates the query code in `dbgen` with sqlc.                      |
+| `mise run gen-templ`      | Generates the Go code of the templ components.                      |
+| `mise run gen-icons`      | Copies the Lucide icons in `icons.txt`.                             |
+| `mise run fmt`            | Formats all files with oxfmt, sql-formatter and templ.              |
+| `mise run fmt-check`      | Checks the format of all files with oxfmt, sql-formatter and templ. |
+| `mise run build`          | Builds the binary `plank` in the repository folder.                 |
+| `mise run migrate-new`    | Creates a new migration.                                            |
+| `mise run migrate-status` | Shows which migrations ran on `plank.db` (or `DATABASE_PATH`).      |
+| `mise run migrate-down`   | Rolls back the last migration on `plank.db` (or `DATABASE_PATH`).   |
 
 CI runs these checks and govulncheck on every pull request. Run `mise run check` before you push.
 
@@ -178,7 +178,7 @@ The browser caches `app.css` for an hour. After a CSS change, restart the server
 - in a window of 320px: the page does not scroll sideways,
 - with the keyboard: every control shows the focus ring.
 
-`mise run fmt` formats the file. CI checks the format with Prettier.
+`mise run fmt` formats the file. CI checks the format with oxfmt.
 
 ## Dependencies
 

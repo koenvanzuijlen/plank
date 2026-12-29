@@ -54,7 +54,7 @@ jobs:
           cache-name: format
       - name: Install Node dependencies with npm
         run: npm ci
-      - name: Check formatting with Prettier and templ
+      - name: Check formatting with oxfmt, sql-formatter and templ
         run: mise run fmt-check
 
   migrations:

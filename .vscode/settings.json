@@ -1,6 +1,6 @@
 {
   "[css][javascript][json][jsonc][markdown][mjs][yaml]": {
-    "editor.defaultFormatter": "esbenp.prettier-vscode",
+    "editor.defaultFormatter": "oxc.oxc-vscode",
     "editor.formatOnSave": true
   },
   "[sql]": {

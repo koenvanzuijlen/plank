@@ -6,13 +6,16 @@ node = "26.13.0"
 _.file = ".env"
 _.path = ["{{config_root}}/node_modules/.bin"]
 
+[vars]
+templ_fmt_flags = "-prettier-required -prettier-command 'oxfmt --stdin-filepath templ.html'"
+
 [tasks.check]
 description = "Run all checks: generated code, format, lint and tests"
 run = [
-	"mise run gen-check",
-	"mise run fmt-check",
-	"mise run lint",
-	"mise run test",
+  "mise run gen-check",
+  "mise run fmt-check",
+  "mise run lint",
+  "mise run test",
 ]
 
 [tasks.build]
@@ -34,25 +37,25 @@ run = "go test -race ./..."
 [tasks.setup]
 description = "Install Node dependencies and build local dev tool binaries into .tools/"
 run = [
-	"npm ci",
-	"go build -o .tools/golangci-lint-v2 github.com/golangci/golangci-lint/v2/cmd/golangci-lint",
-	"go build -o .tools/templ github.com/a-h/templ/cmd/templ",
+  "npm ci",
+  "go build -o .tools/golangci-lint-v2 github.com/golangci/golangci-lint/v2/cmd/golangci-lint",
+  "go build -o .tools/templ github.com/a-h/templ/cmd/templ",
 ]
 
 [tasks.fmt]
-description = "Format all files with Prettier, sql-formatter and templ"
+description = "Format all files with oxfmt, sql-formatter and templ"
 run = [
-	"prettier --write .",
-	"node scripts/format-sql.mjs",
-	"go tool templ fmt -prettier-required .",
+  "oxfmt",
+  "node scripts/format-sql.mjs",
+  "go tool templ fmt {{vars.templ_fmt_flags}} .",
 ]
 
 [tasks.fmt-check]
-description = "Check the format of all files with Prettier, sql-formatter and templ"
+description = "Check the format of all files with oxfmt, sql-formatter and templ"
 run = [
-	"prettier --check .",
-	"node scripts/format-sql.mjs --check",
-	"go tool templ fmt -fail -prettier-required .",
+  "oxfmt --check",
+  "node scripts/format-sql.mjs --check",
+  "go tool templ fmt -fail {{vars.templ_fmt_flags}} .",
 ]
 
 [tasks.lint]
