@@ -149,6 +149,16 @@ func TestHandleLibraryFiltersByGenre(t *testing.T) {
 	}
 }
 
+func TestHandleLibraryFiltersByTitle(t *testing.T) {
+	t.Parallel()
+	server := newTestServer(t)
+	addBacklogAndCompletedGames(t, server)
+
+	w := getPage(t, server, "/library?q=wild")
+	assertBodyContains(t, w, `href="/games/1942"`)
+	assertBodyNotContains(t, w, `href="/games/194662"`)
+}
+
 // TestHandleLibrarySelectMode checks that select mode shows the checkbox of a game, and that the edit form, the sort
 // form and the links keep the status and the sort.
 func TestHandleLibrarySelectMode(t *testing.T) {
@@ -833,6 +843,17 @@ func TestLibraryQueryURL(t *testing.T) {
 			},
 			method: libraryQuery.EditURL,
 			want:   "/library/edit?order=desc&sort=added&status=backlog",
+		},
+		{
+			name: "edit keeps the title filter",
+			query: libraryQuery{
+				listQuery: listQuery{
+					Sort:        sortSelection{Field: "title", Order: sortOrderAsc},
+					TitleFilter: "wild hunt",
+				},
+			},
+			method: libraryQuery.EditURL,
+			want:   "/library/edit?order=asc&q=wild+hunt&sort=title",
 		},
 	}
 

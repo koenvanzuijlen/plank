@@ -11,7 +11,8 @@ import (
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
 )
 
-// TestListSortParse checks the defaults of the sort and the order, and that unknown values are rejected.
+// TestListSortParse checks the title filter, the defaults of the sort and the order, and that unknown values are
+// rejected.
 func TestListSortParse(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -22,6 +23,11 @@ func TestListSortParse(t *testing.T) {
 		{query: "", want: listQuery{Sort: sortSelection{"released", "asc"}}, wantOK: true},
 		{query: "sort=added", want: listQuery{Sort: sortSelection{"added", "desc"}}, wantOK: true},
 		{query: "sort=added&order=asc", want: listQuery{Sort: sortSelection{"added", "asc"}}, wantOK: true},
+		{
+			query:  "q=wild+hunt",
+			want:   listQuery{Sort: sortSelection{"released", "asc"}, TitleFilter: "wild hunt"},
+			wantOK: true,
+		},
 		{query: "sort=bogus"},
 		{query: "order=bogus"},
 	}
@@ -233,6 +239,38 @@ func TestGameListSortDates(t *testing.T) {
 		if !slices.Equal(got, tt.want) {
 			t.Errorf("Sort(%v) = %v, want %v", selection, got, tt.want)
 		}
+	}
+}
+
+// TestFilterByTitle checks that every word must match, in any order, and that case and accents do not matter.
+func TestFilterByTitle(t *testing.T) {
+	t.Parallel()
+	const (
+		wildHunt = "The Witcher 3: Wild Hunt"
+		witcher2 = "The Witcher 2"
+		pokemon  = "Pokémon Red"
+	)
+	e := wishlistEntryBuilder()
+	entries := []database.WishlistEntry{e(wildHunt, nil, nil), e(witcher2, nil, nil), e(pokemon, nil, nil)}
+
+	tests := []struct {
+		text string
+		want []string
+	}{
+		{"  ", []string{wildHunt, witcher2, pokemon}},
+		{"wild witch", []string{wildHunt}},
+		{"witcher red", nil},
+		{"pokemon", []string{pokemon}},
+		{"POKÉMON", []string{pokemon}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.text, func(t *testing.T) {
+			got := wishlistTitles(filterByTitle(slices.Clone(entries), wishlistSorts.Game, tt.text))
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("filterByTitle(%q) = %v, want %v", tt.text, got, tt.want)
+			}
+		})
 	}
 }
 

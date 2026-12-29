@@ -81,8 +81,10 @@ templ gameListView(page gameListPage) {
 				<a class="button" href={ page.SelectToggleURL }>Select</a>
 			}
 		</div>
-		if len(page.Games) == 0 {
+		if page.ListEmpty {
 			<p>This list is empty. Add a game on its game page.</p>
+		} else if len(page.Games) == 0 {
+			<p>No games match the filter.</p>
 		} else if page.Selecting {
 			<form class="select-form" method="post" action={ page.RemoveURL } data-selection>
 				<ul class="game-grid">

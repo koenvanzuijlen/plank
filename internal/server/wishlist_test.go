@@ -114,6 +114,16 @@ func TestHandleWishlistFiltersByGenre(t *testing.T) {
 	}
 }
 
+func TestHandleWishlistFiltersByTitle(t *testing.T) {
+	t.Parallel()
+	server := newTestServer(t)
+	addTwoWishlistGames(t, server)
+
+	w := getPage(t, server, "/wishlist?q=wild")
+	assertBodyContains(t, w, `href="/games/1942"`)
+	assertBodyNotContains(t, w, `href="/games/194662"`)
+}
+
 func TestHandleWishlistEmptyStates(t *testing.T) {
 	t.Parallel()
 	const (

@@ -177,6 +177,31 @@ func TestHandleGameListShowsGames(t *testing.T) {
 	assertBodyContains(t, w, `href="/lists/1?order=desc&amp;select=true&amp;sort=added">Select</a>`)
 }
 
+// TestHandleGameListFiltersByTitle checks that the title filter hides the other games, and that an empty list and a
+// filter without matches each show their own message.
+func TestHandleGameListFiltersByTitle(t *testing.T) {
+	t.Parallel()
+	server := newTestServer(t)
+	listID := createTestGameList(t, server, "RPGs")
+
+	w := getPage(t, server, "/lists/1?q=wild")
+	assertBodyContains(t, w, "This list is empty.")
+
+	addToTestGameList(t, server, listID)
+	witcher4 := catalogGameFromIGDB(loadIGDBGames(t, "games_search.json")[0])
+	if err := server.store.AddToGameList(t.Context(), testUserID, listID, witcher4, time.Now().UTC()); err != nil {
+		t.Fatalf("AddToGameList(%d) failed: %v", listID, err)
+	}
+
+	w = getPage(t, server, "/lists/1?q=wild")
+	assertBodyContains(t, w, `href="/games/1942"`)
+	assertBodyNotContains(t, w, `href="/games/194662"`)
+
+	w = getPage(t, server, "/lists/1?q=zelda")
+	assertBodyContains(t, w, "No games match the filter.")
+	assertBodyNotContains(t, w, "This list is empty.")
+}
+
 // TestHandleGameListSelectMode checks that select mode shows the checkbox of a game, that the remove form and the
 // Cancel link keep the sort, and that the sort form shows the sort and keeps select mode.
 func TestHandleGameListSelectMode(t *testing.T) {
