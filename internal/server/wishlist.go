@@ -26,12 +26,8 @@ var wishlistSorts = listSort[database.WishlistEntry]{
 			Label:        "Title",
 			DefaultOrder: sortOrderAsc,
 			Date:         nil,
-		}, {
-			Value:        "added",
-			Label:        "Date added",
-			DefaultOrder: sortOrderDesc,
-			Date:         func(e database.WishlistEntry) *time.Time { return &e.AddedAt },
 		},
+		addedSort(func(e database.WishlistEntry) time.Time { return e.AddedAt }),
 	},
 }
 

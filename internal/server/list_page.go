@@ -53,6 +53,19 @@ type sortField[T any] struct {
 	Date         func(T) *time.Time
 }
 
+// addedSort returns the sort "Date added" of a list page, newest first. addedAt returns the moment at which an entry
+// was added.
+func addedSort[T any](addedAt func(T) time.Time) sortField[T] {
+	return sortField[T]{
+		Value:        "added",
+		Label:        "Date added",
+		DefaultOrder: sortOrderDesc,
+		Date: func(e T) *time.Time {
+			return new(addedAt(e))
+		},
+	}
+}
+
 // sortSelection is the sort of a list page as its URL holds it: the value of a sort field and the order.
 type sortSelection struct {
 	Field string

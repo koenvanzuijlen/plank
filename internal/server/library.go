@@ -33,12 +33,8 @@ var librarySorts = listSort[database.LibraryEntry]{
 			Label:        "Date finished",
 			DefaultOrder: sortOrderDesc,
 			Date:         func(e database.LibraryEntry) *time.Time { return e.LastFinishedAt },
-		}, {
-			Value:        "added",
-			Label:        "Date added",
-			DefaultOrder: sortOrderDesc,
-			Date:         func(e database.LibraryEntry) *time.Time { return &e.AddedAt },
 		},
+		addedSort(func(e database.LibraryEntry) time.Time { return e.AddedAt }),
 	},
 }
 
