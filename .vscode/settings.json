@@ -1,12 +1,22 @@
 {
-  "[css][javascript][json][jsonc][markdown][sql][yaml]": {
-    "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "[css][javascript][json][jsonc][markdown][mjs][yaml]": {
+    "editor.defaultFormatter": "oxc.oxc-vscode",
+    "editor.formatOnSave": true
+  },
+  "[sql]": {
+    "editor.defaultFormatter": "jkillian.custom-local-formatters",
     "editor.formatOnSave": true
   },
   "[templ]": {
     "editor.defaultFormatter": "a-h.templ",
     "editor.formatOnSave": true
   },
+  "customLocalFormatters.formatters": [
+    {
+      "languages": ["sql"],
+      "command": "mise exec -- node scripts/format-sql.mjs --stdin \"${file}\""
+    }
+  ],
   "go.lintTool": "golangci-lint-v2",
   "go.lintOnSave": "package",
   "go.lintFlags": ["--path-mode=abs"],

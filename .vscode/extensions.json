@@ -1,3 +1,8 @@
 {
-  "recommendations": ["a-h.templ", "esbenp.prettier-vscode", "golang.go"]
+  "recommendations": [
+    "a-h.templ",
+    "golang.go",
+    "jkillian.custom-local-formatters",
+    "oxc.oxc-vscode"
+  ]
 }
