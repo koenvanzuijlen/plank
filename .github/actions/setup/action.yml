@@ -15,6 +15,7 @@ runs:
       with:
         install_args: ${{ inputs.install-args }}
     - uses: actions/cache@v6
+      id: go-cache
       with:
         path: |
           ~/.cache/go-build
@@ -22,3 +23,10 @@ runs:
         key: ${{ runner.os }}-go-${{ inputs.cache-name }}-${{ steps.mise.outputs.go }}-${{ hashFiles('go.sum') }}
         restore-keys: |
           ${{ runner.os }}-go-${{ inputs.cache-name }}-
+    # Go deletes build cache entries that are unused for 5 days, at most once per day. A restored cache keeps its old
+    # timestamps, so the first Go command would delete the entries of the next commands. A new time in trim.txt
+    # prevents this. After a partial hit Go still deletes old entries, so the new cache does not keep them.
+    - name: Keep the entries of the restored Go build cache
+      if: steps.go-cache.outputs.cache-hit == 'true'
+      shell: bash
+      run: date +%s > ~/.cache/go-build/trim.txt
