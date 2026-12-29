@@ -45,14 +45,14 @@ func (o sortOrder) Apply(c int) int {
 }
 
 // sortField is one sort of a list page: its query value, its label in the select, and the order without a query value
-// order. Date returns the date to sort by, or nil for an entry without one. A sort without Date sorts by title. Detail
-// returns the line below the title of a game card, with moments in the time zone loc, or an empty string for no line. A
-// sort without Detail shows the release year.
+// order. Compare compares two entries in the given order. Entries without a value are last in both orders, see
+// compareNilLast. A sort without Compare sorts by title. Detail returns the line below the title of a game card, with
+// moments in the time zone loc, or an empty string for no line. A sort without Detail shows the release year.
 type sortField[T any] struct {
 	Value        string
 	Label        string
 	DefaultOrder sortOrder
-	Date         func(T) *time.Time
+	Compare      func(a, b T, order sortOrder) int
 	Detail       func(entry T, loc *time.Location) string
 }
 
@@ -63,8 +63,8 @@ func addedSort[T any](addedAt func(T) time.Time) sortField[T] {
 		Value:        "added",
 		Label:        "Date added",
 		DefaultOrder: sortOrderDesc,
-		Date: func(e T) *time.Time {
-			return new(addedAt(e))
+		Compare: func(a, b T, order sortOrder) int {
+			return order.Apply(addedAt(a).Compare(addedAt(b)))
 		},
 		Detail: func(e T, loc *time.Location) string {
 			return dateDetail("Added", new(addedAt(e).In(loc)))
@@ -153,8 +153,8 @@ func (s listSort[T]) Parse(values url.Values) (query listQuery, ok bool) {
 	}, true
 }
 
-// Sort sorts entries in place by selection and returns them. Entries without a date are last in both orders. Ties are
-// decided by title, then IGDB ID, both ascending. An unknown sort field gives the default sort.
+// Sort sorts entries in place by selection and returns them. Entries without a value for the sort are last in both
+// orders. Ties are decided by title, then IGDB ID, both ascending. An unknown sort field gives the default sort.
 func (s listSort[T]) Sort(entries []T, selection sortSelection) []T {
 	field := s.field(selection)
 	slices.SortFunc(entries, func(a, b T) int {
@@ -162,8 +162,8 @@ func (s listSort[T]) Sort(entries []T, selection sortSelection) []T {
 		gameB := s.Game(b)
 		byTitle := cmp.Compare(gameA.Title, gameB.Title)
 		primary := selection.Order.Apply(byTitle)
-		if field.Date != nil {
-			primary = compareDatesNilLast(field.Date(a), field.Date(b), selection.Order)
+		if field.Compare != nil {
+			primary = field.Compare(a, b, selection.Order)
 		}
 		return cmp.Or(primary, byTitle, cmp.Compare(gameA.IgdbID, gameB.IgdbID))
 	})
@@ -181,8 +181,8 @@ func (s listSort[T]) field(selection sortSelection) sortField[T] {
 	return s.Fields[index]
 }
 
-// compareDatesNilLast compares two optional dates in the given order. Nil dates are last in both orders.
-func compareDatesNilLast(a, b *time.Time, order sortOrder) int {
+// compareNilLast compares two optional values with compare, in the given order. Nil values are last in both orders.
+func compareNilLast[V any](a, b *V, compare func(a, b V) int, order sortOrder) int {
 	if a == nil && b == nil {
 		return 0
 	}
@@ -192,7 +192,7 @@ func compareDatesNilLast(a, b *time.Time, order sortOrder) int {
 	if b == nil {
 		return -1
 	}
-	return order.Apply(a.Compare(*b))
+	return order.Apply(compare(*a, *b))
 }
 
 // CardDetail returns the function that gives the card detail of an entry for selection: the text of the sort, or the

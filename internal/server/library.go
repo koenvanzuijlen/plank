@@ -22,13 +22,15 @@ var librarySorts = listSort[database.LibraryEntry]{
 			Value:        "title",
 			Label:        "Title",
 			DefaultOrder: sortOrderAsc,
-			Date:         nil,
+			Compare:      nil,
 			Detail:       nil,
 		}, {
 			Value:        "started",
 			Label:        "Date started",
 			DefaultOrder: sortOrderDesc,
-			Date:         func(e database.LibraryEntry) *time.Time { return e.LastStartedAt },
+			Compare: func(a, b database.LibraryEntry, order sortOrder) int {
+				return compareNilLast(a.LastStartedAt, b.LastStartedAt, time.Time.Compare, order)
+			},
 			Detail: func(e database.LibraryEntry, _ *time.Location) string {
 				return dateDetail("Started", e.LastStartedAt)
 			},
@@ -36,7 +38,9 @@ var librarySorts = listSort[database.LibraryEntry]{
 			Value:        "finished",
 			Label:        "Date finished",
 			DefaultOrder: sortOrderDesc,
-			Date:         func(e database.LibraryEntry) *time.Time { return e.LastFinishedAt },
+			Compare: func(a, b database.LibraryEntry, order sortOrder) int {
+				return compareNilLast(a.LastFinishedAt, b.LastFinishedAt, time.Time.Compare, order)
+			},
 			Detail: func(e database.LibraryEntry, _ *time.Location) string {
 				return dateDetail("Finished", e.LastFinishedAt)
 			},

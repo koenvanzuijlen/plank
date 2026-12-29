@@ -29,7 +29,7 @@ var gameListSorts = listSort[database.GameListEntry]{
 			Value:        "title",
 			Label:        "Title",
 			DefaultOrder: sortOrderAsc,
-			Date:         nil,
+			Compare:      nil,
 			Detail:       nil,
 		},
 		addedSort(func(e database.GameListEntry) time.Time { return e.AddedAt }),
@@ -37,8 +37,10 @@ var gameListSorts = listSort[database.GameListEntry]{
 			Value:        "released",
 			Label:        "Release date",
 			DefaultOrder: sortOrderAsc,
-			Date:         func(e database.GameListEntry) *time.Time { return e.Game.ReleasedAt },
-			Detail:       nil,
+			Compare: func(a, b database.GameListEntry, order sortOrder) int {
+				return compareNilLast(a.Game.ReleasedAt, b.Game.ReleasedAt, time.Time.Compare, order)
+			},
+			Detail: nil,
 		},
 	},
 }

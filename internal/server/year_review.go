@@ -332,7 +332,7 @@ func topRatedGames(rows []database.YearPlaythrough, year int) []topRatedGame {
 	slices.SortFunc(games, func(a, b topRatedGame) int {
 		return cmp.Or(
 			cmp.Compare(b.Rating, a.Rating),
-			compareDatesNilLast(a.LastFinishedAt, b.LastFinishedAt, sortOrderDesc),
+			compareNilLast(a.LastFinishedAt, b.LastFinishedAt, time.Time.Compare, sortOrderDesc),
 			cmp.Compare(a.Game.Title, b.Game.Title),
 			cmp.Compare(a.Game.IgdbID, b.Game.IgdbID),
 		)
