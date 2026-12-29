@@ -30,6 +30,7 @@ var gameListSorts = listSort[database.GameListEntry]{
 			Label:        "Title",
 			DefaultOrder: sortOrderAsc,
 			Date:         nil,
+			Detail:       nil,
 		},
 		addedSort(func(e database.GameListEntry) time.Time { return e.AddedAt }),
 		{
@@ -37,6 +38,7 @@ var gameListSorts = listSort[database.GameListEntry]{
 			Label:        "Release date",
 			DefaultOrder: sortOrderAsc,
 			Date:         func(e database.GameListEntry) *time.Time { return e.Game.ReleasedAt },
+			Detail:       nil,
 		},
 	},
 }
@@ -97,14 +99,15 @@ func (server *Server) renderGameLists(w http.ResponseWriter, r *http.Request, st
 	server.renderComponent(w, r, status, gameListsView(page))
 }
 
-// gameListPage is the data for gameListView: the list, its filtered and sorted games and the sort form. ListEmpty is
-// whether the list has no games before the filter. ReturnURL is the URL of the page with its filter and sort, which the
-// remove forms send as next. Selecting is select mode, with the link that switches it and the URL of the form that
-// removes the selected games. Name and Description are the values of the edit form, and EditError is the message of a
-// failed edit.
+// gameListPage is the data for gameListView: the list, its filtered and sorted games, the function that gives the card
+// detail of a game, and the sort form. ListEmpty is whether the list has no games before the filter. ReturnURL is the
+// URL of the page with its filter and sort, which the remove forms send as next. Selecting is select mode, with the
+// link that switches it and the URL of the form that removes the selected games. Name and Description are the values of
+// the edit form, and EditError is the message of a failed edit.
 type gameListPage struct {
 	List            dbgen.GameList
 	Games           []database.GameListEntry
+	CardDetail      func(database.GameListEntry) string
 	ListEmpty       bool
 	SortForm        sortFormData
 	ReturnURL       string
@@ -226,8 +229,9 @@ func (server *Server) handleRemoveGamesFromGameList(w http.ResponseWriter, r *ht
 }
 
 // renderGameList renders the page of the list in query with status. It fills the list, the games filtered and
-// sorted by query, ListEmpty, the sort form, ReturnURL and the select mode fields. Without an edit error, it fills Name
-// and Description with the values of the list. It answers 404 if the signed-in user has no list with the ID of query.
+// sorted by query, CardDetail, ListEmpty, the sort form, ReturnURL and the select mode fields. Without an edit error, it
+// fills Name and Description with the values of the list. It answers 404 if the signed-in user has no list with the ID
+// of query.
 func (server *Server) renderGameList(w http.ResponseWriter, r *http.Request, status int, query gameListQuery, page gameListPage) {
 	ctx := r.Context()
 	userID := currentUser(r).ID
@@ -247,6 +251,7 @@ func (server *Server) renderGameList(w http.ResponseWriter, r *http.Request, sta
 	page.List = list
 	page.ListEmpty = len(entries) == 0
 	page.Games = gameListSorts.Apply(entries, query.listQuery)
+	page.CardDetail = gameListSorts.CardDetail(query.Sort, userLocation(currentUser(r)))
 	page.SortForm = gameListSorts.Form(gameListURL(list.ID), query.listQuery, query.OrderToggleURL())
 	page.ReturnURL = query.URL()
 	page.Selecting = query.Selecting

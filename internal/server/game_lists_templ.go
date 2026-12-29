@@ -398,7 +398,7 @@ func gameListView(page gameListPage) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = gameSelectCard(entry.Game, entry.Status).Render(ctx, templ_7745c5c3_Buffer)
+					templ_7745c5c3_Err = gameSelectCard(entry.Game, page.CardDetail(entry), entry.Status).Render(ctx, templ_7745c5c3_Buffer)
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -572,7 +572,7 @@ func gameListEntry(page gameListPage, entry database.GameListEntry) templ.Compon
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = gameCard(entry.Game, entry.Status, entry.Rating).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = gameCard(entry.Game, page.CardDetail(entry), entry.Status, entry.Rating).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

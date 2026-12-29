@@ -16,7 +16,7 @@ templ wishlistView(page wishlistPage) {
 			<ul class="game-grid">
 				for _, entry := range page.Games {
 					<li>
-						@gameCard(entry.Game, "", 0)
+						@gameCard(entry.Game, page.CardDetail(entry), "", 0)
 					</li>
 				}
 			</ul>

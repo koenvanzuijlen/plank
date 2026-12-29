@@ -40,7 +40,7 @@ templ homeView(page homePage) {
 				<ul class="game-grid">
 					for _, entry := range page.WishlistGames {
 						<li>
-							@gameCard(entry.Game, "", 0)
+							@gameCard(entry.Game, releaseYearLabel(entry.Game.ReleasedAt), "", 0)
 						</li>
 					}
 				</ul>

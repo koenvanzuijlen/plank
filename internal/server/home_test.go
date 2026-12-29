@@ -35,6 +35,9 @@ func TestHandleHomeShowsPlayingGames(t *testing.T) {
 	if !strings.Contains(playing, `href="/games/1942"`) {
 		t.Errorf("playing section missing playing game 1942:\n%s", playing)
 	}
+	if !strings.Contains(playing, `>2015</span>`) {
+		t.Errorf("playing section missing release year 2015:\n%s", playing)
+	}
 	if strings.Contains(playing, `href="/games/194662"`) {
 		t.Errorf("playing section contains backlog game 194662:\n%s", playing)
 	}

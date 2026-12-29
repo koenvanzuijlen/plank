@@ -91,7 +91,7 @@ templ gameListView(page gameListPage) {
 				<ul class="game-grid">
 					for _, entry := range page.Games {
 						<li>
-							@gameSelectCard(entry.Game, entry.Status)
+							@gameSelectCard(entry.Game, page.CardDetail(entry), entry.Status)
 						</li>
 					}
 				</ul>
@@ -143,7 +143,7 @@ templ gameListActions(page gameListPage) {
 // opens the confirm to remove the game from the list. The confirm returns to the page with the same sort.
 templ gameListEntry(page gameListPage, entry database.GameListEntry) {
 	<div class="game-list-entry">
-		@gameCard(entry.Game, entry.Status, entry.Rating)
+		@gameCard(entry.Game, page.CardDetail(entry), entry.Status, entry.Rating)
 		<details class="game-list-entry__remove">
 			<summary class="game-list-entry__remove-toggle">
 				@icon("x")

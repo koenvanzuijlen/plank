@@ -23,27 +23,36 @@ var librarySorts = listSort[database.LibraryEntry]{
 			Label:        "Title",
 			DefaultOrder: sortOrderAsc,
 			Date:         nil,
+			Detail:       nil,
 		}, {
 			Value:        "started",
 			Label:        "Date started",
 			DefaultOrder: sortOrderDesc,
 			Date:         func(e database.LibraryEntry) *time.Time { return e.LastStartedAt },
+			Detail: func(e database.LibraryEntry, _ *time.Location) string {
+				return dateDetail("Started", e.LastStartedAt)
+			},
 		}, {
 			Value:        "finished",
 			Label:        "Date finished",
 			DefaultOrder: sortOrderDesc,
 			Date:         func(e database.LibraryEntry) *time.Time { return e.LastFinishedAt },
+			Detail: func(e database.LibraryEntry, _ *time.Location) string {
+				return dateDetail("Finished", e.LastFinishedAt)
+			},
 		},
 		addedSort(func(e database.LibraryEntry) time.Time { return e.AddedAt }),
 	},
 }
 
-// libraryPage represents the data needed to render the library page: the filtered and sorted entries, whether the
-// library has no games before the filters, the active statuses with a toggle link for each status, all genres in the
-// catalog with the selected genre IGDB ID (0 for all genres), the sort form, select mode with the link that switches
-// it, the mass edit URL, the statuses that a mass edit offers and the lists that a mass edit can add the games to.
+// libraryPage represents the data needed to render the library page: the filtered and sorted entries, the function that
+// gives the card detail of a game, whether the library has no games before the filters, the active statuses with a
+// toggle link for each status, all genres in the catalog with the selected genre IGDB ID (0 for all genres), the sort
+// form, select mode with the link that switches it, the mass edit URL, the statuses that a mass edit offers and the
+// lists that a mass edit can add the games to.
 type libraryPage struct {
 	Games           []database.LibraryEntry
+	CardDetail      func(database.LibraryEntry) string
 	LibraryEmpty    bool
 	Statuses        []database.GameStatus
 	StatusToggles   []libraryStatusToggle
@@ -112,6 +121,7 @@ func (server *Server) handleLibrary(w http.ResponseWriter, r *http.Request) {
 
 	server.renderComponent(w, r, http.StatusOK, libraryView(libraryPage{
 		Games:           games,
+		CardDetail:      librarySorts.CardDetail(query.Sort, userLocation(currentUser(r))),
 		LibraryEmpty:    libraryEmpty,
 		Statuses:        query.Statuses,
 		StatusToggles:   query.StatusToggles(),

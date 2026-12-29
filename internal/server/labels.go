@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"strconv"
 	"time"
 )
 
@@ -26,6 +27,14 @@ func dateLabel(date time.Time) string {
 // shortDateLabel returns a calendar date with a short month, such as "2 Feb 2026".
 func shortDateLabel(date time.Time) string {
 	return date.Format("2 Jan 2006")
+}
+
+// releaseYearLabel returns the year of a release date, such as "2015", or an empty string if the date is nil.
+func releaseYearLabel(releasedAt *time.Time) string {
+	if releasedAt == nil {
+		return ""
+	}
+	return strconv.Itoa(releasedAt.Year())
 }
 
 // dateTimeLabel returns t as a date and a time of day, such as "2 December 2026, 04:00". The caller converts t to the

@@ -46,7 +46,7 @@ templ libraryView(page libraryPage) {
 					<ul class="game-grid">
 						for _, entry := range page.Games {
 							<li>
-								@gameSelectCard(entry.Game, entry.Status)
+								@gameSelectCard(entry.Game, page.CardDetail(entry), entry.Status)
 							</li>
 						}
 					</ul>
@@ -58,7 +58,7 @@ templ libraryView(page libraryPage) {
 				<ul class="game-grid">
 					for _, entry := range page.Games {
 						<li>
-							@libraryCard(entry)
+							@gameCard(entry.Game, page.CardDetail(entry), entry.Status, entry.Rating)
 						</li>
 					}
 				</ul>

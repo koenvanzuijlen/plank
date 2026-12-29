@@ -486,7 +486,7 @@ func gameDLC(page gamePage) templ.Component {
 				}
 				card := dlc.Game
 				card.Title = dlcTitle(page.Overview.Game.Title, dlc.Game.Title)
-				templ_7745c5c3_Err = gameCard(card, dlc.Status, 0).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = gameCard(card, releaseYearLabel(card.ReleasedAt), dlc.Status, 0).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

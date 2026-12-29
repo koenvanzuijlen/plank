@@ -242,6 +242,79 @@ func TestGameListSortDates(t *testing.T) {
 	}
 }
 
+// TestListSortCardDetail checks the card detail of each library sort, and that only the added date uses the time zone
+// of the user.
+func TestListSortCardDetail(t *testing.T) {
+	t.Parallel()
+	loc := time.FixedZone("EST", -5*60*60)
+	released := time.Date(2015, 5, 19, 0, 0, 0, 0, time.UTC)
+	full := database.LibraryEntry{
+		Game:           dbgen.Game{ReleasedAt: &released},
+		LastStartedAt:  day(time.February, 2),
+		LastFinishedAt: day(time.March, 1),
+		// 31 January 2026, 22:00 in loc.
+		AddedAt: time.Date(2026, 2, 1, 3, 0, 0, 0, time.UTC),
+	}
+
+	tests := []struct {
+		name  string
+		field string
+		entry database.LibraryEntry
+		want  string
+	}{
+		{"release year", "title", full, "2015"},
+		{"started", "started", full, "Started 2 Feb 2026"},
+		{"finished", "finished", full, "Finished 1 Mar 2026"},
+		{"added", "added", full, "Added 31 Jan 2026"},
+		{"no release date", "title", database.LibraryEntry{}, ""},
+		{"no finish date", "finished", database.LibraryEntry{}, ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			selection := sortSelection{Field: tt.field, Order: sortOrderDesc}
+			if got := librarySorts.CardDetail(selection, loc)(tt.entry); got != tt.want {
+				t.Errorf("CardDetail(%v) = %q, want %q", selection, got, tt.want)
+			}
+		})
+	}
+}
+
+// TestListPagesCardDetail checks that each list page, also in select mode, shows the card detail of the chosen sort in
+// the time zone of the user.
+func TestListPagesCardDetail(t *testing.T) {
+	t.Parallel()
+	server := newTestServer(t)
+	if err := server.store.SetUserTimeZone(t.Context(), testUserID, new("America/New_York")); err != nil {
+		t.Fatalf("SetUserTimeZone() failed: %v", err)
+	}
+	// 31 January 2026, 22:00 in New York.
+	server.now = func() time.Time { return time.Date(2026, 2, 1, 3, 0, 0, 0, time.UTC) }
+
+	createTestGameList(t, server, "RPGs")
+	fake := addTestGame(t, server)
+	if w := postForm(t, server, "/games/1942/lists", "list_id=1"); w.Code != http.StatusSeeOther {
+		t.Fatalf("add to list status = %d, want %d", w.Code, http.StatusSeeOther)
+	}
+	fake.game = loadIGDBGames(t, "games_search.json")[0]
+	if w := postForm(t, server, "/games/194662/wishlist", ""); w.Code != http.StatusSeeOther {
+		t.Fatalf("wishlist status = %d, want %d", w.Code, http.StatusSeeOther)
+	}
+
+	for _, path := range []string{
+		"/library?sort=added",
+		"/library?sort=added&select=true",
+		"/wishlist?sort=added",
+		"/lists/1?sort=added",
+		"/lists/1?sort=added&select=true",
+	} {
+		t.Run(path, func(t *testing.T) {
+			w := getPage(t, server, path)
+			assertBodyContains(t, w, `>Added 31 Jan 2026</span>`)
+		})
+	}
+}
+
 // TestFilterByTitle checks that every word must match, in any order, and that case and accents do not matter.
 func TestFilterByTitle(t *testing.T) {
 	t.Parallel()
