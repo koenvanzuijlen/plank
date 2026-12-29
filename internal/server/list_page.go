@@ -5,9 +5,12 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
+	"unicode"
 
 	"github.com/koenvanzuijlen/plank/internal/database/dbgen"
+	"golang.org/x/text/unicode/norm"
 )
 
 // sortOrder is the direction of a sort, as in the query value order.
@@ -56,6 +59,24 @@ type sortSelection struct {
 	Order sortOrder
 }
 
+// listQuery holds the query values that every list page has. The query of a page embeds it and adds its own values.
+// TitleFilter is the text to find in the titles, or empty for all games.
+type listQuery struct {
+	Sort        sortSelection
+	TitleFilter string
+}
+
+// sharedValues returns q as query values. An empty title filter has no value. A page adds its own values to them.
+func (q listQuery) sharedValues() url.Values {
+	values := url.Values{}
+	values.Set("sort", q.Sort.Field)
+	values.Set("order", string(q.Sort.Order))
+	if q.TitleFilter != "" {
+		values.Set("q", q.TitleFilter)
+	}
+	return values
+}
+
 // listSort holds the sorts of a list page with entries T, in the order of the select. The first field is the default
 // sort. Game returns the game of an entry.
 type listSort[T any] struct {
@@ -71,9 +92,9 @@ func (s listSort[T]) Default() sortSelection {
 	}
 }
 
-// Parse returns the sort in the query values sort and order. An empty sort gives the default sort, and an empty order
-// gives the default order of the sort. ok is false for an unknown value.
-func (s listSort[T]) Parse(values url.Values) (selection sortSelection, ok bool) {
+// Parse returns the list query in values. It reads q, sort and order. An empty sort gives the default sort, and an
+// empty order gives the default order of the sort. ok is false for an unknown sort or order.
+func (s listSort[T]) Parse(values url.Values) (query listQuery, ok bool) {
 	value := values.Get("sort")
 	if value == "" {
 		value = s.Fields[0].Value
@@ -83,7 +104,7 @@ func (s listSort[T]) Parse(values url.Values) (selection sortSelection, ok bool)
 		return f.Value == value
 	})
 	if index == -1 {
-		return sortSelection{}, false
+		return listQuery{}, false
 	}
 
 	field := s.Fields[index]
@@ -92,12 +113,15 @@ func (s listSort[T]) Parse(values url.Values) (selection sortSelection, ok bool)
 		order = field.DefaultOrder
 	}
 	if !order.Valid() {
-		return sortSelection{}, false
+		return listQuery{}, false
 	}
 
-	return sortSelection{
-		Field: field.Value,
-		Order: order,
+	return listQuery{
+		Sort: sortSelection{
+			Field: field.Value,
+			Order: order,
+		},
+		TitleFilter: values.Get("q"),
 	}, true
 }
 
@@ -139,24 +163,58 @@ func compareDatesNilLast(a, b *time.Time, order sortOrder) int {
 	return order.Apply(a.Compare(*b))
 }
 
+// Apply returns the entries that match the title filter of query, in the sort of query. It modifies entries in place.
+func (s listSort[T]) Apply(entries []T, query listQuery) []T {
+	matches := filterByTitle(entries, s.Game, query.TitleFilter)
+	return s.Sort(matches, query.Sort)
+}
+
+// filterByTitle returns the entries whose title contains every word of text, in any order. Case and accents do not
+// matter, and a part of a word matches. A text without words gives all entries. game returns the game of an entry. It
+// modifies entries in place.
+func filterByTitle[T any](entries []T, game func(T) dbgen.Game, text string) []T {
+	words := strings.Fields(foldTitle(text))
+	return slices.DeleteFunc(entries, func(e T) bool {
+		title := foldTitle(game(e).Title)
+		return slices.ContainsFunc(words, func(word string) bool {
+			return !strings.Contains(title, word)
+		})
+	})
+}
+
+// foldTitle returns s in lower case and without accents, so that two spellings of a title compare as equal. A letter
+// that is not a base letter with an accent, such as ø, stays.
+func foldTitle(s string) string {
+	decomposed := norm.NFD.String(s)
+	withoutAccents := strings.Map(func(r rune) rune {
+		if unicode.Is(unicode.Mn, r) {
+			return -1
+		}
+		return r
+	}, decomposed)
+	return strings.ToLower(withoutAccents)
+}
+
 // sortOption is one option of the sort select, with a value and a label.
 type sortOption struct {
 	Value string
 	Label string
 }
 
-// sortFormData is the data of sortForm: the path of the page, the options with the selected value, and the order with
-// the link that reverses it.
+// sortFormData is the data of sortForm: the path of the page, the title filter, the options with the selected value,
+// and the order with the link that reverses it.
 type sortFormData struct {
 	Action         string
+	TitleFilter    string
 	Options        []sortOption
 	Selected       string
 	Order          sortOrder
 	OrderToggleURL string
 }
 
-// Form returns the data of the sort form of the page at action, with selection and the link orderToggleURL.
-func (s listSort[T]) Form(action string, selection sortSelection, orderToggleURL string) sortFormData {
+// Form returns the data of the sort form of the page at action, with the title filter and the sort of query, and the
+// link orderToggleURL.
+func (s listSort[T]) Form(action string, query listQuery, orderToggleURL string) sortFormData {
 	options := make([]sortOption, 0, len(s.Fields))
 	for _, field := range s.Fields {
 		options = append(options, sortOption{
@@ -166,9 +224,10 @@ func (s listSort[T]) Form(action string, selection sortSelection, orderToggleURL
 	}
 	return sortFormData{
 		Action:         action,
+		TitleFilter:    query.TitleFilter,
 		Options:        options,
-		Selected:       selection.Field,
-		Order:          selection.Order,
+		Selected:       query.Sort.Field,
+		Order:          query.Sort.Order,
 		OrderToggleURL: orderToggleURL,
 	}
 }

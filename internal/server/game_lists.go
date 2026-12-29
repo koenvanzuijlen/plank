@@ -100,13 +100,15 @@ func (server *Server) renderGameLists(w http.ResponseWriter, r *http.Request, st
 	server.renderComponent(w, r, status, gameListsView(page))
 }
 
-// gameListPage is the data for gameListView: the list, its sorted games and the sort form. ReturnURL is the URL of
-// the page with its sort, which the remove forms send as next. Selecting is select mode, with the link that switches it
-// and the URL of the form that removes the selected games. Name and Description are the values of the edit form, and
-// EditError is the message of a failed edit.
+// gameListPage is the data for gameListView: the list, its filtered and sorted games and the sort form. ListEmpty is
+// whether the list has no games before the filter. ReturnURL is the URL of the page with its filter and sort, which the
+// remove forms send as next. Selecting is select mode, with the link that switches it and the URL of the form that
+// removes the selected games. Name and Description are the values of the edit form, and EditError is the message of a
+// failed edit.
 type gameListPage struct {
 	List            dbgen.GameList
 	Games           []database.GameListEntry
+	ListEmpty       bool
 	SortForm        sortFormData
 	ReturnURL       string
 	Selecting       bool
@@ -117,9 +119,9 @@ type gameListPage struct {
 	EditError       string
 }
 
-// handleGameList renders the page of a list of the signed-in user. It reads path value listID and query values sort,
-// order and select (see parseGameListQuery). It returns 400 for an invalid query value, and 404 for an invalid listID
-// or a list that the user does not have.
+// handleGameList renders the page of a list of the signed-in user. It reads path value listID and query values q,
+// sort, order and select (see parseGameListQuery). It returns 400 for an invalid query value, and 404 for an invalid
+// listID or a list that the user does not have.
 func (server *Server) handleGameList(w http.ResponseWriter, r *http.Request) {
 	listID, ok := server.pathID(w, r, "listID")
 	if !ok {
@@ -191,9 +193,9 @@ func (server *Server) handleDeleteGameList(w http.ResponseWriter, r *http.Reques
 }
 
 // handleRemoveGamesFromGameList removes several games from a list of the signed-in user, see
-// database.Store.RemoveFromGameList. It reads path value listID, query values sort, order and select (the list page
-// to return to, see parseGameListQuery), and form value igdb_id (repeatable, at least one). It redirects to the list
-// page with the same sort, outside select mode. Games that are not in the list count as success.
+// database.Store.RemoveFromGameList. It reads path value listID, query values q, sort, order and select (the list
+// page to return to, see parseGameListQuery), and form value igdb_id (repeatable, at least one). It redirects to the
+// list page with the same filter and sort, outside select mode. Games that are not in the list count as success.
 func (server *Server) handleRemoveGamesFromGameList(w http.ResponseWriter, r *http.Request) {
 	listID, ok := server.pathID(w, r, "listID")
 	if !ok {
@@ -226,9 +228,9 @@ func (server *Server) handleRemoveGamesFromGameList(w http.ResponseWriter, r *ht
 	http.Redirect(w, r, query.URL(), http.StatusSeeOther)
 }
 
-// renderGameList renders the page of the list in query with status. It fills the list, the games sorted by query,
-// the sort form, ReturnURL and the select mode fields. Without an edit error, it fills Name and Description with the
-// values of the list. It answers 404 if the signed-in user has no list with the ID of query.
+// renderGameList renders the page of the list in query with status. It fills the list, the games filtered and
+// sorted by query, ListEmpty, the sort form, ReturnURL and the select mode fields. Without an edit error, it fills Name
+// and Description with the values of the list. It answers 404 if the signed-in user has no list with the ID of query.
 func (server *Server) renderGameList(w http.ResponseWriter, r *http.Request, status int, query gameListQuery, page gameListPage) {
 	ctx := r.Context()
 	userID := currentUser(r).ID
@@ -246,8 +248,9 @@ func (server *Server) renderGameList(w http.ResponseWriter, r *http.Request, sta
 	}
 
 	page.List = list
-	page.Games = gameListSorts.Sort(entries, query.Sort)
-	page.SortForm = gameListSorts.Form(gameListURL(list.ID), query.Sort, query.OrderToggleURL())
+	page.ListEmpty = len(entries) == 0
+	page.Games = gameListSorts.Apply(entries, query.listQuery)
+	page.SortForm = gameListSorts.Form(gameListURL(list.ID), query.listQuery, query.OrderToggleURL())
 	page.ReturnURL = query.URL()
 	page.Selecting = query.Selecting
 	page.SelectToggleURL = query.SelectToggleURL()
@@ -351,17 +354,18 @@ func gameListDetailsFromForm(r *http.Request) (details database.GameListDetails,
 	return details, ""
 }
 
-// gameListQuery holds the list ID and the query values of a list page: the sort with its order, and select mode.
+// gameListQuery holds the list ID and the query values of a list page: the shared values (see listQuery), and
+// select mode.
 type gameListQuery struct {
-	ListID    int64
-	Sort      sortSelection
+	ListID int64
+	listQuery
 	Selecting bool
 }
 
-// parseGameListQuery returns the query of the list page of listID from values. It reads sort and order
-// (see gameListSorts), and select (true for select mode, or empty). ok is false if a value is unknown.
+// parseGameListQuery returns the query of the list page of listID from values. It reads q, sort and order
+// (see listSort.Parse), and select (true for select mode, or empty). ok is false if a value is unknown.
 func parseGameListQuery(listID int64, values url.Values) (gameListQuery, bool) {
-	sort, ok := gameListSorts.Parse(values)
+	list, ok := gameListSorts.Parse(values)
 	if !ok {
 		return gameListQuery{}, false
 	}
@@ -373,26 +377,18 @@ func parseGameListQuery(listID int64, values url.Values) (gameListQuery, bool) {
 
 	return gameListQuery{
 		ListID:    listID,
-		Sort:      sort,
+		listQuery: list,
 		Selecting: selecting,
 	}, true
 }
 
 // URL returns the list page URL for q, with select=true in select mode.
 func (q gameListQuery) URL() string {
-	values := q.values()
+	values := q.sharedValues()
 	if q.Selecting {
 		values.Set("select", "true")
 	}
 	return gameListURL(q.ListID) + "?" + values.Encode()
-}
-
-// values returns the sort and the order of q as query values.
-func (q gameListQuery) values() url.Values {
-	values := url.Values{}
-	values.Set("sort", q.Sort.Field)
-	values.Set("order", string(q.Sort.Order))
-	return values
 }
 
 // OrderToggleURL returns the list page URL for q with the order reversed. q is not changed.
@@ -412,7 +408,7 @@ func (q gameListQuery) SelectToggleURL() string {
 // RemoveURL returns the URL that removes the selected games from the list of q. Its query is the list page to return
 // to after the remove, without select mode.
 func (q gameListQuery) RemoveURL() string {
-	return gameListURL(q.ListID) + "/remove?" + q.values().Encode()
+	return gameListURL(q.ListID) + "/remove?" + q.sharedValues().Encode()
 }
 
 // gameListURL returns the path of the page of the list with the given ID.

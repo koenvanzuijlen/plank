@@ -57,10 +57,11 @@ templ gameListCreateForm(page gameListsPage) {
 	</form>
 }
 
-// gameListView renders the page of a list: the name, the description, the actions, the sort form and the games of
-// the list as game cards with their status, their rating and a control that removes the game from the list. In
-// select mode, the games are checkboxes in a form, with the count, "Remove from list" and Cancel in a bar that
-// sticks to the bottom of the window, or that is below the games on a phone.
+// gameListView renders the page of a list: the name, the description, the actions, the sort form with the title field,
+// and the matching games as game cards with their status, their rating and a control that removes the game from the
+// list. Without matching games, it shows a note that the list is empty or that the filter matches no games. In select
+// mode, the games are checkboxes in a form, with the count, "Remove from list" and Cancel in a bar that sticks to the
+// bottom of the window, or that is below the games on a phone.
 templ gameListView(page gameListPage) {
 	@layout("") {
 		<header class="game-list__header">
@@ -81,8 +82,10 @@ templ gameListView(page gameListPage) {
 				<a class="button" href={ page.SelectToggleURL }>Select</a>
 			}
 		</div>
-		if len(page.Games) == 0 {
+		if page.ListEmpty {
 			<p>This list is empty. Add a game on its game page.</p>
+		} else if len(page.Games) == 0 {
+			<p>No games match the filter.</p>
 		} else if page.Selecting {
 			<form class="select-form" method="post" action={ page.RemoveURL } data-selection>
 				<ul class="game-grid">

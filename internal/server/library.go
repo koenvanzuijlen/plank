@@ -61,9 +61,9 @@ type libraryPage struct {
 	GameLists       []dbgen.GameList
 }
 
-// handleLibrary renders the library page. It reads query values status, genre, sort and order (see parseLibraryQuery),
-// and returns 400 for an unknown value or an unknown genre. In select mode, it also loads the lists of the user for the
-// mass edit.
+// handleLibrary renders the library page. It reads query values status, genre, q, sort, order and select (see
+// parseLibraryQuery), and returns 400 for an unknown value or an unknown genre. In select mode, it also loads the lists
+// of the user for the mass edit.
 func (server *Server) handleLibrary(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
@@ -103,7 +103,7 @@ func (server *Server) handleLibrary(w http.ResponseWriter, r *http.Request) {
 		}, gameIDs)
 	}
 
-	games = librarySorts.Sort(games, query.Sort)
+	games = librarySorts.Apply(games, query.listQuery)
 
 	var gameLists []dbgen.GameList
 	if query.Selecting {
@@ -121,7 +121,7 @@ func (server *Server) handleLibrary(w http.ResponseWriter, r *http.Request) {
 		StatusToggles:   query.StatusToggles(),
 		Genres:          genres,
 		Genre:           query.Genre,
-		SortForm:        librarySorts.Form("/library", query.Sort, query.OrderToggleURL()),
+		SortForm:        librarySorts.Form("/library", query.listQuery, query.OrderToggleURL()),
 		Selecting:       query.Selecting,
 		SelectToggleURL: query.SelectToggleURL(),
 		EditURL:         query.EditURL(),
@@ -131,9 +131,9 @@ func (server *Server) handleLibrary(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleEditLibrary changes several library games at once, see database.Store.EditLibraryGames. It reads query values
-// status, sort and order (the library page to return to, see parseLibraryQuery), and form values igdb_id
+// status, genre, q, sort and order (the library page to return to, see parseLibraryQuery), and form values igdb_id
 // (repeatable, at least one), status (optional) and list_id (optional). At least one of status and list_id is
-// needed. It redirects to the library page with the same filter and sort, outside select mode. Games that are not in
+// needed. It redirects to the library page with the same filters and sort, outside select mode. Games that are not in
 // the library are skipped, and a game that is already in the list keeps its first date, so a repeat gives the same
 // result.
 func (server *Server) handleEditLibrary(w http.ResponseWriter, r *http.Request) {
@@ -277,17 +277,17 @@ func (server *Server) handleRemoveFromLibrary(w http.ResponseWriter, r *http.Req
 }
 
 // libraryQuery holds the query values of the library page: the active statuses, the genre IGDB ID (0 for all genres),
-// the sort with its order, and select mode.
+// the shared values (see listQuery), and select mode.
 type libraryQuery struct {
-	Statuses  []database.GameStatus
-	Genre     int64
-	Sort      sortSelection
+	Statuses []database.GameStatus
+	Genre    int64
+	listQuery
 	Selecting bool
 }
 
 // parseLibraryQuery returns the library query in values. It reads status (repeatable; empty values are skipped, none
-// means all statuses), genre (the IGDB ID of a genre, or empty for all genres), sort and order (see librarySorts), and
-// select (true for select mode, or empty). ok is false if a value is unknown.
+// means all statuses), genre (the IGDB ID of a genre, or empty for all genres), q, sort and order (see listSort.Parse),
+// and select (true for select mode, or empty). ok is false if a value is unknown.
 func parseLibraryQuery(values url.Values) (libraryQuery, bool) {
 	statuses := make([]database.GameStatus, 0, len(values["status"]))
 	for _, s := range values["status"] {
@@ -306,7 +306,7 @@ func parseLibraryQuery(values url.Values) (libraryQuery, bool) {
 		return libraryQuery{}, false
 	}
 
-	sort, ok := librarySorts.Parse(values)
+	list, ok := librarySorts.Parse(values)
 	if !ok {
 		return libraryQuery{}, false
 	}
@@ -319,7 +319,7 @@ func parseLibraryQuery(values url.Values) (libraryQuery, bool) {
 	return libraryQuery{
 		Statuses:  statuses,
 		Genre:     genre,
-		Sort:      sort,
+		listQuery: list,
 		Selecting: selecting,
 	}, true
 }
@@ -333,10 +333,10 @@ func (q libraryQuery) URL() string {
 	return "/library?" + values.Encode()
 }
 
-// values returns the status, genre, sort and order of q as query values. The statuses are in the order of
+// values returns the statuses, the genre and the shared values of q as query values. The statuses are in the order of
 // database.GameStatuses, each status once. A query without a genre has no genre value.
 func (q libraryQuery) values() url.Values {
-	values := url.Values{}
+	values := q.sharedValues()
 	for _, status := range database.GameStatuses {
 		if slices.Contains(q.Statuses, status) {
 			values.Add("status", string(status))
@@ -345,8 +345,6 @@ func (q libraryQuery) values() url.Values {
 	if q.Genre != 0 {
 		values.Set("genre", strconv.FormatInt(q.Genre, 10))
 	}
-	values.Set("sort", q.Sort.Field)
-	values.Set("order", string(q.Sort.Order))
 	return values
 }
 

@@ -11,11 +11,11 @@ import templruntime "github.com/a-h/templ/runtime"
 
 import "strconv"
 
-// libraryView renders the library page: a toggle link for each status, the genre select, the sort form, and the
-// matching games. Without matching games, it shows a link to the search when the library is empty, or a note that the
-// filters match no games. In select mode, the games are checkboxes in the mass edit form, with a status picker, a list
-// select (when the user has lists), Apply and Cancel in a bar that sticks to the bottom of the window, or that is below
-// the games on a phone.
+// libraryView renders the library page: a toggle link for each status, the sort form with the title field and the genre
+// select, and the matching games. Without matching games, it shows a link to the search when the library is empty, or a
+// note that the filters match no games. In select mode, the games are checkboxes in the mass edit form, with a status
+// picker, a list select (when the user has lists), Apply and Cancel in a bar that sticks to the bottom of the window,
+// or that is below the games on a phone.
 func libraryView(page libraryPage) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
