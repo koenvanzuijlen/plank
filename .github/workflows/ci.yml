@@ -30,8 +30,9 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           cache-name: lint
-          install-args: go
-      - name: Run linters with golangci-lint
+      - name: Install Node dependencies with npm
+        run: npm ci
+      - name: Run linters with golangci-lint and oxlint
         run: mise run lint
 
   generate:

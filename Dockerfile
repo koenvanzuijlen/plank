@@ -10,6 +10,10 @@ RUN mkdir /data
 COPY . .
 
 ENV CGO_ENABLED=0
+
+# Build the script of the pages. The binary embeds it.
+RUN go generate ./internal/server
+
 ARG VERSION=dev
 RUN go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/plank ./cmd/plank
 

@@ -7,7 +7,7 @@ import (
 
 // sortForm is the form with the title field, the sort select and the order toggle of a list page. Its children go after
 // the title field: the hidden fields and the other filters of the page. Enter in the title field or a change of a
-// select submits the form. Without JavaScript, it has a button.
+// select submits the form.
 templ sortForm(data sortFormData) {
 	<form class="sort-form" method="get" action={ data.Action }>
 		<label class="field field--inline">
@@ -31,9 +31,6 @@ templ sortForm(data sortFormData) {
 			</select>
 		</label>
 		@sortOrderToggle(data.Order, data.OrderToggleURL)
-		<noscript>
-			<button class="button" type="submit">Apply</button>
-		</noscript>
 	</form>
 }
 
@@ -66,11 +63,10 @@ templ genreSelect(genres []dbgen.Genre, selected int64) {
 }
 
 // selectBar is the bar of a select form: the number of selected games with the buttons "Select all" and "Select none",
-// which need JavaScript, then fields, then its children next to the link "Cancel" to cancelURL. The children are the
-// submit button.
+// then fields, then its children next to the link "Cancel" to cancelURL. The children are the submit button.
 templ selectBar(fields templ.Component, cancelURL string) {
 	<div class="card select-form__bar">
-		<div class="select-form__selection" data-selection-tools hidden>
+		<div class="select-form__selection">
 			<p class="select-form__count" role="status" data-selection-count></p>
 			<button class="button" type="button" data-select="all">Select all</button>
 			<button class="button" type="button" data-select="none">Select none</button>

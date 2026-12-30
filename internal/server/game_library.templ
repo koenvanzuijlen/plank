@@ -8,8 +8,8 @@ import (
 )
 
 // gameLibrary is the section of a library game with the form to change the status, the rating and the notes, and the
-// form to remove the game from the library. The form is prefilled with the current values. With JavaScript, the form
-// saves each change right away (data-auto-save); without it, the Save button submits the form.
+// form to remove the game from the library. The form is prefilled with the current values. The form saves each
+// change right away (data-auto-save).
 templ gameLibrary(page gamePage) {
 	<section class="page-section">
 		<h2>Your library</h2>
@@ -26,9 +26,6 @@ templ gameLibrary(page gamePage) {
 					{ page.Overview.Notes }
 				</textarea>
 			</label>
-			<noscript>
-				<button class="button" type="submit">Save</button>
-			</noscript>
 			<p class="game-details__save-status" role="status" data-save-status></p>
 		</form>
 		@gameRemove(page)

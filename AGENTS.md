@@ -69,10 +69,13 @@ Check each change for these signs. A red flag is a reason to look again. It is n
 - Take today's date in a handler from `server.userNow(r)`, not from `time.Now()`. The date is then correct in the time zone of the user, and a test can set the clock.
 - Use the IGDB ID at the boundary (URLs and forms). Use the internal ID after the game is looked up.
 - The exported methods of `Store` take and return types of `internal/database` or table models of `dbgen` (`Game`, `Platform`). Query rows and query parameters of `dbgen` stay inside `internal/database`.
-- Write plain forms first. Add JavaScript only where plain forms are not enough.
-- Put JavaScript in `static/js/` and CSS in `static/css/`. The Content-Security-Policy blocks inline scripts, event
-  handlers such as `onchange`, and `style` attributes.
-- Run `mise run gen` after a change to a template or a query. Generated files (`*_templ.go`, `dbgen`) are committed.
+- Plank needs JavaScript in the browser. Start with a plain form, because it needs no script. Add a script where the
+  form makes the user wait or lose the place on the page. The server renders the HTML and decides the rules, also for a
+  script.
+- Put TypeScript in `internal/server/browser/` and CSS in `static/css/`. `static/js/app.js` is build output. The
+  Content-Security-Policy blocks inline scripts, event handlers such as `onchange`, and `style` attributes.
+- Run `mise run gen` after a change to a template or a query. Generated Go files (`*_templ.go`, `dbgen`) are committed.
+  The script `static/js/app.js` is not.
 
 ### Doc comments
 
