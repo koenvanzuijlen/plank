@@ -64,8 +64,8 @@ run = [
 ]
 
 [tasks.lint]
-description = "Run linters with golangci-lint"
-run = "go tool golangci-lint run"
+description = "Run golangci-lint on the Go code and oxlint on the scripts"
+run = ["go tool golangci-lint run", "oxlint --deny-warnings"]
 depends = ["gen-js"]
 
 [tasks.gen-js]

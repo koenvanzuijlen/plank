@@ -4,6 +4,8 @@
   "devDependencies": {
     "lucide-static": "1.96.0",
     "oxfmt": "0.85.0",
+    "oxlint": "1.100.0",
+    "oxlint-tsgolint": "7.1.2000",
     "sql-formatter": "15.10.1"
   }
 }

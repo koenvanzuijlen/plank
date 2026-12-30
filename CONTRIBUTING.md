@@ -29,7 +29,7 @@ docker build --build-arg VERSION=1.2.3 -t plank .
 | ------------------------- | ------------------------------------------------------------------- |
 | `mise run check`          | Runs all checks: generated code, format, lint and tests.            |
 | `mise run test`           | Runs all tests with the race detector.                              |
-| `mise run lint`           | Runs golangci-lint.                                                 |
+| `mise run lint`           | Runs golangci-lint, and oxlint on the scripts.                      |
 | `mise run vulncheck`      | Checks for known vulnerabilities with govulncheck.                  |
 | `mise run gen`            | Generates all Go code and builds the script.                        |
 | `mise run gen-check`      | Checks that the generated Go code is current.                       |
@@ -98,9 +98,11 @@ The icons come from the npm package [`lucide-static`](https://lucide.dev/guide/p
 
 ## Scripts
 
-The source of the script is in `internal/server/browser/`. `app.js` is the entry file. `mise run gen-js` runs esbuild through `go generate`, and esbuild writes `internal/server/static/js/app.js`. The binary embeds that file, and Git ignores it.
+The scripts are TypeScript modules in `internal/server/browser/`, one per subject. `app.ts` imports them. `mise run gen-js` runs esbuild through `go generate`, and esbuild writes `internal/server/static/js/app.js`. The binary embeds that file, and Git ignores it.
 
 The tasks that compile Go code build the script first. When you run `go build` or `go test` yourself in a new clone, run `mise run gen-js` once before. After a change to a script, restart `mise start` and reload the page.
+
+`mise run lint` checks the types and the lint rules with oxlint. The scripts have no automatic tests. After a change, try every changed action in the browser, also with the keyboard.
 
 ## CSS
 
