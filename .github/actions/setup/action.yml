@@ -15,7 +15,7 @@ runs:
         path: |
           ~/.cache/go-build
           ~/go/pkg/mod
-        key: ${{ runner.os }}-go-${{ inputs.cache-name }}-${{ steps.mise.outputs.go }}-${{ hashFiles('go.sum') }}
+        key: ${{ runner.os }}-go-${{ inputs.cache-name }}-${{ steps.mise.outputs.go }}-${{ hashFiles('go.sum', 'scripts/generate-code.sh') }}
         restore-keys: |
           ${{ runner.os }}-go-${{ inputs.cache-name }}-
     # Go deletes build cache entries that are unused for 5 days, at most once per day. A restored cache keeps its old
