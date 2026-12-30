@@ -172,7 +172,7 @@ Use these components before you write a new rule.
 
 ### Checks
 
-The browser caches `app.css` for an hour. After a CSS change, restart the server and reload without the cache (Ctrl+Shift+R). Then check the change:
+The CSS is part of the binary. After a CSS change, restart the server and reload the page. Then check the change:
 
 - in the light theme and in the dark theme (Settings → Preferences → Theme),
 - in a window of 320px: the page does not scroll sideways,
