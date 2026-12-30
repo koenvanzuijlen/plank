@@ -10,39 +10,34 @@ _.path = ["{{config_root}}/node_modules/.bin"]
 templ_fmt_flags = "-prettier-required -prettier-command 'oxfmt --stdin-filepath templ.html'"
 
 [tasks.check]
-description = "Run all checks: generated code, format, lint and tests"
-run = [
-  "mise run gen-check",
-  "mise run fmt-check",
-  "mise run lint",
-  "mise run test",
-]
+description = "Run all checks: format, lint and tests"
+run = ["mise run fmt-check", "mise run lint", "mise run test"]
 
 [tasks.build]
 description = "Build the binary"
 run = "go build -o plank ./cmd/plank"
-depends = ["gen-js"]
+depends = ["gen"]
 
 [tasks.start]
 description = "Run the server"
 run = "go run ./cmd/plank"
-depends = ["gen-js"]
+depends = ["gen"]
 
 [tasks.start-fresh]
 description = "Delete the database and run the server"
 run = ['rm -f "${DATABASE_PATH:-plank.db}"*', "go run ./cmd/plank"]
-depends = ["gen-js"]
+depends = ["gen"]
 
 [tasks.test]
 description = "Run all tests with the race detector"
 run = "go test -race ./..."
-depends = ["gen-js"]
+depends = ["gen"]
 
 [tasks.setup]
-description = "Install Node dependencies, build the script and build local dev tool binaries into .tools/"
+description = "Install Node dependencies, generate all files and build local dev tool binaries into .tools/"
 run = [
   "npm ci",
-  "mise run gen-js",
+  "mise run gen",
   "go build -o .tools/golangci-lint-v2 github.com/golangci/golangci-lint/v2/cmd/golangci-lint",
   "go build -o .tools/templ github.com/a-h/templ/cmd/templ",
 ]
@@ -66,43 +61,16 @@ run = [
 [tasks.lint]
 description = "Run golangci-lint on the Go code and oxlint on the scripts"
 run = ["go tool golangci-lint run", "oxlint --deny-warnings"]
-depends = ["gen-js"]
-
-[tasks.gen-js]
-description = "Build the script of the pages with esbuild"
-run = "go generate ./internal/server"
-
-[tasks.gen-templ]
-description = "Generate Go code from templ files with templ"
-run = "go tool templ generate"
+depends = ["gen"]
 
 [tasks.vulncheck]
 description = "Check for known vulnerabilities with govulncheck"
 run = "go tool govulncheck ./..."
-depends = ["gen-js"]
-
-[tasks.gen-sql]
-description = "Generate Go code from SQL queries with sqlc"
-run = "go tool sqlc generate"
-
-[tasks.gen-icons]
-description = "Copy the Lucide icons in internal/server/icons/icons.txt from lucide-static"
-dir = "{{config_root}}/internal/server/icons"
-run = '''
-rm -f *.svg
-while read -r name || [ -n "$name" ]; do
-	cp "{{config_root}}/node_modules/lucide-static/icons/$name.svg" .
-done < icons.txt
-cp "{{config_root}}/node_modules/lucide-static/LICENSE" LICENSE.txt
-'''
+depends = ["gen"]
 
 [tasks.gen]
-description = "Generate all Go code with templ and sqlc, and build the script"
-run = ["mise run gen-templ", "mise run gen-sql", "mise run gen-js"]
-
-[tasks.gen-check]
-description = "Check that the generated Go code is current with templ and sqlc"
-run = ["go tool templ generate -check", "go tool sqlc diff"]
+description = "Generate the Go code, the script and the icons"
+run = ["sh scripts/generate-assets.sh", "sh scripts/generate-code.sh"]
 
 [tasks.migrate-status]
 description = "Show the migration status with goose"

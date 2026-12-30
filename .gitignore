@@ -6,7 +6,14 @@
 
 # Build output
 /plank
+
+# Generated files, see mise run gen
+/internal/database/dbgen
+/internal/server/*_templ.go
+/internal/server/icons/*.svg
+/internal/server/static/icons/
 /internal/server/static/js/app.js
+
 
 # Local database
 *.db

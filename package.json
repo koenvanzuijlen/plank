@@ -2,6 +2,7 @@
   "name": "plank",
   "private": true,
   "devDependencies": {
+    "esbuild": "0.28.2",
     "lucide-static": "1.96.0",
     "oxfmt": "0.85.0",
     "oxlint": "1.100.0",

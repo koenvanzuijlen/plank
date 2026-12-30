@@ -1,3 +1,16 @@
+FROM node:26.13.0-slim AS assets
+
+WORKDIR /src
+
+COPY package.json package-lock.json ./
+RUN npm ci
+
+COPY scripts/generate-assets.sh scripts/
+COPY internal/server/browser internal/server/browser
+COPY internal/server/icons/icons.txt internal/server/icons/
+
+RUN sh scripts/generate-assets.sh
+
 FROM golang:1.27.5 AS build
 
 WORKDIR /src
@@ -8,11 +21,12 @@ RUN go mod download
 RUN mkdir /data
 
 COPY . .
+COPY --from=assets /src/internal/server/static internal/server/static
+COPY --from=assets /src/internal/server/icons internal/server/icons
 
 ENV CGO_ENABLED=0
 
-# Build the script of the pages. The binary embeds it.
-RUN go generate ./internal/server
+RUN sh scripts/generate-code.sh
 
 ARG VERSION=dev
 RUN go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/plank ./cmd/plank
