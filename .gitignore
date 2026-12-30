@@ -7,6 +7,7 @@
 # Build output
 /plank
 /internal/server/static/js/app.js
+/internal/server/static/icons/
 
 # Local database
 *.db

@@ -31,12 +31,8 @@ docker build --build-arg VERSION=1.2.3 -t plank .
 | `mise run test`           | Runs all tests with the race detector.                              |
 | `mise run lint`           | Runs golangci-lint, and oxlint on the scripts.                      |
 | `mise run vulncheck`      | Checks for known vulnerabilities with govulncheck.                  |
-| `mise run gen`            | Generates all Go code and builds the script.                        |
+| `mise run gen`            | Generates the Go code, the script and the icons.                    |
 | `mise run gen-check`      | Checks that the generated Go code is current.                       |
-| `mise run gen-sql`        | Generates the query code in `dbgen` with sqlc.                      |
-| `mise run gen-templ`      | Generates the Go code of the templ components.                      |
-| `mise run gen-js`         | Builds the script of the pages with esbuild.                        |
-| `mise run gen-icons`      | Copies the Lucide icons in `icons.txt`.                             |
 | `mise run fmt`            | Formats all files with oxfmt, sql-formatter and templ.              |
 | `mise run fmt-check`      | Checks the format of all files with oxfmt, sql-formatter and templ. |
 | `mise run build`          | Builds the binary `plank` in the repository folder.                 |
@@ -77,7 +73,7 @@ VS Code formats SQL on save with the same script, through the extension Custom L
 
 Put the conditions of a join with more than one condition in parentheses, so the formatter indents them.
 
-After a change to a query, run `mise run fmt`, then `mise run gen-sql`. sqlc copies the query text into `dbgen`, so a new layout also changes the generated code.
+After a change to a query, run `mise run fmt`, then `mise run gen`.
 
 ### sqlc
 
@@ -86,21 +82,20 @@ After a change to a query, run `mise run fmt`, then `mise run gen-sql`. sqlc cop
 - Do not write the keyword `NULL` on a column that can be null. sqlc then generates `interface{}`.
 - sqlc does not check every column name, for example in `DO UPDATE SET`. Write a test that runs each new query.
 - sqlc does not find a `WITH` in a `DELETE`. Use a correlated `NOT EXISTS` or `IN (subquery)`.
-- Delete the file in `dbgen` yourself when you delete a query file. `sqlc diff` does not report it.
 - A `NULL` passes a `CHECK`, because SQLite refuses a row only when the check is false.
 
 ## Icons
 
-The icons come from the npm package [`lucide-static`](https://lucide.dev/guide/packages/lucide-static). `internal/server/icons/icons.txt` lists the icons that the app uses, one name per line. `mise run gen-icons` copies these icons and the Lucide license from `node_modules` into `internal/server/icons/`. A test fails when the SVG files and `icons.txt` do not match.
+The icons come from the npm package [`lucide-static`](https://lucide.dev/guide/packages/lucide-static). `internal/server/icons/icons.txt` lists the icons that the app uses, one name per line. `mise run gen` copies these icons from `node_modules` into `internal/server/icons/`, and the Lucide license into `internal/server/static/icons/`. The binary contains both. A test fails when the SVG files and `icons.txt` do not match.
 
-- To add an icon, add its name to `icons.txt` and run `mise run gen-icons`. Use the icon in a template with `@icon("<name>")`.
-- Dependabot updates `lucide-static`. On that pull request, run `npm ci` and `mise run gen-icons`, then commit the changed icons.
+- To add an icon, add its name to `icons.txt` and run `mise run gen`. Use the icon in a template with `@icon("<name>")`.
+- Dependabot updates `lucide-static`. On that pull request, run `npm ci` and `mise run gen`, then commit the changed icons.
 
 ## Scripts
 
-The scripts are TypeScript modules in `internal/server/browser/`, one per subject. `app.ts` imports them. `mise run gen-js` runs esbuild through `go generate`, and esbuild writes `internal/server/static/js/app.js`. The binary embeds that file, and Git ignores it.
+The scripts are TypeScript modules in `internal/server/browser/`, one per subject. `app.ts` imports them. `mise run gen` runs esbuild, and esbuild writes `internal/server/static/js/app.js`. The binary embeds that file, and Git ignores it.
 
-The tasks that compile Go code build the script first. When you run `go build` or `go test` yourself in a new clone, run `mise run gen-js` once before. After a change to a script, restart `mise start` and reload the page.
+The tasks that compile Go code build the script first. When you run `go build` or `go test` yourself in a new clone, run `mise run gen` once before. After a change to a script, restart `mise start` and reload the page.
 
 `mise run lint` checks the types and the lint rules with oxlint. The scripts have no automatic tests. After a change, try every changed action in the browser, also with the keyboard.
 
@@ -195,6 +190,7 @@ The CSS is part of the binary. After a CSS change, restart the server and reload
 - Add the directory of a new local GitHub action to `.github/dependabot.yml`.
 - Do not use `allow` or `ignore` in `.github/dependabot.yml`, because they also apply to security updates.
 - Update the Go version in `go.mod`, in `mise.toml` and in the `golang` image of the `Dockerfile` together.
+- Update the Node version in `mise.toml` and in the `node` image of the `Dockerfile` together.
 - Update a tool with `go get tool`. Do not use `go get -u tool`, because it also updates the dependencies of the tools to versions that the tools do not support.
 - After an update, run `go mod tidy` and `mise run check`.
 
