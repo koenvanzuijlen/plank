@@ -8,6 +8,22 @@ import (
 	"github.com/koenvanzuijlen/plank/internal/database"
 )
 
+// TestLayoutStaticFiles checks that a page links the styles and the script with their content hash, and that both links
+// work.
+func TestLayoutStaticFiles(t *testing.T) {
+	t.Parallel()
+	server := newSignedOutTestServer(t)
+	w := getPage(t, server, "/sign-in")
+
+	for _, name := range []string{"css/app.css", "js/app.js"} {
+		url := staticURL(name)
+		assertBodyContains(t, w, `"`+url+`"`)
+		if got := sendRequest(t, server, http.MethodGet, url, "").Code; got != http.StatusOK {
+			t.Errorf("GET %s status = %d, want %d", url, got, http.StatusOK)
+		}
+	}
+}
+
 // TestLayoutTheme checks the data-theme attribute of the html element. A signed-in user gets the stored theme on every
 // page. A page without a user gets the theme "system".
 func TestLayoutTheme(t *testing.T) {
