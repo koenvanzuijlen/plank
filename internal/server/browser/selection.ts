@@ -46,11 +46,10 @@ document.addEventListener("change", function (event) {
   }
 });
 
-// Shows the selection tools of each form with data-selection, and its first count. The browser can restore the checks
-// on a back navigation, so the first count is not always 0.
+// Shows the first count of each form with data-selection. The browser can restore the checks on a back navigation, so
+// the first count is not always 0.
 for (const form of document.querySelectorAll<HTMLFormElement>(
   "form[data-selection]",
 )) {
-  form.querySelector("[data-selection-tools]")?.removeAttribute("hidden");
   updateSelectionCount(form);
 }

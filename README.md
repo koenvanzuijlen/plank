@@ -18,6 +18,8 @@ docker run -d --name plank -p 8080:8080 --env-file .env -v plank-data:/data koen
 
 Images are published to [Docker Hub](https://hub.docker.com/r/koenvanzuijlen/plank) for every release. Use `:2` to get updates without breaking changes.
 
+Plank needs a current browser with JavaScript.
+
 ### First start
 
 On the first start, Plank asks you to create the admin account. On an existing installation, your library and wishlist move to this account. After that, every page needs a signed-in user. If Plank is reachable from the internet, serve it over HTTPS and set `SECURE_COOKIES=true`.
