@@ -9,7 +9,7 @@ Plank needs [mise](https://mise.jdx.dev/). mise installs Go and Node in the vers
 ```sh
 mise install
 cp .env.example .env    # add your Twitch credentials
-mise setup              # formatters in node_modules/, dev tools in .tools/ for the VS Code extensions
+mise setup              # node_modules/, the script of the pages, dev tools in .tools/ for the VS Code extensions
 mise start
 ```
 
@@ -31,10 +31,11 @@ docker build --build-arg VERSION=1.2.3 -t plank .
 | `mise run test`           | Runs all tests with the race detector.                              |
 | `mise run lint`           | Runs golangci-lint.                                                 |
 | `mise run vulncheck`      | Checks for known vulnerabilities with govulncheck.                  |
-| `mise run gen`            | Generates all Go code: the templ components and the queries.        |
+| `mise run gen`            | Generates all Go code and builds the script.                        |
 | `mise run gen-check`      | Checks that the generated Go code is current.                       |
 | `mise run gen-sql`        | Generates the query code in `dbgen` with sqlc.                      |
 | `mise run gen-templ`      | Generates the Go code of the templ components.                      |
+| `mise run gen-js`         | Builds the script of the pages with esbuild.                        |
 | `mise run gen-icons`      | Copies the Lucide icons in `icons.txt`.                             |
 | `mise run fmt`            | Formats all files with oxfmt, sql-formatter and templ.              |
 | `mise run fmt-check`      | Checks the format of all files with oxfmt, sql-formatter and templ. |
@@ -94,6 +95,12 @@ The icons come from the npm package [`lucide-static`](https://lucide.dev/guide/p
 
 - To add an icon, add its name to `icons.txt` and run `mise run gen-icons`. Use the icon in a template with `@icon("<name>")`.
 - Dependabot updates `lucide-static`. On that pull request, run `npm ci` and `mise run gen-icons`, then commit the changed icons.
+
+## Scripts
+
+The source of the script is in `internal/server/browser/`. `app.js` is the entry file. `mise run gen-js` runs esbuild through `go generate`, and esbuild writes `internal/server/static/js/app.js`. The binary embeds that file, and Git ignores it.
+
+The tasks that compile Go code build the script first. When you run `go build` or `go test` yourself in a new clone, run `mise run gen-js` once before. After a change to a script, restart `mise start` and reload the page.
 
 ## CSS
 

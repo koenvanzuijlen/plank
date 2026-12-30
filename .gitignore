@@ -6,6 +6,7 @@
 
 # Build output
 /plank
+/internal/server/static/js/app.js
 
 # Local database
 *.db

@@ -9,9 +9,13 @@ import (
 	"strings"
 )
 
-// staticFiles holds the files in the static folder. They are part of the binary.
+// The browser loads the script as one file.
+//go:generate go tool esbuild browser/app.js --bundle --log-level=warning --outfile=static/js/app.js
+
+// staticFiles holds the files in the static folder. They are part of the binary. The script has its own pattern, so a
+// build without it fails.
 //
-//go:embed static
+//go:embed static static/js/app.js
 var staticFiles embed.FS
 
 // staticHashes holds the content hash of each file in staticFiles, by its path, such as "static/css/app.css".

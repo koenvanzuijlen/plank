@@ -70,9 +70,10 @@ Check each change for these signs. A red flag is a reason to look again. It is n
 - Use the IGDB ID at the boundary (URLs and forms). Use the internal ID after the game is looked up.
 - The exported methods of `Store` take and return types of `internal/database` or table models of `dbgen` (`Game`, `Platform`). Query rows and query parameters of `dbgen` stay inside `internal/database`.
 - Write plain forms first. Add JavaScript only where plain forms are not enough.
-- Put JavaScript in `static/js/` and CSS in `static/css/`. The Content-Security-Policy blocks inline scripts, event
-  handlers such as `onchange`, and `style` attributes.
-- Run `mise run gen` after a change to a template or a query. Generated files (`*_templ.go`, `dbgen`) are committed.
+- Put scripts in `internal/server/browser/` and CSS in `static/css/`. `static/js/app.js` is build output. The
+  Content-Security-Policy blocks inline scripts, event handlers such as `onchange`, and `style` attributes.
+- Run `mise run gen` after a change to a template or a query. Generated Go files (`*_templ.go`, `dbgen`) are committed.
+  The script `static/js/app.js` is not.
 
 ### Doc comments
 
