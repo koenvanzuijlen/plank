@@ -6,7 +6,7 @@ If the file `AGENTS.local.md` exists, read it too. It holds personal instruction
 
 ## Checks
 
-Run `mise run check` before you finish a change. It checks the generated code, the format, the lint rules and the tests.
+Run `mise run check` before you finish a change. It checks the format, the lint rules and the tests.
 
 AI tools never run a server that keeps running. They never run `git stash` or other commands that change the state of the repository, unless the user asks for it.
 
@@ -74,8 +74,8 @@ Check each change for these signs. A red flag is a reason to look again. It is n
   script.
 - Put TypeScript in `internal/server/browser/` and CSS in `static/css/`. `static/js/app.js` is build output. The
   Content-Security-Policy blocks inline scripts, event handlers such as `onchange`, and `style` attributes.
-- Run `mise run gen` after a change to a template or a query. Generated Go files (`*_templ.go`, `dbgen`) are committed.
-  The script `static/js/app.js` is not.
+- Run `mise run gen` after a change to a template or a query, so the editor knows the new code. Git ignores the
+  generated files. Do not edit them.
 
 ### Doc comments
 

@@ -9,7 +9,7 @@ Plank needs [mise](https://mise.jdx.dev/). mise installs Go and Node in the vers
 ```sh
 mise install
 cp .env.example .env    # add your Twitch credentials
-mise setup              # node_modules/, the script of the pages, dev tools in .tools/ for the VS Code extensions
+mise setup              # node_modules/, the generated files, dev tools in .tools/ for the VS Code extensions
 mise start
 ```
 
@@ -27,12 +27,11 @@ docker build --build-arg VERSION=1.2.3 -t plank .
 
 | Task                      | What it does                                                        |
 | ------------------------- | ------------------------------------------------------------------- |
-| `mise run check`          | Runs all checks: generated code, format, lint and tests.            |
+| `mise run check`          | Runs all checks: format, lint and tests.                            |
 | `mise run test`           | Runs all tests with the race detector.                              |
 | `mise run lint`           | Runs golangci-lint, and oxlint on the scripts.                      |
 | `mise run vulncheck`      | Checks for known vulnerabilities with govulncheck.                  |
 | `mise run gen`            | Generates the Go code, the script and the icons.                    |
-| `mise run gen-check`      | Checks that the generated Go code is current.                       |
 | `mise run fmt`            | Formats all files with oxfmt, sql-formatter and templ.              |
 | `mise run fmt-check`      | Checks the format of all files with oxfmt, sql-formatter and templ. |
 | `mise run build`          | Builds the binary `plank` in the repository folder.                 |
@@ -56,6 +55,20 @@ CI runs these checks and govulncheck on every pull request. Run `mise run check`
 ## Code
 
 [AGENTS.md](AGENTS.md) holds the design rules, the code style, the rules for doc comments and the rules for tests. They apply to people and to AI tools.
+
+## Generated files
+
+| Files                              | Source                            | Tool            |
+| ---------------------------------- | --------------------------------- | --------------- |
+| `internal/database/dbgen/`         | The queries and the migrations    | sqlc            |
+| `internal/server/*_templ.go`       | `internal/server/*.templ`         | templ           |
+| `internal/server/static/js/app.js` | `internal/server/browser/`        | esbuild         |
+| `internal/server/icons/*.svg`      | `internal/server/icons/icons.txt` | `lucide-static` |
+| `internal/server/static/icons/`    | The license of the icons          | `lucide-static` |
+
+Git ignores these files. The tasks that compile Go code generate them first. Run `mise run gen` yourself when the editor shows old code or missing code: after a change to a source, after `git pull` and after a switch to another branch. Run `mise setup` instead when `package-lock.json` changed.
+
+The commands are in `scripts/generate-assets.sh`, which needs the npm packages, and `scripts/generate-code.sh`, which needs only Go. mise and the `Dockerfile` run both scripts.
 
 ## Migrations
 
@@ -86,16 +99,15 @@ After a change to a query, run `mise run fmt`, then `mise run gen`.
 
 ## Icons
 
-The icons come from the npm package [`lucide-static`](https://lucide.dev/guide/packages/lucide-static). `internal/server/icons/icons.txt` lists the icons that the app uses, one name per line. `mise run gen` copies these icons from `node_modules` into `internal/server/icons/`, and the Lucide license into `internal/server/static/icons/`. The binary contains both. A test fails when the SVG files and `icons.txt` do not match.
+The icons come from the npm package [`lucide-static`](https://lucide.dev/guide/packages/lucide-static). `internal/server/icons/icons.txt` lists the icons that the app uses, one name per line. `mise run gen` copies these icons from `node_modules` into `internal/server/icons/`, and the Lucide license into `internal/server/static/icons/`. The binary contains both.
 
-- To add an icon, add its name to `icons.txt` and run `mise run gen`. Use the icon in a template with `@icon("<name>")`.
-- Dependabot updates `lucide-static`. On that pull request, run `npm ci` and `mise run gen`, then commit the changed icons.
+To add an icon, add its name to `icons.txt` and run `mise run gen`. Use the icon in a template with `@icon("<name>")`.
 
 ## Scripts
 
-The scripts are TypeScript modules in `internal/server/browser/`, one per subject. `app.ts` imports them. `mise run gen` runs esbuild, and esbuild writes `internal/server/static/js/app.js`. The binary embeds that file, and Git ignores it.
+The scripts are TypeScript modules in `internal/server/browser/`, one per subject. `app.ts` imports them. `mise run gen` runs esbuild, and esbuild writes `internal/server/static/js/app.js`. The binary embeds that file.
 
-The tasks that compile Go code build the script first. When you run `go build` or `go test` yourself in a new clone, run `mise run gen` once before. After a change to a script, restart `mise start` and reload the page.
+After a change to a script, restart `mise start` and reload the page.
 
 `mise run lint` checks the types and the lint rules with oxlint. The scripts have no automatic tests. After a change, try every changed action in the browser, also with the keyboard.
 

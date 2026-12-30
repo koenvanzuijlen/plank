@@ -10,13 +10,8 @@ _.path = ["{{config_root}}/node_modules/.bin"]
 templ_fmt_flags = "-prettier-required -prettier-command 'oxfmt --stdin-filepath templ.html'"
 
 [tasks.check]
-description = "Run all checks: generated code, format, lint and tests"
-run = [
-  "mise run gen-check",
-  "mise run fmt-check",
-  "mise run lint",
-  "mise run test",
-]
+description = "Run all checks: format, lint and tests"
+run = ["mise run fmt-check", "mise run lint", "mise run test"]
 
 [tasks.build]
 description = "Build the binary"
@@ -76,10 +71,6 @@ depends = ["gen"]
 [tasks.gen]
 description = "Generate the Go code, the script and the icons"
 run = ["sh scripts/generate-assets.sh", "sh scripts/generate-code.sh"]
-
-[tasks.gen-check]
-description = "Check that the generated Go code is current with templ and sqlc"
-run = ["go tool templ generate -check", "go tool sqlc diff"]
 
 [tasks.migrate-status]
 description = "Show the migration status with goose"

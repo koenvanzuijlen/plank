@@ -32,16 +32,6 @@ jobs:
       - name: Run linters with golangci-lint and oxlint
         run: mise run lint
 
-  generate:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup
-        with:
-          cache-name: generate
-      - name: Check generated Go code with templ and sqlc
-        run: mise run gen-check
-
   format:
     runs-on: ubuntu-latest
     steps:
