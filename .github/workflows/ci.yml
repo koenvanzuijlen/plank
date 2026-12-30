@@ -19,7 +19,6 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           cache-name: test
-          install-args: go
       - name: Run all tests with the race detector
         run: mise run test
 
@@ -30,8 +29,6 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           cache-name: lint
-      - name: Install Node dependencies with npm
-        run: npm ci
       - name: Run linters with golangci-lint and oxlint
         run: mise run lint
 
@@ -42,7 +39,6 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           cache-name: generate
-          install-args: go
       - name: Check generated Go code with templ and sqlc
         run: mise run gen-check
 
@@ -53,8 +49,6 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           cache-name: format
-      - name: Install Node dependencies with npm
-        run: npm ci
       - name: Check formatting with oxfmt, sql-formatter and templ
         run: mise run fmt-check
 

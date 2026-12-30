@@ -1,19 +1,14 @@
 name: "Setup"
-description: "Install the tools with mise and restore the Go caches"
+description: "Install the tools with mise and the npm packages, and restore the Go caches"
 inputs:
   cache-name:
     description: "Name of the job, part of the cache key"
     required: true
-  install-args:
-    description: "Tools that mise installs. An empty value installs all tools."
-    default: ""
 runs:
   using: "composite"
   steps:
     - uses: jdx/mise-action@v5
       id: mise
-      with:
-        install_args: ${{ inputs.install-args }}
     - uses: actions/cache@v6
       id: go-cache
       with:
@@ -30,3 +25,6 @@ runs:
       if: steps.go-cache.outputs.cache-hit == 'true'
       shell: bash
       run: date +%s > ~/.cache/go-build/trim.txt
+    - name: Install Node dependencies with npm
+      shell: bash
+      run: npm ci
