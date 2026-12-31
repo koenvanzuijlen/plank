@@ -812,7 +812,7 @@
   }
 
   /* === Actions ===
-     Action links, the confirms of actions that destroy data, and rows of actions with panels. */
+     Action links, rows of actions, the confirms of actions that destroy data, and the dialogs. */
 
   /* An action link is a button or a summary that looks like a small muted link, such as "Rename" or "Remove copy". */
   .action-link {
@@ -868,45 +868,58 @@
     font-size: var(--font-size-small);
   }
 
-  /* A form in the row is a flex box, so its button has no line box of its own and lines up with the summaries. */
+  /* A form in the row is a flex box, so its button has no line box of its own and lines up with the other links. */
   .action-row__form {
     display: flex;
   }
 
-  /* The last panel goes to the right end of the row, away from the other actions. */
-  .action-row__panel--end {
+  /* The last action goes to the right end of the row, away from the other actions. */
+  .action-row__end {
     margin-inline-start: auto;
   }
 
-  /* An open panel moves below the row of links and takes the full width, so the other links keep their place. Its
-     summary is the heading of the panel. */
-  .action-row__panel[open] {
-    display: grid;
-    flex-basis: 100%;
-    order: 1;
-    gap: 0.75rem;
-    padding: 1rem;
+  /* A dialog is a window in the center of the page, for a confirm or an edit form. The browser centers it, limits its
+     height and scrolls its content. The dialog sets its own text style, because it can be inside an element with
+     another style. */
+  .dialog {
+    inline-size: min(var(--width-form), calc(100vw - 2rem));
+    padding: 0;
     border: 1px solid var(--color-border);
-    border-radius: var(--radius);
-    background: var(--color-bg);
-    font-size: 1rem;
-  }
-
-  .action-row__panel[open] > .action-link {
+    border-radius: var(--radius-large);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-menu);
     color: var(--color-text);
-    font-weight: 500;
+    font-size: 1rem;
+    text-align: start;
   }
 
-  .action-row__panel > .stacked-form {
-    max-inline-size: var(--width-form);
+  .dialog::backdrop {
+    background: light-dark(oklch(0.25 0.012 250 / 0.5), oklch(0 0 0 / 0.65));
   }
 
-  /* The confirm in a panel reads from the left like the other forms. */
-  .action-row__confirm {
+  /* The content holds the padding and covers the whole dialog, so a click on the dialog itself is a click outside. */
+  .dialog__content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    padding: 1.25rem;
+  }
+
+  .dialog__title {
+    font-size: 1.125rem;
+  }
+
+  .dialog__actions {
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.5rem;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.75rem;
+  }
+
+  /* A select is as wide as its longest option, such as "Super Nintendo Entertainment System". In a dialog, every
+     control fills the width instead, so the dialog does not scroll sideways. */
+  .dialog .input {
+    inline-size: 100%;
   }
 
   /* === Status and rating ===

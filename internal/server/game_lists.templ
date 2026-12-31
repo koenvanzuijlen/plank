@@ -114,29 +114,30 @@ templ gameListView(page gameListPage) {
 	}
 }
 
-// gameListActions is the row of actions of a list page: "Edit list" opens a form for the name and the description,
-// and "Delete list" opens the confirm that deletes the list. One action is open at a time. The edit form is open when
-// it shows an error.
+// gameListActions is the row of actions of a list page. "Edit list" opens a dialog with the name and the description,
+// and "Delete list" opens the confirm that deletes the list. After a failed edit, the edit form shows the error.
 templ gameListActions(page gameListPage) {
 	<div class="action-row">
-		<details class="action-row__panel" name="game-list-actions" open?={ page.EditError != "" }>
-			<summary class="action-link">Edit list</summary>
-			<form class="stacked-form" method="post" action={ gameListURL(page.List.ID) }>
-				if page.EditError != "" {
-					@formError(page.EditError)
-				}
-				@gameListFields(page.Name, page.Description)
-				<button class="button" type="submit">Save list</button>
-			</form>
-		</details>
-		<details class="action-row__panel action-row__panel--end" name="game-list-actions">
-			<summary class="action-link">Delete list</summary>
-			<form class="action-row__confirm" method="post" action={ gameListURL(page.List.ID) + "/delete" }>
-				<p>Deletes the list. The games stay in your library and on your wishlist.</p>
-				<button class="button button--danger" type="submit">Really delete</button>
-			</form>
-		</details>
+		<button class="action-link" type="button" data-dialog="edit-list">Edit list</button>
+		<button class="action-link action-row__end" type="button" data-dialog="delete-list">Delete list</button>
 	</div>
+	@dialog("edit-list", "Edit list") {
+		<form class="stacked-form" method="post" action={ gameListURL(page.List.ID) }>
+			if page.EditError != "" {
+				@formError(page.EditError)
+			}
+			@gameListFields(page.Name, page.Description)
+			@dialogFormActions("Save list")
+		</form>
+	}
+	@confirmDialog(confirmData{
+		ID:     "delete-list",
+		Title:  "Delete the list " + page.List.Name + "?",
+		Action: gameListURL(page.List.ID) + "/delete",
+		Button: "Delete list",
+	}) {
+		<p>The games stay in your library and on your wishlist.</p>
+	}
 }
 
 // gameListEntry is one game on a list page: the game card with its status and rating, and a × over the cover that

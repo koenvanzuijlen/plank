@@ -308,8 +308,8 @@ func TestHandleUpdateGameList(t *testing.T) {
 	}
 }
 
-// TestHandleUpdateGameListNameTaken checks that a name of another list shows the edit form open, with the message and
-// the typed name.
+// TestHandleUpdateGameListNameTaken checks that a name of another list shows the message and the typed name in the edit
+// form. The mark of the message opens the dialog of the form (see dialog.ts).
 func TestHandleUpdateGameListNameTaken(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
@@ -320,9 +320,13 @@ func TestHandleUpdateGameListNameTaken(t *testing.T) {
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("POST /lists/1 status = %d, want %d", w.Code, http.StatusBadRequest)
 	}
-	assertBodyContains(t, w, `You already have a list with this name`)
-	assertBodyContains(t, w, `<details class="action-row__panel" name="game-list-actions" open>`)
-	assertBodyContains(t, w, `value="co-op"`)
+	assertBodyContains(t, w, `<dialog class="dialog" id="edit-list"`)
+	form := formByAction(t, w, "/lists/1")
+	for _, want := range []string{`data-form-error`, `You already have a list with this name`, `value="co-op"`} {
+		if !strings.Contains(form, want) {
+			t.Errorf("edit form does not contain %q", want)
+		}
+	}
 }
 
 // TestHandleDeleteGameList checks that a delete removes the list, that a repeated delete counts as success, and that a

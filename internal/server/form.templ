@@ -1,9 +1,9 @@
 package server
 
 // formError shows message as an error notice above the form or the list that a failed action belongs to. Screen
-// readers read it when the page loads.
+// readers read it when the page loads. In a dialog, it opens the dialog when the page loads (data-form-error).
 templ formError(message string) {
-	<p class="notice notice--error" role="alert">
+	<p class="notice notice--error" role="alert" data-form-error>
 		{ message }
 	</p>
 }
