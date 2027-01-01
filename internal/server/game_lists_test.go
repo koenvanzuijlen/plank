@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -222,6 +223,21 @@ func TestHandleGameListSelectMode(t *testing.T) {
 	}
 }
 
+// TestGameListSelectModeEnter checks that the first submit button of the remove form is disabled. Enter on a checkbox
+// uses that button, and would otherwise remove the selected games without the confirm.
+func TestGameListSelectModeEnter(t *testing.T) {
+	t.Parallel()
+	server := newTestServer(t)
+	addToTestGameList(t, server, createTestGameList(t, server, "RPGs"))
+
+	w := getPage(t, server, "/lists/1?select=true")
+	form := formByAction(t, w, "/lists/1/remove?order=asc&amp;sort=title")
+	button := regexp.MustCompile(`<button[^>]* type="submit"[^>]*>`).FindString(form)
+	if !strings.Contains(button, " disabled") {
+		t.Errorf("first submit button = %q, want it disabled", button)
+	}
+}
+
 // TestHandleGameListRemoveForm checks that the remove form of a card sends the URL of the page with its sort as next.
 func TestHandleGameListRemoveForm(t *testing.T) {
 	t.Parallel()
@@ -308,8 +324,8 @@ func TestHandleUpdateGameList(t *testing.T) {
 	}
 }
 
-// TestHandleUpdateGameListNameTaken checks that a name of another list shows the edit form open, with the message and
-// the typed name.
+// TestHandleUpdateGameListNameTaken checks that a name of another list shows the message and the typed name in the edit
+// form. The mark of the message opens the dialog of the form (see dialog.ts).
 func TestHandleUpdateGameListNameTaken(t *testing.T) {
 	t.Parallel()
 	server := newTestServer(t)
@@ -320,9 +336,13 @@ func TestHandleUpdateGameListNameTaken(t *testing.T) {
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("POST /lists/1 status = %d, want %d", w.Code, http.StatusBadRequest)
 	}
-	assertBodyContains(t, w, `You already have a list with this name`)
-	assertBodyContains(t, w, `<details class="action-row__panel" name="game-list-actions" open>`)
-	assertBodyContains(t, w, `value="co-op"`)
+	assertBodyContains(t, w, `<dialog class="dialog" id="edit-list"`)
+	form := formByAction(t, w, "/lists/1")
+	for _, want := range []string{`data-form-error`, `You already have a list with this name`, `value="co-op"`} {
+		if !strings.Contains(form, want) {
+			t.Errorf("edit form does not contain %q", want)
+		}
+	}
 }
 
 // TestHandleDeleteGameList checks that a delete removes the list, that a repeated delete counts as success, and that a

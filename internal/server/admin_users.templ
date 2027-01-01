@@ -25,35 +25,31 @@ templ adminUsersView(page adminUsersPage) {
 	}
 }
 
-// adminUser is one user on the admin page with the username, the role and the actions. self marks the account of the
-// signed-in admin, which only has the action "Rename".
+// adminUser is one user on the admin page with the username, the role and the actions. The pencil, the trash can and
+// "Reset password" open a dialog. self marks the account of the signed-in admin, which only has the pencil.
 templ adminUser(user database.User, self bool) {
 	{{
-		base := "/admin/users/" + strconv.FormatInt(user.ID, 10)
-		group := "admin-user-" + strconv.FormatInt(user.ID, 10)
+		id := strconv.FormatInt(user.ID, 10)
+		base := "/admin/users/" + id
 	}}
 	<li class="card card--large admin-user">
-		<div class="admin-user__header">
-			<span class="admin-user__name">
-				{ user.Username }
-				if self {
-					(you)
-				}
-			</span>
-			<span class="text-muted text-small">{ userRoleLabel(user.Role) }</span>
-		</div>
-		<div class="action-row">
-			<details class="action-row__panel" name={ group }>
-				<summary class="action-link">Rename</summary>
-				<form class="stacked-form" method="post" action={ base + "/username" }>
-					<label class="field">
-						Username
-						<input class="input" type="text" name="username" autocomplete="off" required value={ user.Username }/>
-					</label>
-					<button class="button" type="submit">Save</button>
-				</form>
-			</details>
+		<div class="title-row">
+			<div class="admin-user__header">
+				<span class="admin-user__name">
+					{ user.Username }
+					if self {
+						(you)
+					}
+				</span>
+				<span class="text-muted text-small">{ userRoleLabel(user.Role) }</span>
+			</div>
+			@dialogIconButton("rename-user-"+id, "pencil", "Rename")
 			if !self {
+				@dialogIconButton("delete-user-"+id, "trash-2", "Delete user")
+			}
+		</div>
+		if !self {
+			<div class="action-row">
 				<form class="action-row__form" method="post" action={ base + "/role" }>
 					if user.IsAdmin() {
 						<input type="hidden" name="role" value={ string(database.UserRoleUser) }/>
@@ -63,25 +59,37 @@ templ adminUser(user database.User, self bool) {
 						<button class="action-link" type="submit">Make admin</button>
 					}
 				</form>
-				<details class="action-row__panel" name={ group }>
-					<summary class="action-link">Reset password</summary>
-					<form class="stacked-form" method="post" action={ base + "/password" }>
-						<label class="field">
-							New password
-							@newPasswordInput("password")
-						</label>
-						<button class="button" type="submit">Save password</button>
-					</form>
-				</details>
-				<details class="action-row__panel action-row__panel--end" name={ group }>
-					<summary class="action-link">Delete user</summary>
-					<form class="action-row__confirm" method="post" action={ base + "/delete" }>
-						<p>Deletes the account with its library, wishlist, lists and playthroughs.</p>
-						<button class="button button--danger" type="submit">Really delete</button>
-					</form>
-				</details>
+				<button class="action-link" type="button" data-dialog={ "reset-password-" + id }>Reset password</button>
+			</div>
+		}
+		@dialog("rename-user-"+id, "Rename "+user.Username) {
+			<form class="stacked-form" method="post" action={ base + "/username" }>
+				<label class="field">
+					Username
+					<input class="input" type="text" name="username" autocomplete="off" required value={ user.Username }/>
+				</label>
+				@dialogFormActions("Save")
+			</form>
+		}
+		if !self {
+			@dialog("reset-password-"+id, "Reset the password of "+user.Username) {
+				<form class="stacked-form" method="post" action={ base + "/password" }>
+					<label class="field">
+						New password
+						@newPasswordInput("password")
+					</label>
+					@dialogFormActions("Save password")
+				</form>
 			}
-		</div>
+			@confirmDialog(confirmData{
+				ID:     "delete-user-" + id,
+				Title:  "Delete the user " + user.Username + "?",
+				Action: base + "/delete",
+				Button: "Delete user",
+			}) {
+				<p>This also deletes the library, the wishlist, the lists and the playthroughs of the user.</p>
+			}
+		}
 	</li>
 }
 

@@ -132,9 +132,9 @@ Every color is `light-dark(<light value>, <dark value>)`, so it works in both th
 
 The class names follow [BEM](https://getbem.com/): `block`, `block__element` and `block--modifier`. Each class sets one style. Give an element its own class instead of a selector by tag name. The tag selectors in `components` have a reason: the `svg` of an icon comes from Lucide and has no class, and the badge toggle checks its radio with `> input`, because a badge `<span>` inside a link must not match.
 
-- A shared component has a generic name, because many features use it: `.button`, `.card`, `.confirm`.
+- A shared component has a generic name, because many features use it: `.button`, `.card`, `.dialog`.
 - A feature block has the name of its feature: `.game-copy`, `.admin-user`.
-- A mix puts a shared class and a block element class on one element: `<details class="confirm game-copy__remove">`. The shared class sets the look. The block element class sets only the position in its parent, such as padding, margin or width. A component has no outer margin of its own.
+- A mix puts a shared class and a block element class on one element: `<button class="button search-result__action">`. The shared class sets the look. The block element class sets only the position in its parent, such as padding, margin or width. A component has no outer margin of its own.
 
 ### Shared components
 
@@ -152,9 +152,11 @@ Use these components before you write a new rule.
 | `inline-forms`    |                                | A row of inline forms.                                                                                                                                                          |
 | `choice-group`    |                                | A fieldset with one radio button per line.                                                                                                                                      |
 | `form-section`    |                                | A heading and a stacked form in a narrow column.                                                                                                                                |
-| `action-link`     |                                | A button or a summary that looks like a small muted link.                                                                                                                       |
-| `confirm`         | `--inline`                     | A `<details>` that opens the form of an action that destroys data.                                                                                                              |
-| `action-row`      |                                | A row of action links with panels that open below the row.                                                                                                                      |
+| `action-link`     |                                | A button that looks like a small muted link.                                                                                                                                    |
+| `icon-button`     |                                | A round button with only an icon. `dialogIconButton` renders it for a dialog.                                                                                                   |
+| `title-row`       |                                | A title with icon buttons at the right end.                                                                                                                                     |
+| `action-row`      |                                | A row of action links.                                                                                                                                                          |
+| `dialog`          |                                | A window in the center of the page with a form or a confirm. `dialog` and `confirmDialog` render it, and a button with `data-dialog` opens it.                                  |
 | `badge-group`     |                                | A row of badge toggles.                                                                                                                                                         |
 | `badge-toggle`    | `--inactive`                   | A link, a label or a button around a status badge.                                                                                                                              |
 | `cover`           | `--large`, `--small`, `--grid` | A box with the aspect ratio of a game cover. `cover__image` is the image.                                                                                                       |
@@ -236,6 +238,7 @@ These terms are used the same way in the UI, the code and the database.
 | **release date**          | The date that a game came out on one platform: the earliest full release in any region, or the early access date.                                                                                | `game_platforms.released_at`                                                |
 | **unused game**           | Code only: a catalog game that no library, wishlist, list or owned DLC needs.                                                                                                                    | `DeleteUnusedGames`                                                         |
 | **select mode**           | The library or a list with a checkbox on each card and a bar with actions.                                                                                                                       | `/library?select=true`                                                      |
+| **dialog**                | A window in the center of the page with one form or one confirm. The page behind it waits.                                                                                                       | `dialog`, `confirmDialog`, `dialog.ts`                                      |
 | **mass edit**             | One change to several library games.                                                                                                                                                             | `POST /library/edit`, `LibraryEdit`                                         |
 | **title filter**          | The text in the field "Title" of the library, the wishlist or a list. The page shows the games whose title contains every word.                                                                  | `?q=`, `listQuery.TitleFilter`                                              |
 | **card detail**           | The line below the title of a game card. On a list page it shows the date or the rating of the active sort, or the release year for a sort without its own detail.                               | `cardDetail`, `sortField.Detail`, `listSort.CardDetail`                     |

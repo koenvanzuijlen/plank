@@ -20,6 +20,7 @@ square
 square-check-big
 star
 star-half
+trash-2
 trending-down
 trending-up
 trophy

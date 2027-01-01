@@ -65,13 +65,15 @@ templ gameListCreateForm(page gameListsPage) {
 templ gameListView(page gameListPage) {
 	@layout("") {
 		<header class="game-list__header">
-			<h1>{ page.List.Name }</h1>
+			<div class="title-row">
+				<h1>{ page.List.Name }</h1>
+				@gameListActions(page)
+			</div>
 			if page.List.Description != nil {
 				<p class="game-list__description">{ *page.List.Description }</p>
 			}
 			<a href="/lists">All lists</a>
 		</header>
-		@gameListActions(page)
 		<div class="list-controls">
 			@sortForm(page.SortForm) {
 				if page.Selecting {
@@ -88,6 +90,9 @@ templ gameListView(page gameListPage) {
 			<p>No games match the filter.</p>
 		} else if page.Selecting {
 			<form class="select-form" method="post" action={ page.RemoveURL } data-selection>
+				// Enter on a checkbox submits the form with its first submit button. This one is disabled, so Enter does
+				// nothing and the user always sees the confirm.
+				<button type="submit" disabled hidden></button>
 				<ul class="game-grid">
 					for _, entry := range page.Games {
 						<li>
@@ -96,10 +101,10 @@ templ gameListView(page gameListPage) {
 					}
 				</ul>
 				@selectBar(templ.NopComponent, page.SelectToggleURL) {
-					<details class="confirm confirm--inline">
-						<summary class="action-link confirm__toggle">Remove from list</summary>
-						<button class="button button--danger" type="submit">Really remove</button>
-					</details>
+					<button class="action-link" type="button" data-dialog="remove-selected">Remove from list</button>
+					@dialog("remove-selected", "Remove the selected games from the list?") {
+						@confirmActions("Remove from list")
+					}
 				}
 			</form>
 		} else {
@@ -114,46 +119,52 @@ templ gameListView(page gameListPage) {
 	}
 }
 
-// gameListActions is the row of actions of a list page: "Edit list" opens a form for the name and the description,
-// and "Delete list" opens the confirm that deletes the list. One action is open at a time. The edit form is open when
-// it shows an error.
+// gameListActions are the icon buttons next to the name of a list, with their dialogs. The pencil opens the form for
+// the name and the description, and the trash can opens the confirm that deletes the list. After a failed edit, the edit
+// form shows the error.
 templ gameListActions(page gameListPage) {
-	<div class="action-row">
-		<details class="action-row__panel" name="game-list-actions" open?={ page.EditError != "" }>
-			<summary class="action-link">Edit list</summary>
-			<form class="stacked-form" method="post" action={ gameListURL(page.List.ID) }>
-				if page.EditError != "" {
-					@formError(page.EditError)
-				}
-				@gameListFields(page.Name, page.Description)
-				<button class="button" type="submit">Save list</button>
-			</form>
-		</details>
-		<details class="action-row__panel action-row__panel--end" name="game-list-actions">
-			<summary class="action-link">Delete list</summary>
-			<form class="action-row__confirm" method="post" action={ gameListURL(page.List.ID) + "/delete" }>
-				<p>Deletes the list. The games stay in your library and on your wishlist.</p>
-				<button class="button button--danger" type="submit">Really delete</button>
-			</form>
-		</details>
-	</div>
+	@dialogIconButton("edit-list", "pencil", "Edit list")
+	@dialogIconButton("delete-list", "trash-2", "Delete list")
+	@dialog("edit-list", "Edit list") {
+		<form class="stacked-form" method="post" action={ gameListURL(page.List.ID) }>
+			if page.EditError != "" {
+				@formError(page.EditError)
+			}
+			@gameListFields(page.Name, page.Description)
+			@dialogFormActions("Save list")
+		</form>
+	}
+	@confirmDialog(confirmData{
+		ID:     "delete-list",
+		Title:  "Delete the list " + page.List.Name + "?",
+		Action: gameListURL(page.List.ID) + "/delete",
+		Button: "Delete list",
+	}) {
+		<p>The games stay in your library and on your wishlist.</p>
+	}
 }
 
 // gameListEntry is one game on a list page: the game card with its status and rating, and a × over the cover that
-// opens the confirm to remove the game from the list. The confirm returns to the page with the same sort.
+// opens the confirm to remove the game from the list. The confirm returns to the page with the same filter and
+// sort.
 templ gameListEntry(page gameListPage, entry database.GameListEntry) {
+	{{ dialogID := "remove-game-" + strconv.FormatInt(entry.Game.IgdbID, 10) }}
 	<div class="game-list-entry">
 		@gameCard(entry.Game, page.CardDetail(entry), entry.Status, entry.Rating)
-		<details class="game-list-entry__remove">
-			<summary class="game-list-entry__remove-toggle">
+		<div class="game-list-entry__remove">
+			<button class="game-list-entry__remove-toggle" type="button" data-dialog={ dialogID }>
 				@icon("x")
 				<span class="visually-hidden">Remove { entry.Game.Title } from the list</span>
-			</summary>
-			<form method="post" action={ gameURL(entry.Game.IgdbID) + "/lists/" + strconv.FormatInt(page.List.ID, 10) + "/remove" }>
-				<input type="hidden" name="next" value={ page.ReturnURL }/>
-				<button class="button button--danger" type="submit">Really remove</button>
-			</form>
-		</details>
+			</button>
+		</div>
+		@confirmDialog(confirmData{
+			ID:     dialogID,
+			Title:  "Remove " + entry.Game.Title + " from the list?",
+			Action: gameURL(entry.Game.IgdbID) + "/lists/" + strconv.FormatInt(page.List.ID, 10) + "/remove",
+			Button: "Remove from list",
+		}) {
+			<input type="hidden" name="next" value={ page.ReturnURL }/>
+		}
 	</div>
 }
 

@@ -1,0 +1,60 @@
+package server
+
+// dialog is a window in the center of the page with title as its heading and its children below. A button with id in
+// data-dialog opens it. Escape, a click outside and a button with data-dialog-close close it (see dialog.ts). A dialog
+// that contains a formError is open when the page loads.
+templ dialog(id, title string) {
+	<dialog class="dialog" id={ id } aria-labelledby={ id + "-title" }>
+		<div class="dialog__content">
+			<h2 class="dialog__title" id={ id + "-title" }>{ title }</h2>
+			{ children... }
+		</div>
+	</dialog>
+}
+
+// dialogIconButton is the icon button that opens the dialog with dialogID. label is the tooltip and the text for screen
+// readers. The icon "pencil" means edit, "trash-2" means delete and "x" means remove.
+templ dialogIconButton(dialogID, iconName, label string) {
+	<button class="icon-button" type="button" data-dialog={ dialogID } title={ label }>
+		@icon(iconName)
+		<span class="visually-hidden">{ label }</span>
+	</button>
+}
+
+// dialogFormActions is the last row of an edit form in a dialog: "Cancel", which puts the old values back and closes
+// the dialog, and the submit button with submitLabel.
+templ dialogFormActions(submitLabel string) {
+	<div class="dialog__actions">
+		<button class="button" type="reset" data-dialog-close>Cancel</button>
+		<button class="button" type="submit">{ submitLabel }</button>
+	</div>
+}
+
+// confirmData is the data of confirmDialog. Title is a question that names the thing to remove. Action is the URL that
+// the form posts to. Button repeats the action, for example "Remove copy".
+type confirmData struct {
+	ID     string
+	Title  string
+	Action string
+	Button string
+}
+
+// confirmDialog is the dialog that asks the user before an action destroys data. Its children go in the form above the
+// buttons: a sentence about the effect, and the hidden fields.
+templ confirmDialog(data confirmData) {
+	@dialog(data.ID, data.Title) {
+		<form class="stacked-form" method="post" action={ data.Action }>
+			{ children... }
+			@confirmActions(data.Button)
+		</form>
+	}
+}
+
+// confirmActions is the last row of a confirm: "Cancel", which gets the focus first, and the red submit button with
+// submitLabel.
+templ confirmActions(submitLabel string) {
+	<div class="dialog__actions">
+		<button class="button" type="button" data-dialog-close>Cancel</button>
+		<button class="button button--danger" type="submit">{ submitLabel }</button>
+	</div>
+}

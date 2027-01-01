@@ -812,9 +812,9 @@
   }
 
   /* === Actions ===
-     Action links, the confirms of actions that destroy data, and rows of actions with panels. */
+     Action links, icon buttons, title rows, rows of actions and dialogs. */
 
-  /* An action link is a button or a summary that looks like a small muted link, such as "Rename" or "Remove copy". */
+  /* An action link is a button that looks like a small muted link, such as "Reset password". */
   .action-link {
     padding: 0;
     border: 0;
@@ -829,37 +829,36 @@
     text-decoration: underline;
   }
 
-  /* A confirm opens the form of an action that destroys data, such as "Remove copy". The toggle and the form sit at the
-     end of the line. The block around the confirm sets its position. */
-  .confirm {
-    text-align: end;
-  }
-
-  /* The toggle is inline, so only its text is the click target. */
-  .confirm__toggle {
-    display: inline;
-  }
-
-  .confirm__form {
+  /* An icon button is a round button with only an icon, such as the pencil next to the name of a list. The hover
+     background is a tint of the text color, so it shows on the page and on a card. */
+  .icon-button {
     display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 0.5rem;
-    margin-block-start: 0.5rem;
+    padding: 0.25rem;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: none;
+    color: var(--color-text-muted);
+    font-size: 1.25rem;
+    cursor: pointer;
   }
 
-  /* An inline confirm shows its button on the line of its toggle, such as "Remove from list" in the select bar. The
-     browser puts the content of a details element in a block box below the summary. A flex row puts that box next to
-     the summary, so the bar keeps its height. */
-  .confirm--inline {
-    display: flex;
+  .icon-button:hover {
+    background: color-mix(in oklch, currentColor 12%, transparent);
+    color: var(--color-accent-hover);
+  }
+
+  /* A title row is a title with icon buttons at the right end. The title takes the free width, and a long title breaks
+     in its own column. */
+  .title-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.25rem;
   }
 
-  /* An action row is a row of action links that wraps, such as the actions of a user on the admin page and of a list on
-     its page. The row has the font size of the links, so every item has a line box of the same height and the links
-     share one baseline. */
+  /* An action row is a row of action links that wraps, such as the actions of a user on the admin page. The row has the
+     font size of the links, so every item has a line box of the same height and the links share one baseline. */
   .action-row {
     display: flex;
     flex-wrap: wrap;
@@ -868,45 +867,53 @@
     font-size: var(--font-size-small);
   }
 
-  /* A form in the row is a flex box, so its button has no line box of its own and lines up with the summaries. */
+  /* A form in the row is a flex box, so its button has no line box of its own and lines up with the other links. */
   .action-row__form {
     display: flex;
   }
 
-  /* The last panel goes to the right end of the row, away from the other actions. */
-  .action-row__panel--end {
-    margin-inline-start: auto;
-  }
-
-  /* An open panel moves below the row of links and takes the full width, so the other links keep their place. Its
-     summary is the heading of the panel. */
-  .action-row__panel[open] {
-    display: grid;
-    flex-basis: 100%;
-    order: 1;
-    gap: 0.75rem;
-    padding: 1rem;
+  /* A dialog is a window in the center of the page, for a confirm or an edit form. The browser centers it, limits its
+     height and scrolls its content. The dialog sets its own text style, because it can be inside an element with
+     another style. */
+  .dialog {
+    inline-size: min(var(--width-form), calc(100vw - 2rem));
+    padding: 0;
     border: 1px solid var(--color-border);
-    border-radius: var(--radius);
-    background: var(--color-bg);
-    font-size: 1rem;
-  }
-
-  .action-row__panel[open] > .action-link {
+    border-radius: var(--radius-large);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-menu);
     color: var(--color-text);
-    font-weight: 500;
+    font-size: 1rem;
+    text-align: start;
   }
 
-  .action-row__panel > .stacked-form {
-    max-inline-size: var(--width-form);
+  .dialog::backdrop {
+    background: light-dark(oklch(0.25 0.012 250 / 0.5), oklch(0 0 0 / 0.65));
   }
 
-  /* The confirm in a panel reads from the left like the other forms. */
-  .action-row__confirm {
+  /* The content holds the padding and covers the whole dialog, so a click on the dialog itself is a click outside. */
+  .dialog__content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    padding: 1.25rem;
+  }
+
+  .dialog__title {
+    font-size: 1.125rem;
+  }
+
+  .dialog__actions {
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.5rem;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.75rem;
+  }
+
+  /* A select is as wide as its longest option, such as "Super Nintendo Entertainment System". In a dialog, every
+     control fills the width instead, so the dialog does not scroll sideways. */
+  .dialog .input {
+    inline-size: 100%;
   }
 
   /* === Status and rating ===
@@ -1714,8 +1721,7 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* The auto margin keeps the actions on the right, also on their own row. On a phone, "Cancel" wraps to a new line when
-     "Really remove" is open. */
+  /* The auto margin keeps the actions on the right, also on their own row. */
   .select-form__actions {
     display: flex;
     flex-wrap: wrap;
@@ -1743,8 +1749,8 @@
     position: relative;
   }
 
-  /* The remove control covers the cover of the card: a box with the width of the card and the aspect ratio of the
-     cover. While it is closed, clicks go through it to the card link. */
+  /* The box of the remove button covers the cover of the card: it has the width of the card and the aspect ratio of the
+     cover. Clicks go through it to the card link. */
   .game-list-entry__remove {
     position: absolute;
     inset-block-start: 0;
@@ -1763,12 +1769,14 @@
     place-items: center;
     inline-size: 2rem;
     block-size: 2rem;
+    padding: 0;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-pill);
     background: var(--color-surface);
     color: var(--color-text-muted);
     opacity: 0;
     pointer-events: auto;
+    cursor: pointer;
     transition: opacity var(--transition-fast);
   }
 
@@ -1777,18 +1785,8 @@
     color: var(--color-danger);
   }
 
-  .game-list-entry:is(:hover, :focus-within) .game-list-entry__remove-toggle,
-  .game-list-entry__remove[open] > .game-list-entry__remove-toggle {
+  .game-list-entry:is(:hover, :focus-within) .game-list-entry__remove-toggle {
     opacity: 1;
-  }
-
-  /* The open control dims the cover and shows the confirm button in its middle. */
-  .game-list-entry__remove[open] {
-    display: grid;
-    place-items: center;
-    border-radius: var(--radius);
-    background: color-mix(in oklch, var(--color-surface) 85%, transparent);
-    pointer-events: auto;
   }
 
   /* Touch screens have no hover, so the × always shows. This rule comes after the base rule of the ×, so it wins. */
@@ -1946,22 +1944,20 @@
     color: var(--color-accent-hover);
   }
 
-  /* The confirms of the game page sit at the right edge of their box: an open copy, the playthrough edit form, the 40rem
-     column, and a row of the lists. */
+  /* The remove button is at the right edge of an open copy. */
   .game-copy__remove {
+    display: flex;
+    justify-content: flex-end;
     padding: 0.75rem;
   }
 
-  .game-playthrough__delete {
-    margin-block-start: 0.75rem;
-  }
-
-  .game-remove {
+  /* The title row of a section has the width of the column below it, so the × lines up with the copies and the notes. */
+  .game-title-row {
     max-inline-size: var(--width-game-column);
   }
 
-  /* All children are in the first column. The edit toggle is in the second column of the first row, so the pencil is at
-     the top right. A child with a fixed column goes to the next free row, so the other children stack in order. */
+  /* All children are in the first column. The pencil and the trash can are in the second column of the first row, at the
+     top right. A child with a fixed column goes to the next free row, so the other children stack in order. */
   .game-playthrough {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -1973,53 +1969,18 @@
     grid-column: 1;
   }
 
-  .game-playthrough > .game-playthrough__edit {
+  .game-playthrough > .game-playthrough__actions {
     grid-column: 2;
     grid-row: 1;
   }
 
-  /* In edit mode, the form replaces the view and uses the full width. */
-  .game-playthrough:has(> .game-playthrough__edit[open])
-    > :not(.game-playthrough__edit) {
-    display: none;
-  }
-
-  .game-playthrough > .game-playthrough__edit[open] {
-    grid-column: 1 / -1;
-  }
-
-  /* The toggle is a round icon button. The auto margin keeps it on the right when the edit form is open. The negative
-     margins align the icon, not the hover background, with the padding of the card. */
-  .game-playthrough__edit-toggle {
+  /* The negative margins align the icons, not their hover background, with the padding of the card. */
+  .game-playthrough__actions {
     display: flex;
-    inline-size: fit-content;
+    align-self: start;
+    gap: 0.25rem;
     margin-block-start: -0.25rem;
-    margin-inline: auto -0.25rem;
-    padding: 0.25rem;
-    border-radius: var(--radius-pill);
-    color: var(--color-text-muted);
-    font-size: 1.25rem;
-  }
-
-  .game-playthrough__edit-toggle:hover {
-    background: var(--color-bg);
-    color: var(--color-accent-hover);
-  }
-
-  /* The first icon is the pencil and the second icon is the x. The open state selects the icon that shows. */
-  .game-playthrough__edit:not([open])
-    > .game-playthrough__edit-toggle
-    > .icon
-    + .icon,
-  .game-playthrough__edit[open]
-    > .game-playthrough__edit-toggle
-    > .icon:first-child {
-    display: none;
-  }
-
-  /* The edit form starts below the toggle. */
-  .game-playthrough__form {
-    margin-block-start: 0.5rem;
+    margin-inline-end: -0.25rem;
   }
 
   .game-playthrough__title {
@@ -2039,8 +2000,8 @@
     font-weight: 500;
   }
 
-  /* One row per list that holds the game: the link on the left and "Remove" on the right. The rows have the width of the
-     column of the copies and the notes. An open confirm moves below the link and keeps the right edge. */
+  /* One row per list that holds the game: the link on the left and the × on the right. The rows have the width of the
+     column of the copies and the notes. */
   .game-list-links {
     display: grid;
     gap: 0.5rem;
@@ -2048,22 +2009,14 @@
   }
 
   .game-list-links__item {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.5rem 1rem;
     padding: 0.5rem 0.75rem;
   }
 
-  /* A list name without spaces breaks inside its row. Unlike break-word, anywhere also lets the row shrink below the
-     longest word. */
+  /* The link is as wide as its text, so the free space next to the name is not a click target. A list name without
+     spaces breaks inside its row. */
   .game-list-links__name {
+    justify-self: start;
     overflow-wrap: anywhere;
-  }
-
-  .game-list-links__remove {
-    margin-inline-start: auto;
   }
 
   /* === Search ===
