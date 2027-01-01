@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -219,6 +220,21 @@ func TestHandleGameListSelectMode(t *testing.T) {
 		`href="/lists/1?order=desc&amp;sort=added">Cancel</a>`,
 	} {
 		assertBodyContains(t, w, want)
+	}
+}
+
+// TestGameListSelectModeEnter checks that the first submit button of the remove form is disabled. Enter on a checkbox
+// uses that button, and would otherwise remove the selected games without the confirm.
+func TestGameListSelectModeEnter(t *testing.T) {
+	t.Parallel()
+	server := newTestServer(t)
+	addToTestGameList(t, server, createTestGameList(t, server, "RPGs"))
+
+	w := getPage(t, server, "/lists/1?select=true")
+	form := formByAction(t, w, "/lists/1/remove?order=asc&amp;sort=title")
+	button := regexp.MustCompile(`<button[^>]* type="submit"[^>]*>`).FindString(form)
+	if !strings.Contains(button, " disabled") {
+		t.Errorf("first submit button = %q, want it disabled", button)
 	}
 }
 

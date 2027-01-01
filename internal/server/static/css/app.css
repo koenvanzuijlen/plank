@@ -848,15 +848,6 @@
     margin-block-start: 0.5rem;
   }
 
-  /* An inline confirm shows its button on the line of its toggle, such as "Remove from list" in the select bar. The
-     browser puts the content of a details element in a block box below the summary. A flex row puts that box next to
-     the summary, so the bar keeps its height. */
-  .confirm--inline {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-  }
-
   /* An action row is a row of action links that wraps, such as the actions of a user on the admin page and of a list on
      its page. The row has the font size of the links, so every item has a line box of the same height and the links
      share one baseline. */
@@ -1727,8 +1718,7 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* The auto margin keeps the actions on the right, also on their own row. On a phone, "Cancel" wraps to a new line when
-     "Really remove" is open. */
+  /* The auto margin keeps the actions on the right, also on their own row. */
   .select-form__actions {
     display: flex;
     flex-wrap: wrap;
@@ -1756,8 +1746,8 @@
     position: relative;
   }
 
-  /* The remove control covers the cover of the card: a box with the width of the card and the aspect ratio of the
-     cover. While it is closed, clicks go through it to the card link. */
+  /* The box of the remove button covers the cover of the card: it has the width of the card and the aspect ratio of the
+     cover. Clicks go through it to the card link. */
   .game-list-entry__remove {
     position: absolute;
     inset-block-start: 0;
@@ -1776,12 +1766,14 @@
     place-items: center;
     inline-size: 2rem;
     block-size: 2rem;
+    padding: 0;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-pill);
     background: var(--color-surface);
     color: var(--color-text-muted);
     opacity: 0;
     pointer-events: auto;
+    cursor: pointer;
     transition: opacity var(--transition-fast);
   }
 
@@ -1790,18 +1782,8 @@
     color: var(--color-danger);
   }
 
-  .game-list-entry:is(:hover, :focus-within) .game-list-entry__remove-toggle,
-  .game-list-entry__remove[open] > .game-list-entry__remove-toggle {
+  .game-list-entry:is(:hover, :focus-within) .game-list-entry__remove-toggle {
     opacity: 1;
-  }
-
-  /* The open control dims the cover and shows the confirm button in its middle. */
-  .game-list-entry__remove[open] {
-    display: grid;
-    place-items: center;
-    border-radius: var(--radius);
-    background: color-mix(in oklch, var(--color-surface) 85%, transparent);
-    pointer-events: auto;
   }
 
   /* Touch screens have no hover, so the × always shows. This rule comes after the base rule of the ×, so it wins. */

@@ -63,7 +63,8 @@ templ genreSelect(genres []dbgen.Genre, selected int64) {
 }
 
 // selectBar is the bar of a select form: the number of selected games with the buttons "Select all" and "Select none",
-// then fields, then its children next to the link "Cancel" to cancelURL. The children are the submit button.
+// then fields, then its children next to the link "Cancel" to cancelURL. The children are the submit
+// button, or the button that opens the confirm with its dialog.
 templ selectBar(fields templ.Component, cancelURL string) {
 	<div class="card select-form__bar">
 		<div class="select-form__selection">

@@ -88,6 +88,9 @@ templ gameListView(page gameListPage) {
 			<p>No games match the filter.</p>
 		} else if page.Selecting {
 			<form class="select-form" method="post" action={ page.RemoveURL } data-selection>
+				// Enter on a checkbox submits the form with its first submit button. This one is disabled, so Enter does
+				// nothing and the user always sees the confirm.
+				<button type="submit" disabled hidden></button>
 				<ul class="game-grid">
 					for _, entry := range page.Games {
 						<li>
@@ -96,10 +99,10 @@ templ gameListView(page gameListPage) {
 					}
 				</ul>
 				@selectBar(templ.NopComponent, page.SelectToggleURL) {
-					<details class="confirm confirm--inline">
-						<summary class="action-link confirm__toggle">Remove from list</summary>
-						<button class="button button--danger" type="submit">Really remove</button>
-					</details>
+					<button class="action-link" type="button" data-dialog="remove-selected">Remove from list</button>
+					@dialog("remove-selected", "Remove the selected games from the list?") {
+						@confirmActions("Remove from list")
+					}
 				}
 			</form>
 		} else {
@@ -141,20 +144,26 @@ templ gameListActions(page gameListPage) {
 }
 
 // gameListEntry is one game on a list page: the game card with its status and rating, and a × over the cover that
-// opens the confirm to remove the game from the list. The confirm returns to the page with the same sort.
+// opens the confirm to remove the game from the list. The confirm returns to the page with the same filter and
+// sort.
 templ gameListEntry(page gameListPage, entry database.GameListEntry) {
+	{{ dialogID := "remove-game-" + strconv.FormatInt(entry.Game.IgdbID, 10) }}
 	<div class="game-list-entry">
 		@gameCard(entry.Game, page.CardDetail(entry), entry.Status, entry.Rating)
-		<details class="game-list-entry__remove">
-			<summary class="game-list-entry__remove-toggle">
+		<div class="game-list-entry__remove">
+			<button class="game-list-entry__remove-toggle" type="button" data-dialog={ dialogID }>
 				@icon("x")
 				<span class="visually-hidden">Remove { entry.Game.Title } from the list</span>
-			</summary>
-			<form method="post" action={ gameURL(entry.Game.IgdbID) + "/lists/" + strconv.FormatInt(page.List.ID, 10) + "/remove" }>
-				<input type="hidden" name="next" value={ page.ReturnURL }/>
-				<button class="button button--danger" type="submit">Really remove</button>
-			</form>
-		</details>
+			</button>
+		</div>
+		@confirmDialog(confirmData{
+			ID:     dialogID,
+			Title:  "Remove " + entry.Game.Title + " from the list?",
+			Action: gameURL(entry.Game.IgdbID) + "/lists/" + strconv.FormatInt(page.List.ID, 10) + "/remove",
+			Button: "Remove from list",
+		}) {
+			<input type="hidden" name="next" value={ page.ReturnURL }/>
+		}
 	</div>
 }
 
