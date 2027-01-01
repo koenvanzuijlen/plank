@@ -132,9 +132,9 @@ Every color is `light-dark(<light value>, <dark value>)`, so it works in both th
 
 The class names follow [BEM](https://getbem.com/): `block`, `block__element` and `block--modifier`. Each class sets one style. Give an element its own class instead of a selector by tag name. The tag selectors in `components` have a reason: the `svg` of an icon comes from Lucide and has no class, and the badge toggle checks its radio with `> input`, because a badge `<span>` inside a link must not match.
 
-- A shared component has a generic name, because many features use it: `.button`, `.card`, `.confirm`.
+- A shared component has a generic name, because many features use it: `.button`, `.card`, `.dialog`.
 - A feature block has the name of its feature: `.game-copy`, `.admin-user`.
-- A mix puts a shared class and a block element class on one element: `<details class="confirm game-copy__remove">`. The shared class sets the look. The block element class sets only the position in its parent, such as padding, margin or width. A component has no outer margin of its own.
+- A mix puts a shared class and a block element class on one element: `<button class="button search-result__action">`. The shared class sets the look. The block element class sets only the position in its parent, such as padding, margin or width. A component has no outer margin of its own.
 
 ### Shared components
 
@@ -152,8 +152,7 @@ Use these components before you write a new rule.
 | `inline-forms`    |                                | A row of inline forms.                                                                                                                                                          |
 | `choice-group`    |                                | A fieldset with one radio button per line.                                                                                                                                      |
 | `form-section`    |                                | A heading and a stacked form in a narrow column.                                                                                                                                |
-| `action-link`     |                                | A button or a summary that looks like a small muted link.                                                                                                                       |
-| `confirm`         |                                | A `<details>` that opens the form of an action that destroys data.                                                                                                              |
+| `action-link`     |                                | A button that looks like a small muted link.                                                                                                                                    |
 | `action-row`      |                                | A row of action links. `action-row__end` puts the last link at the right end.                                                                                                   |
 | `dialog`          |                                | A window in the center of the page with a form or a confirm. `dialog` and `confirmDialog` render it, and a button with `data-dialog` opens it.                                  |
 | `badge-group`     |                                | A row of badge toggles.                                                                                                                                                         |

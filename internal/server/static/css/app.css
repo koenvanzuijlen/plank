@@ -812,9 +812,9 @@
   }
 
   /* === Actions ===
-     Action links, rows of actions, the confirms of actions that destroy data, and the dialogs. */
+     Action links, rows of actions and dialogs. */
 
-  /* An action link is a button or a summary that looks like a small muted link, such as "Rename" or "Remove copy". */
+  /* An action link is a button that looks like a small muted link, such as "Rename" or "Remove copy". */
   .action-link {
     padding: 0;
     border: 0;
@@ -827,25 +827,6 @@
   .action-link:hover {
     color: var(--color-text);
     text-decoration: underline;
-  }
-
-  /* A confirm opens the form of an action that destroys data, such as "Remove copy". The toggle and the form sit at the
-     end of the line. The block around the confirm sets its position. */
-  .confirm {
-    text-align: end;
-  }
-
-  /* The toggle is inline, so only its text is the click target. */
-  .confirm__toggle {
-    display: inline;
-  }
-
-  .confirm__form {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 0.5rem;
-    margin-block-start: 0.5rem;
   }
 
   /* An action row is a row of action links that wraps, such as the actions of a user on the admin page and of a list on
@@ -905,6 +886,11 @@
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: 0.75rem;
+  }
+
+  /* An action link below the form of a dialog, such as "Delete playthrough". */
+  .dialog__link {
+    justify-self: start;
   }
 
   /* A select is as wide as its longest option, such as "Super Nintendo Entertainment System". In a dialog, every
@@ -1941,22 +1927,19 @@
     color: var(--color-accent-hover);
   }
 
-  /* The confirms of the game page sit at the right edge of their box: an open copy, the playthrough edit form, the 40rem
-     column, and a row of the lists. */
+  /* The remove buttons of the game page sit at the right edge of their box: an open copy and the 40rem column. */
   .game-copy__remove {
     padding: 0.75rem;
-  }
-
-  .game-playthrough__delete {
-    margin-block-start: 0.75rem;
+    text-align: end;
   }
 
   .game-remove {
     max-inline-size: var(--width-game-column);
+    text-align: end;
   }
 
-  /* All children are in the first column. The edit toggle is in the second column of the first row, so the pencil is at
-     the top right. A child with a fixed column goes to the next free row, so the other children stack in order. */
+  /* All children are in the first column. The pencil is in the second column of the first row, at the top right. A child
+     with a fixed column goes to the next free row, so the other children stack in order. */
   .game-playthrough {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -1973,48 +1956,25 @@
     grid-row: 1;
   }
 
-  /* In edit mode, the form replaces the view and uses the full width. */
-  .game-playthrough:has(> .game-playthrough__edit[open])
-    > :not(.game-playthrough__edit) {
-    display: none;
-  }
-
-  .game-playthrough > .game-playthrough__edit[open] {
-    grid-column: 1 / -1;
-  }
-
-  /* The toggle is a round icon button. The auto margin keeps it on the right when the edit form is open. The negative
-     margins align the icon, not the hover background, with the padding of the card. */
-  .game-playthrough__edit-toggle {
+  /* The pencil is a round icon button. The negative margins align the icon, not the hover background, with the padding
+     of the card. */
+  .game-playthrough__edit {
     display: flex;
-    inline-size: fit-content;
+    align-self: start;
     margin-block-start: -0.25rem;
-    margin-inline: auto -0.25rem;
+    margin-inline-end: -0.25rem;
     padding: 0.25rem;
+    border: 0;
     border-radius: var(--radius-pill);
+    background: none;
     color: var(--color-text-muted);
     font-size: 1.25rem;
+    cursor: pointer;
   }
 
-  .game-playthrough__edit-toggle:hover {
+  .game-playthrough__edit:hover {
     background: var(--color-bg);
     color: var(--color-accent-hover);
-  }
-
-  /* The first icon is the pencil and the second icon is the x. The open state selects the icon that shows. */
-  .game-playthrough__edit:not([open])
-    > .game-playthrough__edit-toggle
-    > .icon
-    + .icon,
-  .game-playthrough__edit[open]
-    > .game-playthrough__edit-toggle
-    > .icon:first-child {
-    display: none;
-  }
-
-  /* The edit form starts below the toggle. */
-  .game-playthrough__form {
-    margin-block-start: 0.5rem;
   }
 
   .game-playthrough__title {
@@ -2035,7 +1995,7 @@
   }
 
   /* One row per list that holds the game: the link on the left and "Remove" on the right. The rows have the width of the
-     column of the copies and the notes. An open confirm moves below the link and keeps the right edge. */
+     column of the copies and the notes. */
   .game-list-links {
     display: grid;
     gap: 0.5rem;

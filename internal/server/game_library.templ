@@ -32,8 +32,8 @@ templ gameLibrary(page gamePage) {
 	</section>
 }
 
-// gameRemove is the form to remove the game from the library, or from the wishlist if the game is wishlisted. It
-// states what the removal deletes.
+// gameRemove is the button and the confirm to remove the game from the library, or from the wishlist if the game is
+// wishlisted. The confirm states what the removal deletes.
 templ gameRemove(page gamePage) {
 	{{
 		removeFrom := "library"
@@ -41,15 +41,14 @@ templ gameRemove(page gamePage) {
 			removeFrom = "wishlist"
 		}
 	}}
-	<details class="confirm game-remove">
-		<summary class="action-link confirm__toggle">
-			Remove from { removeFrom }
-		</summary>
-		<form
-			class="confirm__form"
-			method="post"
-			action={ gameURL(page.Overview.Game.IgdbID) + "/" + removeFrom + "/remove" }
-		>
+	<div class="game-remove">
+		<button class="action-link" type="button" data-dialog="remove-game">Remove from { removeFrom }</button>
+		@confirmDialog(confirmData{
+			ID:     "remove-game",
+			Title:  "Remove " + page.Overview.Game.Title + " from the " + removeFrom + "?",
+			Action: gameURL(page.Overview.Game.IgdbID) + "/" + removeFrom + "/remove",
+			Button: "Remove from " + removeFrom,
+		}) {
 			if !page.Overview.Wishlisted {
 				if page.Overview.IsDLC() {
 					<p>Removes its status, rating and playthroughs. Ownership, managed on the base game's page, is kept.</p>
@@ -57,9 +56,8 @@ templ gameRemove(page gamePage) {
 					<p>Removes its copies, DLC ownership, playthroughs, and its DLC in the library.</p>
 				}
 			}
-			<button class="button button--danger" type="submit">Really remove</button>
-		</form>
-	</details>
+		}
+	</div>
 }
 
 // gameCopies is the section about ownership. It shows gameBaseCopies for a base game in the library, and gameDLCCopies
@@ -121,9 +119,12 @@ templ gameBaseCopies(page gamePage) {
 }
 
 // gameCopyRow is the expandable row of one copy of a base game, titled with the owned DLC count. An open row shows an
-// owned toggle per DLC available on that platform, and the form that removes the copy.
+// owned toggle per DLC available on that platform, and the button that opens the confirm to remove the copy.
 templ gameCopyRow(page gamePage, platform dbgen.Platform) {
-	{{ url := gameURL(page.Overview.Game.IgdbID) }}
+	{{
+		url := gameURL(page.Overview.Game.IgdbID)
+		dialogID := "remove-copy-" + strconv.FormatInt(platform.IgdbID, 10)
+	}}
 	<details class="card game-copy">
 		<summary class="game-copy__header">
 			<span class="game-copy__title">
@@ -155,13 +156,17 @@ templ gameCopyRow(page gamePage, platform dbgen.Platform) {
 				}
 			</ul>
 		}
-		<details class="confirm game-copy__remove">
-			<summary class="action-link confirm__toggle">Remove copy</summary>
-			<form class="confirm__form" method="post" action={ url + "/copies/" + strconv.FormatInt(platform.IgdbID, 10) + "/remove" }>
+		<div class="game-copy__remove">
+			<button class="action-link" type="button" data-dialog={ dialogID }>Remove copy</button>
+			@confirmDialog(confirmData{
+				ID:     dialogID,
+				Title:  "Remove the copy on " + platform.Name + "?",
+				Action: url + "/copies/" + strconv.FormatInt(platform.IgdbID, 10) + "/remove",
+				Button: "Remove copy",
+			}) {
 				<p>This also removes the DLC you marked as owned on this copy.</p>
-				<button class="button button--danger" type="submit">Really remove</button>
-			</form>
-		</details>
+			}
+		</div>
 	</details>
 }
 
@@ -261,11 +266,14 @@ templ gamePlaythroughs(page gamePage) {
 
 // gamePlaythrough is the card of one playthrough. The card shows the name as its title if the playthrough has one, a
 // line with the platform and the dates, and one button per outcome that looks like a status badge. The button of the
-// current outcome is pressed. A pencil opens the edit form in place of the card content. The form to delete the
-// playthrough is inside the edit form. The finished date is only in the edit form if the playthrough is not in
+// current outcome is pressed. A pencil opens the dialog with the edit form. That dialog also has the button that
+// opens the confirm to delete the playthrough. The finished date is only in the edit form if the playthrough is not in
 // progress.
 templ gamePlaythrough(page gamePage, entry database.PlaythroughEntry) {
-	{{ url := gameURL(page.Overview.Game.IgdbID) + "/playthroughs/" + strconv.FormatInt(entry.Playthrough.ID, 10) }}
+	{{
+		url := gameURL(page.Overview.Game.IgdbID) + "/playthroughs/" + strconv.FormatInt(entry.Playthrough.ID, 10)
+		anchor := playthroughAnchor(entry.Playthrough.ID)
+	}}
 	if entry.Playthrough.Name != nil {
 		<h3 class="game-playthrough__title">
 			{ *entry.Playthrough.Name }
@@ -300,13 +308,12 @@ templ gamePlaythrough(page gamePage, entry database.PlaythroughEntry) {
 			}
 		</fieldset>
 	</form>
-	<details class="game-playthrough__edit">
-		<summary class="game-playthrough__edit-toggle">
-			@icon("pencil")
-			@icon("x")
-			<span class="visually-hidden">Edit playthrough</span>
-		</summary>
-		<form class="inline-form game-playthrough__form" method="post" action={ url }>
+	<button class="game-playthrough__edit" type="button" data-dialog={ "edit-" + anchor }>
+		@icon("pencil")
+		<span class="visually-hidden">Edit playthrough</span>
+	</button>
+	@dialog("edit-"+anchor, "Edit playthrough") {
+		<form class="stacked-form" method="post" action={ url }>
 			<label class="field">
 				Name
 				<input class="input" type="text" name="name" value={ derefOrZero(entry.Playthrough.Name) }/>
@@ -340,15 +347,16 @@ templ gamePlaythrough(page gamePage, entry database.PlaythroughEntry) {
 					/>
 				</label>
 			}
-			<button class="button" type="submit">Save</button>
+			@dialogFormActions("Save")
 		</form>
-		<details class="confirm game-playthrough__delete">
-			<summary class="action-link confirm__toggle">Delete playthrough</summary>
-			<form class="confirm__form" method="post" action={ url + "/delete" }>
-				<button class="button button--danger" type="submit">Really delete</button>
-			</form>
-		</details>
-	</details>
+		<button class="action-link dialog__link" type="button" data-dialog={ "delete-" + anchor }>Delete playthrough</button>
+	}
+	@confirmDialog(confirmData{
+		ID:     "delete-" + anchor,
+		Title:  "Delete this playthrough?",
+		Action: url + "/delete",
+		Button: "Delete playthrough",
+	})
 }
 
 // gamePlaythroughDate shows a playthrough date as a time element, for example "20 November 2026", with the date in
@@ -372,12 +380,15 @@ templ gameListsSection(page gamePage) {
 				for _, list := range page.GameLists {
 					<li class="card game-list-links__item">
 						<a class="game-list-links__name" href={ gameListURL(list.ID) }>{ list.Name }</a>
-						<details class="confirm game-list-links__remove">
-							<summary class="action-link confirm__toggle">Remove <span class="visually-hidden">from { list.Name }</span></summary>
-							<form class="confirm__form" method="post" action={ gameURL(page.Overview.Game.IgdbID) + "/lists/" + strconv.FormatInt(list.ID, 10) + "/remove" }>
-								<button class="button button--danger" type="submit">Really remove</button>
-							</form>
-						</details>
+						<button class="action-link game-list-links__remove" type="button" data-dialog={ "remove-from-list-" + strconv.FormatInt(list.ID, 10) }>
+							Remove <span class="visually-hidden">from { list.Name }</span>
+						</button>
+						@confirmDialog(confirmData{
+							ID:     "remove-from-list-" + strconv.FormatInt(list.ID, 10),
+							Title:  "Remove the game from " + list.Name + "?",
+							Action: gameURL(page.Overview.Game.IgdbID) + "/lists/" + strconv.FormatInt(list.ID, 10) + "/remove",
+							Button: "Remove from list",
+						})
 					</li>
 				}
 			</ul>
