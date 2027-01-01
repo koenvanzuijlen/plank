@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.2.0](https://github.com/koenvanzuijlen/plank/compare/v2.1.1...v2.2.0) (2027-01-01)
+
+
+### Features
+
+* **game:** shelve a playthrough and resume it ([#130](https://github.com/koenvanzuijlen/plank/issues/130)) ([a130f07](https://github.com/koenvanzuijlen/plank/commit/a130f075aefbb2633a807783bba5874dac4be512))
+* open confirms and edit forms in dialogs ([#140](https://github.com/koenvanzuijlen/plank/issues/140)) ([e968ecb](https://github.com/koenvanzuijlen/plank/commit/e968ecbf333889f68a7046b2ef461c3848540020))
+* search by title on the library, wishlist and list pages ([#132](https://github.com/koenvanzuijlen/plank/issues/132)) ([4143801](https://github.com/koenvanzuijlen/plank/commit/4143801e8aac5a354dca57334a4dab5e19009514))
+* show the sort date on list pages and sort a list by title ([#133](https://github.com/koenvanzuijlen/plank/issues/133)) ([ceceb0a](https://github.com/koenvanzuijlen/plank/commit/ceceb0a57b260bac11cc0a02912c92709b7f6115))
+* sort the library and lists by rating ([#134](https://github.com/koenvanzuijlen/plank/issues/134)) ([66f3edf](https://github.com/koenvanzuijlen/plank/commit/66f3edfbae78d8fac5cfa89cd8e7302fd4e3e07d))
+
+
+### Bug Fixes
+
+* load the new styles and scripts after an update ([#137](https://github.com/koenvanzuijlen/plank/issues/137)) ([398a38a](https://github.com/koenvanzuijlen/plank/commit/398a38a7b14d11c4a42935bc7c6a9e4bf03d9ade))
+
 ## [2.1.1](https://github.com/koenvanzuijlen/plank/compare/v2.1.0...v2.1.1) (2026-12-28)
 
 
