@@ -812,9 +812,9 @@
   }
 
   /* === Actions ===
-     Action links, rows of actions and dialogs. */
+     Action links, icon buttons, title rows, rows of actions and dialogs. */
 
-  /* An action link is a button that looks like a small muted link, such as "Rename" or "Remove copy". */
+  /* An action link is a button that looks like a small muted link, such as "Reset password". */
   .action-link {
     padding: 0;
     border: 0;
@@ -829,9 +829,36 @@
     text-decoration: underline;
   }
 
-  /* An action row is a row of action links that wraps, such as the actions of a user on the admin page and of a list on
-     its page. The row has the font size of the links, so every item has a line box of the same height and the links
-     share one baseline. */
+  /* An icon button is a round button with only an icon, such as the pencil next to the name of a list. The hover
+     background is a tint of the text color, so it shows on the page and on a card. */
+  .icon-button {
+    display: flex;
+    padding: 0.25rem;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: none;
+    color: var(--color-text-muted);
+    font-size: 1.25rem;
+    cursor: pointer;
+  }
+
+  .icon-button:hover {
+    background: color-mix(in oklch, currentColor 12%, transparent);
+    color: var(--color-accent-hover);
+  }
+
+  /* A title row is a title with icon buttons at the right end. The title takes the free width, and a long title breaks
+     in its own column. */
+  .title-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  /* An action row is a row of action links that wraps, such as the actions of a user on the admin page. The row has the
+     font size of the links, so every item has a line box of the same height and the links share one baseline. */
   .action-row {
     display: flex;
     flex-wrap: wrap;
@@ -843,11 +870,6 @@
   /* A form in the row is a flex box, so its button has no line box of its own and lines up with the other links. */
   .action-row__form {
     display: flex;
-  }
-
-  /* The last action goes to the right end of the row, away from the other actions. */
-  .action-row__end {
-    margin-inline-start: auto;
   }
 
   /* A dialog is a window in the center of the page, for a confirm or an edit form. The browser centers it, limits its
@@ -886,11 +908,6 @@
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: 0.75rem;
-  }
-
-  /* An action link below the form of a dialog, such as "Delete playthrough". */
-  .dialog__link {
-    justify-self: start;
   }
 
   /* A select is as wide as its longest option, such as "Super Nintendo Entertainment System". In a dialog, every
@@ -1927,19 +1944,20 @@
     color: var(--color-accent-hover);
   }
 
-  /* The remove buttons of the game page sit at the right edge of their box: an open copy and the 40rem column. */
+  /* The remove button is at the right edge of an open copy. */
   .game-copy__remove {
+    display: flex;
+    justify-content: flex-end;
     padding: 0.75rem;
-    text-align: end;
   }
 
-  .game-remove {
+  /* The title row of a section has the width of the column below it, so the × lines up with the copies and the notes. */
+  .game-title-row {
     max-inline-size: var(--width-game-column);
-    text-align: end;
   }
 
-  /* All children are in the first column. The pencil is in the second column of the first row, at the top right. A child
-     with a fixed column goes to the next free row, so the other children stack in order. */
+  /* All children are in the first column. The pencil and the trash can are in the second column of the first row, at the
+     top right. A child with a fixed column goes to the next free row, so the other children stack in order. */
   .game-playthrough {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -1951,30 +1969,18 @@
     grid-column: 1;
   }
 
-  .game-playthrough > .game-playthrough__edit {
+  .game-playthrough > .game-playthrough__actions {
     grid-column: 2;
     grid-row: 1;
   }
 
-  /* The pencil is a round icon button. The negative margins align the icon, not the hover background, with the padding
-     of the card. */
-  .game-playthrough__edit {
+  /* The negative margins align the icons, not their hover background, with the padding of the card. */
+  .game-playthrough__actions {
     display: flex;
     align-self: start;
+    gap: 0.25rem;
     margin-block-start: -0.25rem;
     margin-inline-end: -0.25rem;
-    padding: 0.25rem;
-    border: 0;
-    border-radius: var(--radius-pill);
-    background: none;
-    color: var(--color-text-muted);
-    font-size: 1.25rem;
-    cursor: pointer;
-  }
-
-  .game-playthrough__edit:hover {
-    background: var(--color-bg);
-    color: var(--color-accent-hover);
   }
 
   .game-playthrough__title {
@@ -1994,7 +2000,7 @@
     font-weight: 500;
   }
 
-  /* One row per list that holds the game: the link on the left and "Remove" on the right. The rows have the width of the
+  /* One row per list that holds the game: the link on the left and the × on the right. The rows have the width of the
      column of the copies and the notes. */
   .game-list-links {
     display: grid;
@@ -2003,22 +2009,14 @@
   }
 
   .game-list-links__item {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.5rem 1rem;
     padding: 0.5rem 0.75rem;
   }
 
-  /* A list name without spaces breaks inside its row. Unlike break-word, anywhere also lets the row shrink below the
-     longest word. */
+  /* The link is as wide as its text, so the free space next to the name is not a click target. A list name without
+     spaces breaks inside its row. */
   .game-list-links__name {
+    justify-self: start;
     overflow-wrap: anywhere;
-  }
-
-  .game-list-links__remove {
-    margin-inline-start: auto;
   }
 
   /* === Search ===

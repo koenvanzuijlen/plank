@@ -24,7 +24,7 @@ func TestDialogButtons(t *testing.T) {
 		path string
 		want []string // in the order of the page
 	}{
-		{"/admin/users", []string{"rename-user-1", "rename-user-2", "reset-password-2", "delete-user-2"}},
+		{"/admin/users", []string{"rename-user-1", "rename-user-2", "delete-user-2", "reset-password-2"}},
 		{"/lists/1", []string{"edit-list", "delete-list", "remove-game-1942"}},
 		{"/lists/1?select=true", []string{"edit-list", "delete-list", "remove-selected"}},
 		{"/games/1942", []string{

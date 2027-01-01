@@ -25,26 +25,31 @@ templ adminUsersView(page adminUsersPage) {
 	}
 }
 
-// adminUser is one user on the admin page with the username, the role and the actions. "Rename", "Reset password" and
-// "Delete user" open a dialog. self marks the account of the signed-in admin, which only has the action "Rename".
+// adminUser is one user on the admin page with the username, the role and the actions. The pencil, the trash can and
+// "Reset password" open a dialog. self marks the account of the signed-in admin, which only has the pencil.
 templ adminUser(user database.User, self bool) {
 	{{
 		id := strconv.FormatInt(user.ID, 10)
 		base := "/admin/users/" + id
 	}}
 	<li class="card card--large admin-user">
-		<div class="admin-user__header">
-			<span class="admin-user__name">
-				{ user.Username }
-				if self {
-					(you)
-				}
-			</span>
-			<span class="text-muted text-small">{ userRoleLabel(user.Role) }</span>
-		</div>
-		<div class="action-row">
-			<button class="action-link" type="button" data-dialog={ "rename-user-" + id }>Rename</button>
+		<div class="title-row">
+			<div class="admin-user__header">
+				<span class="admin-user__name">
+					{ user.Username }
+					if self {
+						(you)
+					}
+				</span>
+				<span class="text-muted text-small">{ userRoleLabel(user.Role) }</span>
+			</div>
+			@dialogIconButton("rename-user-"+id, "pencil", "Rename")
 			if !self {
+				@dialogIconButton("delete-user-"+id, "trash-2", "Delete user")
+			}
+		</div>
+		if !self {
+			<div class="action-row">
 				<form class="action-row__form" method="post" action={ base + "/role" }>
 					if user.IsAdmin() {
 						<input type="hidden" name="role" value={ string(database.UserRoleUser) }/>
@@ -55,9 +60,8 @@ templ adminUser(user database.User, self bool) {
 					}
 				</form>
 				<button class="action-link" type="button" data-dialog={ "reset-password-" + id }>Reset password</button>
-				<button class="action-link action-row__end" type="button" data-dialog={ "delete-user-" + id }>Delete user</button>
-			}
-		</div>
+			</div>
+		}
 		@dialog("rename-user-"+id, "Rename "+user.Username) {
 			<form class="stacked-form" method="post" action={ base + "/username" }>
 				<label class="field">

@@ -65,13 +65,15 @@ templ gameListCreateForm(page gameListsPage) {
 templ gameListView(page gameListPage) {
 	@layout("") {
 		<header class="game-list__header">
-			<h1>{ page.List.Name }</h1>
+			<div class="title-row">
+				<h1>{ page.List.Name }</h1>
+				@gameListActions(page)
+			</div>
 			if page.List.Description != nil {
 				<p class="game-list__description">{ *page.List.Description }</p>
 			}
 			<a href="/lists">All lists</a>
 		</header>
-		@gameListActions(page)
 		<div class="list-controls">
 			@sortForm(page.SortForm) {
 				if page.Selecting {
@@ -117,13 +119,12 @@ templ gameListView(page gameListPage) {
 	}
 }
 
-// gameListActions is the row of actions of a list page. "Edit list" opens a dialog with the name and the description,
-// and "Delete list" opens the confirm that deletes the list. After a failed edit, the edit form shows the error.
+// gameListActions are the icon buttons next to the name of a list, with their dialogs. The pencil opens the form for
+// the name and the description, and the trash can opens the confirm that deletes the list. After a failed edit, the edit
+// form shows the error.
 templ gameListActions(page gameListPage) {
-	<div class="action-row">
-		<button class="action-link" type="button" data-dialog="edit-list">Edit list</button>
-		<button class="action-link action-row__end" type="button" data-dialog="delete-list">Delete list</button>
-	</div>
+	@dialogIconButton("edit-list", "pencil", "Edit list")
+	@dialogIconButton("delete-list", "trash-2", "Delete list")
 	@dialog("edit-list", "Edit list") {
 		<form class="stacked-form" method="post" action={ gameListURL(page.List.ID) }>
 			if page.EditError != "" {

@@ -12,6 +12,15 @@ templ dialog(id, title string) {
 	</dialog>
 }
 
+// dialogIconButton is the icon button that opens the dialog with dialogID. label is the tooltip and the text for screen
+// readers. The icon "pencil" means edit, "trash-2" means delete and "x" means remove.
+templ dialogIconButton(dialogID, iconName, label string) {
+	<button class="icon-button" type="button" data-dialog={ dialogID } title={ label }>
+		@icon(iconName)
+		<span class="visually-hidden">{ label }</span>
+	</button>
+}
+
 // dialogFormActions is the last row of an edit form in a dialog: "Cancel", which puts the old values back and closes
 // the dialog, and the submit button with submitLabel.
 templ dialogFormActions(submitLabel string) {
