@@ -1,4 +1,4 @@
-FROM node:26.13.0-slim AS assets
+FROM node:26.15.1-slim AS assets
 
 WORKDIR /src
 
